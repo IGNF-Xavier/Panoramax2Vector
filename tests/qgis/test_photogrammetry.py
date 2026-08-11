@@ -1,0 +1,278 @@
+import math
+import unittest
+
+from qgis.core import QgsDistanceArea, QgsPointXY
+
+from panoramax.logic.photogrammetry import (
+    Sighting,
+    TriangulationError,
+    azimuth_to_pano_x,
+    camera_height_above_base,
+    compute_height,
+    elevation_to_pano_y,
+    epipolar_samples,
+    is_camera_height_plausible,
+    pixel_to_angles,
+    triangulate,
+)
+
+#: A typical equirectangular Panoramax picture.
+IMAGE_WIDTH = 4096
+IMAGE_HEIGHT = 2048
+FIELD_OF_VIEW = 360
+HEADING = 47.0
+
+
+def _distance_area() -> QgsDistanceArea:
+    area = QgsDistanceArea()
+    area.setEllipsoid("WGS84")
+    return area
+
+
+def _project(origin: QgsPointXY, distance: float, azimuth: float) -> QgsPointXY:
+    return _distance_area().computeSpheroidProject(
+        origin, distance, math.radians(azimuth)
+    )
+
+
+def _azimuth(origin: QgsPointXY, target: QgsPointXY) -> float:
+    return math.degrees(_distance_area().bearing(origin, target)) % 360.0
+
+
+class TestPixelConversion(unittest.TestCase):
+    """Pixel to angle conversion inside the tripled panorama."""
+
+    def test_center_matches_heading(self) -> None:
+        azimuth, elevation = pixel_to_angles(
+            1.5 * IMAGE_WIDTH,
+            IMAGE_HEIGHT / 2,
+            IMAGE_WIDTH,
+            IMAGE_HEIGHT,
+            FIELD_OF_VIEW,
+            HEADING,
+        )
+        self.assertAlmostEqual(azimuth, HEADING, places=9)
+        self.assertAlmostEqual(elevation, 0.0, places=9)
+
+    def test_quarter_turn(self) -> None:
+        azimuth, _ = pixel_to_angles(
+            1.75 * IMAGE_WIDTH,
+            IMAGE_HEIGHT / 2,
+            IMAGE_WIDTH,
+            IMAGE_HEIGHT,
+            FIELD_OF_VIEW,
+            0.0,
+        )
+        self.assertAlmostEqual(azimuth, 90.0, places=9)
+
+    def test_round_trip(self) -> None:
+        for pano_x, pano_y in ((6144, 1024), (6444, 1144), (3686, 700)):
+            azimuth, elevation = pixel_to_angles(
+                pano_x,
+                pano_y,
+                IMAGE_WIDTH,
+                IMAGE_HEIGHT,
+                FIELD_OF_VIEW,
+                HEADING,
+            )
+            back_x = azimuth_to_pano_x(azimuth, IMAGE_WIDTH, FIELD_OF_VIEW, HEADING)
+            back_y = elevation_to_pano_y(
+                elevation, IMAGE_WIDTH, IMAGE_HEIGHT, FIELD_OF_VIEW
+            )
+            # the azimuth folds back into the middle copy of the panorama
+            delta_x = ((back_x - pano_x + IMAGE_WIDTH / 2) % IMAGE_WIDTH) - (
+                IMAGE_WIDTH / 2
+            )
+            self.assertAlmostEqual(delta_x, 0.0, places=6)
+            self.assertAlmostEqual(back_y, pano_y, places=6)
+
+
+class TestTriangulation(unittest.TestCase):
+    """Intersection of two sightings taken from two shooting positions."""
+
+    def setUp(self) -> None:
+        self.camera_first = QgsPointXY(3.8767, 43.6108)
+        self.camera_second = _project(self.camera_first, 12.0, 90.0)
+        self.target = _project(self.camera_first, 18.0, 55.0)
+
+    def _sightings(self) -> tuple[Sighting, Sighting]:
+        return (
+            Sighting(
+                "picture-a",
+                self.camera_first,
+                _azimuth(self.camera_first, self.target),
+                -6.34,
+            ),
+            Sighting(
+                "picture-b",
+                self.camera_second,
+                _azimuth(self.camera_second, self.target),
+                -7.10,
+            ),
+        )
+
+    def test_recovers_the_target(self) -> None:
+        result = triangulate(*self._sightings())
+        error = _distance_area().measureLine(result.point, self.target)
+        self.assertLess(error, 0.05)
+        self.assertAlmostEqual(result.distances[0], 18.0, delta=0.05)
+        self.assertGreater(result.intersection_angle, 30.0)
+
+    def test_rejects_same_picture(self) -> None:
+        first, second = self._sightings()
+        second.picture_id = first.picture_id
+        with self.assertRaises(TriangulationError):
+            triangulate(first, second)
+
+    def test_rejects_near_parallel_sightings(self) -> None:
+        with self.assertRaises(TriangulationError):
+            triangulate(
+                Sighting("picture-a", self.camera_first, 55.0, 0.0),
+                Sighting("picture-b", self.camera_second, 55.4, 0.0),
+            )
+
+    def test_rejects_diverging_sightings(self) -> None:
+        with self.assertRaises(TriangulationError):
+            triangulate(
+                Sighting("picture-a", self.camera_first, 315.0, 0.0),
+                Sighting("picture-b", self.camera_second, 45.0, 0.0),
+            )
+
+    def test_rejects_too_close_shots(self) -> None:
+        twin = _project(self.camera_first, 0.2, 90.0)
+        with self.assertRaises(TriangulationError):
+            triangulate(
+                Sighting("picture-a", self.camera_first, 50.0, 0.0),
+                Sighting("picture-b", twin, 60.0, 0.0),
+            )
+
+    def test_accuracy_degrades_with_a_weak_geometry(self) -> None:
+        first, second = self._sightings()
+        good = triangulate(first, second)
+        far_target = _project(self.camera_first, 90.0, 55.0)
+        weak = triangulate(
+            Sighting(
+                "picture-a",
+                self.camera_first,
+                _azimuth(self.camera_first, far_target),
+                -1.2,
+            ),
+            Sighting(
+                "picture-b",
+                self.camera_second,
+                _azimuth(self.camera_second, far_target),
+                -1.3,
+            ),
+        )
+        self.assertGreater(weak.horizontal_accuracy, good.horizontal_accuracy)
+        self.assertTrue(weak.warnings)
+
+
+class TestHeights(unittest.TestCase):
+    """Heights deduced from an extra aim at the top of an object."""
+
+    def test_height_is_independent_from_the_camera_altitude(self) -> None:
+        distance = 18.0
+        camera_height = 2.0
+        object_height = 4.5
+        base = math.degrees(math.atan2(-camera_height, distance))
+        apex = math.degrees(math.atan2(object_height - camera_height, distance))
+        self.assertAlmostEqual(
+            compute_height(distance, base, apex), object_height, places=6
+        )
+
+    def test_camera_height_is_a_plausibility_check(self) -> None:
+        distance = 18.0
+        base = math.degrees(math.atan2(-2.0, distance))
+        height = camera_height_above_base(distance, base)
+        self.assertAlmostEqual(height, 2.0, places=6)
+        self.assertTrue(is_camera_height_plausible(height))
+        self.assertFalse(is_camera_height_plausible(11.0))
+
+
+class TestEpipolarGuide(unittest.TestCase):
+    """The graduated guide has to bracket the real position of the object."""
+
+    def test_guide_brackets_the_target(self) -> None:
+        camera_first = QgsPointXY(3.8767, 43.6108)
+        camera_second = _project(camera_first, 12.0, 90.0)
+        target = _project(camera_first, 18.0, 55.0)
+        sighting = Sighting(
+            "picture-a", camera_first, _azimuth(camera_first, target), -6.34
+        )
+
+        samples = epipolar_samples(sighting, camera_second)
+        self.assertGreater(len(samples), 3)
+
+        reference = samples[0][1]
+        offsets = [
+            ((azimuth - reference + 180.0) % 360.0) - 180.0 for _, azimuth in samples
+        ]
+        target_offset = (
+            (_azimuth(camera_second, target) - reference + 180.0) % 360.0
+        ) - 180.0
+        self.assertLessEqual(min(offsets), target_offset)
+        self.assertGreaterEqual(max(offsets), target_offset)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestFlatPictures(unittest.TestCase):
+    """Phone pictures are rectilinear, not equirectangular."""
+
+    WIDTH = 4000
+    HEIGHT = 3000
+    FIELD_OF_VIEW = 70.0
+
+    def test_a_flat_picture_is_not_treated_as_a_panorama(self) -> None:
+        from panoramax.logic.photogrammetry import is_panoramic
+
+        self.assertTrue(is_panoramic(360))
+        self.assertFalse(is_panoramic(self.FIELD_OF_VIEW))
+
+    def test_the_edge_of_the_frame_is_exactly_half_the_field_of_view(self) -> None:
+        azimuth, _ = pixel_to_angles(
+            2.0 * self.WIDTH,
+            self.HEIGHT / 2,
+            self.WIDTH,
+            self.HEIGHT,
+            self.FIELD_OF_VIEW,
+            0.0,
+        )
+        self.assertAlmostEqual(azimuth, self.FIELD_OF_VIEW / 2, places=6)
+
+    def test_the_angle_is_not_linear_in_the_pixel(self) -> None:
+        """The linear model used for panoramas is wrong away from the centre."""
+        position = 1.5 * self.WIDTH + self.WIDTH / 4
+        azimuth, _ = pixel_to_angles(
+            position,
+            self.HEIGHT / 2,
+            self.WIDTH,
+            self.HEIGHT,
+            self.FIELD_OF_VIEW,
+            0.0,
+        )
+        linear = (position - 1.5 * self.WIDTH) * self.FIELD_OF_VIEW / self.WIDTH
+        self.assertGreater(abs(azimuth - linear), 1.0)
+
+    def test_round_trip(self) -> None:
+        for pano_x, pano_y in (
+            (1.5 * self.WIDTH + 700, self.HEIGHT / 2 - 400),
+            (1.5 * self.WIDTH - 1200, self.HEIGHT / 2 + 300),
+        ):
+            azimuth, elevation = pixel_to_angles(
+                pano_x,
+                pano_y,
+                self.WIDTH,
+                self.HEIGHT,
+                self.FIELD_OF_VIEW,
+                47.0,
+            )
+            back_x = azimuth_to_pano_x(azimuth, self.WIDTH, self.FIELD_OF_VIEW, 47.0)
+            back_y = elevation_to_pano_y(
+                elevation, self.WIDTH, self.HEIGHT, self.FIELD_OF_VIEW, back_x
+            )
+            self.assertAlmostEqual(back_x, pano_x, places=6)
+            self.assertAlmostEqual(back_y, pano_y, places=6)

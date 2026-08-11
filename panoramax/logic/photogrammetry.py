@@ -1,0 +1,615 @@
+#! python3  # noqa: E265
+
+"""Photogrammetric helpers used to locate an object seen in Panoramax pictures.
+
+The plugin displays equirectangular (or limited field of view) pictures whose
+exterior orientation is partially known: the shooting position comes from the
+STAC item geometry (WGS84) and the heading comes from ``view:azimuth`` (or is
+derived from the sequence bearing).
+
+The altitude of the camera is **not** published by the API, therefore the
+planimetric position of a target is obtained by intersecting the *horizontal*
+directions (azimuths) of two sightings taken from two different pictures. This
+intersection does not require any assumption on the camera height nor on the
+terrain slope, which makes it far more robust than a single ray projected on a
+horizontal plane.
+
+Heights are obtained afterwards, from an extra sighting aimed at the top of the
+object: once the horizontal distance between a camera and the target is known,
+the vertical angles give the elevation differences directly.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from qgis.core import (
+    QgsCoordinateReferenceSystem,
+    QgsDistanceArea,
+    QgsPointXY,
+    QgsProject,
+)
+
+# ############################################################################
+# ########## Globals ###############
+# ##################################
+
+#: Default angular accuracy of a sighting, in degrees. It aggregates the
+#: pointing accuracy of the operator and the uncertainty of the picture heading.
+DEFAULT_ANGULAR_ACCURACY_DEG: float = 1.5
+
+#: Default planimetric accuracy of the shooting positions, in meters.
+DEFAULT_POSITION_ACCURACY_M: float = 4.0
+
+#: Below this intersection angle the solution becomes numerically unstable.
+MIN_INTERSECTION_ANGLE_DEG: float = 12.0
+
+#: Intersection angle below which the result is flagged as poorly conditioned.
+WEAK_INTERSECTION_ANGLE_DEG: float = 20.0
+
+#: Distance beyond which a target is flagged as unreliable, in meters.
+WARNING_DISTANCE_M: float = 60.0
+
+#: Hard limit for a target distance, in meters.
+MAX_DISTANCE_M: float = 250.0
+
+#: Minimal distance between the two shooting positions, in meters.
+MIN_BASELINE_M: float = 0.75
+
+#: Plausible range for the height of a camera above the ground, in meters.
+PLAUSIBLE_CAMERA_HEIGHT_M: tuple[float, float] = (0.8, 4.5)
+
+WGS84 = "EPSG:4326"
+
+
+# ############################################################################
+# ########## Exceptions ############
+# ##################################
+
+
+class TriangulationError(Exception):
+    """Raised when two sightings cannot produce a usable intersection."""
+
+
+# ############################################################################
+# ########## Data classes ##########
+# ##################################
+
+
+@dataclass
+class Sighting:
+    """A single aim performed by the operator inside a picture.
+
+    :param picture_id: identifier of the picture the aim was made in
+    :param origin: shooting position, in WGS84 (lon, lat)
+    :param azimuth: absolute azimuth of the aim, in degrees from north, clockwise
+    :param elevation: vertical angle of the aim, in degrees (positive upwards)
+    :param picture_date: shooting date of the picture, as displayed to the user
+    """
+
+    picture_id: str
+    origin: QgsPointXY
+    azimuth: float
+    elevation: float
+    picture_date: str = ""
+
+    @property
+    def direction(self) -> tuple[float, float]:
+        """Unit direction vector in the local (east, north) frame."""
+        rad = math.radians(self.azimuth)
+        return math.sin(rad), math.cos(rad)
+
+
+@dataclass
+class TriangulationResult:
+    """Outcome of the intersection of two sightings."""
+
+    point: QgsPointXY
+    distances: tuple[float, float]
+    intersection_angle: float
+    horizontal_accuracy: float
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def is_reliable(self) -> bool:
+        return not self.warnings
+
+
+# ############################################################################
+# ########## Angles ################
+# ##################################
+
+
+def degrees_per_pixel(image_width: int, field_of_view: float) -> float:
+    """Angular size of a pixel of the source picture, in degrees.
+
+    Panoramax pictures are equirectangular: the angular scale is constant and
+    identical along both axes, which is what makes the conversion trivial.
+
+    :param image_width: width of the source picture, in pixels
+    :param field_of_view: horizontal field of view of the picture, in degrees
+    :return: degrees per pixel
+    """
+    if not image_width or not field_of_view:
+        raise ValueError("Image width and field of view must be non zero")
+    return float(field_of_view) / float(image_width)
+
+
+def focal_length(image_width: int, field_of_view: float) -> float:
+    """Focal length of a rectilinear picture, in pixels."""
+    half = math.radians(max(1.0, min(179.0, field_of_view)) / 2.0)
+    return (image_width / 2.0) / math.tan(half)
+
+
+def is_panoramic(field_of_view: float) -> bool:
+    """Whether a picture is an equirectangular panorama.
+
+    Panoramax hosts both: 360 cameras produce equirectangular panoramas, where
+    the angle varies linearly with the pixel; phones and flat cameras produce
+    rectilinear pictures, where it does not. Using the panoramic formula on a
+    flat picture stretches the angles towards the edges, which is invisible in
+    the centre and badly wrong in the corners.
+    """
+    return field_of_view is not None and field_of_view >= 350
+
+
+def pixel_to_angles(
+    pano_x: float,
+    pano_y: float,
+    image_width: int,
+    image_height: int,
+    field_of_view: float,
+    initial_heading: float,
+) -> tuple[float, float]:
+    """Convert a position in the *tripled* pixmap into absolute angles.
+
+    The viewer widget paints the source picture three times side by side so the
+    user can pan seamlessly across the 360°; the middle copy is centered on
+    ``1.5 * image_width`` and corresponds to ``initial_heading``.
+
+    :param pano_x: horizontal position in the tripled pixmap, in pixels
+    :param pano_y: vertical position in the tripled pixmap, in pixels
+    :param image_width: width of the source picture, in pixels
+    :param image_height: height of the source picture, in pixels
+    :param field_of_view: horizontal field of view of the picture, in degrees
+    :param initial_heading: azimuth of the center of the picture, in degrees
+    :return: (azimuth, elevation) in degrees
+    """
+    offset_x = pano_x - 1.5 * image_width
+    offset_y = image_height / 2.0 - pano_y
+
+    if is_panoramic(field_of_view):
+        scale = degrees_per_pixel(image_width, field_of_view)
+        azimuth = (initial_heading + offset_x * scale) % 360.0
+        elevation = offset_y * scale
+    else:
+        # pinhole model: the tangent of the angle is linear in the pixel, not
+        # the angle itself
+        focal = focal_length(image_width, field_of_view)
+        azimuth = (initial_heading + math.degrees(math.atan2(offset_x, focal))) % 360.0
+        elevation = math.degrees(math.atan2(offset_y, math.hypot(focal, offset_x)))
+
+    # guard against the poles where tan() diverges
+    elevation = max(-89.5, min(89.5, elevation))
+    return azimuth, elevation
+
+
+def azimuth_to_pano_x(
+    azimuth: float,
+    image_width: int,
+    field_of_view: float,
+    initial_heading: float,
+) -> float:
+    """Inverse of :func:`pixel_to_angles` for the horizontal axis."""
+    delta = (azimuth - initial_heading + 180.0) % 360.0 - 180.0
+    if is_panoramic(field_of_view):
+        return 1.5 * image_width + delta / degrees_per_pixel(image_width, field_of_view)
+    focal = focal_length(image_width, field_of_view)
+    delta = max(-89.0, min(89.0, delta))
+    return 1.5 * image_width + focal * math.tan(math.radians(delta))
+
+
+def elevation_to_pano_y(
+    elevation: float,
+    image_width: int,
+    image_height: int,
+    field_of_view: float,
+    pano_x: float | None = None,
+) -> float:
+    """Inverse of :func:`pixel_to_angles` for the vertical axis.
+
+    :param pano_x: horizontal position, needed for rectilinear pictures where
+        the vertical scale depends on the distance from the centre
+    """
+    if is_panoramic(field_of_view):
+        scale = degrees_per_pixel(image_width, field_of_view)
+        return image_height / 2.0 - elevation / scale
+    focal = focal_length(image_width, field_of_view)
+    offset_x = 0.0 if pano_x is None else pano_x - 1.5 * image_width
+    radius = math.hypot(focal, offset_x)
+    elevation = max(-89.0, min(89.0, elevation))
+    return image_height / 2.0 - radius * math.tan(math.radians(elevation))
+
+
+# ############################################################################
+# ########## Local frame ###########
+# ##################################
+
+
+class LocalFrame:
+    """Local east/north tangent plane centered on a WGS84 origin.
+
+    Distances and bearings are computed on the project ellipsoid, so the frame
+    stays accurate over the few hundred meters involved here without depending
+    on any projected CRS being defined in the project.
+    """
+
+    def __init__(self, origin: QgsPointXY) -> None:
+        self.origin = QgsPointXY(origin)
+        self._distance_area = QgsDistanceArea()
+        self._distance_area.setSourceCrs(
+            QgsCoordinateReferenceSystem(WGS84),
+            QgsProject.instance().transformContext(),
+        )
+        ellipsoid = QgsProject.instance().ellipsoid()
+        if not ellipsoid or ellipsoid.upper() in ("", "NONE"):
+            ellipsoid = "WGS84"
+        self._distance_area.setEllipsoid(ellipsoid)
+
+    def to_enu(self, point: QgsPointXY) -> tuple[float, float]:
+        """Project a WGS84 point into the local (east, north) frame, in meters."""
+        distance = self._distance_area.measureLine(self.origin, point)
+        bearing = self._distance_area.bearing(self.origin, point)
+        return distance * math.sin(bearing), distance * math.cos(bearing)
+
+    def to_wgs84(self, east: float, north: float) -> QgsPointXY:
+        """Convert local (east, north) meters back to a WGS84 point."""
+        distance = math.hypot(east, north)
+        if distance == 0:
+            return QgsPointXY(self.origin)
+        bearing = math.atan2(east, north)
+        return self._distance_area.computeSpheroidProject(
+            self.origin, distance, bearing
+        )
+
+    def distance(self, first: QgsPointXY, second: QgsPointXY) -> float:
+        """Ellipsoidal distance between two WGS84 points, in meters."""
+        return self._distance_area.measureLine(first, second)
+
+
+# ############################################################################
+# ########## Triangulation #########
+# ##################################
+
+
+def _cross(first: tuple[float, float], second: tuple[float, float]) -> float:
+    """2D cross product."""
+    return first[0] * second[1] - first[1] * second[0]
+
+
+def triangulate(
+    first: Sighting,
+    second: Sighting,
+    angular_accuracy: float = DEFAULT_ANGULAR_ACCURACY_DEG,
+    position_accuracy: float = DEFAULT_POSITION_ACCURACY_M,
+) -> TriangulationResult:
+    """Intersect the horizontal directions of two sightings.
+
+    :param first: sighting made in the first picture
+    :param second: sighting made in another picture
+    :param angular_accuracy: assumed accuracy of a sighting, in degrees
+    :param position_accuracy: assumed accuracy of shooting positions, in meters
+    :raise TriangulationError: when the configuration cannot yield a position
+    :return: the intersection and its quality indicators
+    """
+    if first.picture_id == second.picture_id:
+        raise TriangulationError(
+            "Les deux visées doivent être faites depuis deux prises de vue "
+            "différentes."
+        )
+
+    frame = LocalFrame(first.origin)
+    origin_second = frame.to_enu(second.origin)
+    baseline = math.hypot(*origin_second)
+    if baseline < MIN_BASELINE_M:
+        raise TriangulationError(
+            "Les deux prises de vue sont trop proches l'une de l'autre "
+            f"({baseline:.1f} m) pour permettre une intersection."
+        )
+
+    direction_first = first.direction
+    direction_second = second.direction
+
+    dot = direction_first[0] * direction_second[0] + (
+        direction_first[1] * direction_second[1]
+    )
+    angle_between = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+    # the geometric intersection angle at the target lies in [0, 90]
+    intersection_angle = min(angle_between, 180.0 - angle_between)
+
+    denominator = _cross(direction_first, direction_second)
+    if intersection_angle < MIN_INTERSECTION_ANGLE_DEG or denominator == 0:
+        raise TriangulationError(
+            f"Visées trop parallèles ({intersection_angle:.1f}°). C'est le cas "
+            "typique d'un objet situé dans l'axe de la trajectoire, devant ou "
+            "derrière : les deux rayons se confondent. Visez-le depuis une "
+            "prise de vue décalée latéralement, ou choisissez deux clichés "
+            "encadrant l'objet plutôt que tous deux du même côté."
+        )
+
+    delta = (origin_second[0], origin_second[1])
+    distance_first = _cross(delta, direction_second) / denominator
+    distance_second = _cross(delta, direction_first) / denominator
+
+    if distance_first <= 0 or distance_second <= 0:
+        raise TriangulationError(
+            "Les deux visées divergent : leur intersection tombe derrière l'une "
+            "des prises de vue. Vérifiez que les deux visées portent bien sur "
+            "le même objet, et que le rayon orange affiché sur la carte pointe "
+            "vers lui."
+        )
+
+    if max(distance_first, distance_second) > MAX_DISTANCE_M:
+        raise TriangulationError(
+            "Le point calculé est à plus de "
+            f"{MAX_DISTANCE_M:.0f} m d'une des prises de vue : le résultat "
+            "n'est pas exploitable."
+        )
+
+    east = distance_first * direction_first[0]
+    north = distance_first * direction_first[1]
+    point = frame.to_wgs84(east, north)
+
+    # error propagation: angular uncertainty on both rays, amplified by the
+    # conditioning of the intersection, then combined with the GNSS uncertainty
+    sigma_angle = math.radians(angular_accuracy)
+    sin_angle = abs(math.sin(math.radians(angle_between)))
+    sigma_rays = (
+        math.hypot(distance_first * sigma_angle, distance_second * sigma_angle)
+        / sin_angle
+    )
+    accuracy = math.hypot(sigma_rays, position_accuracy)
+
+    warnings: list[str] = []
+    if intersection_angle < WEAK_INTERSECTION_ANGLE_DEG:
+        warnings.append(
+            f"Angle d'intersection faible ({intersection_angle:.0f}°) : "
+            "la position est mal conditionnée."
+        )
+    if max(distance_first, distance_second) > WARNING_DISTANCE_M:
+        warnings.append(
+            "Objet éloigné "
+            f"({max(distance_first, distance_second):.0f} m) : la précision se "
+            "dégrade rapidement avec la distance."
+        )
+
+    return TriangulationResult(
+        point=point,
+        distances=(distance_first, distance_second),
+        intersection_angle=intersection_angle,
+        horizontal_accuracy=accuracy,
+        warnings=warnings,
+    )
+
+
+# ############################################################################
+# ########## Heights ###############
+# ##################################
+
+
+def elevation_offset(distance: float, elevation: float) -> float:
+    """Vertical offset from the camera to an aimed point, in meters.
+
+    :param distance: horizontal distance between the camera and the target
+    :param elevation: vertical angle of the aim, in degrees
+    """
+    return distance * math.tan(math.radians(elevation))
+
+
+def compute_height(
+    distance: float, base_elevation: float, apex_elevation: float
+) -> float:
+    """Height of an object from two aims taken in the same picture.
+
+    The camera altitude cancels out, so no assumption is required.
+
+    :param distance: horizontal distance between the camera and the object
+    :param base_elevation: vertical angle aimed at the base of the object
+    :param apex_elevation: vertical angle aimed at the top of the object
+    :return: height, in meters
+    """
+    return elevation_offset(distance, apex_elevation) - elevation_offset(
+        distance, base_elevation
+    )
+
+
+def camera_height_above_base(distance: float, base_elevation: float) -> float:
+    """Height of the camera above the base of the object, in meters.
+
+    This is a free plausibility check: a Panoramax camera is usually mounted
+    between 1 and 3 meters above the ground, so a wildly different value means
+    the aim or the intersection is wrong.
+    """
+    return -elevation_offset(distance, base_elevation)
+
+
+def is_camera_height_plausible(height: float) -> bool:
+    """Whether a computed camera height falls in a realistic range."""
+    return PLAUSIBLE_CAMERA_HEIGHT_M[0] <= height <= PLAUSIBLE_CAMERA_HEIGHT_M[1]
+
+
+# ############################################################################
+# ########## Epipolar aid ##########
+# ##################################
+
+
+#: Distances, in meters, sampled along a ray to build the epipolar guide.
+EPIPOLAR_DISTANCES: tuple[float, ...] = (
+    3.0,
+    5.0,
+    7.5,
+    10.0,
+    15.0,
+    20.0,
+    30.0,
+    40.0,
+    60.0,
+    80.0,
+    120.0,
+)
+
+
+def epipolar_samples(
+    sighting: Sighting,
+    viewpoint: QgsPointXY,
+    distances: tuple[float, ...] = EPIPOLAR_DISTANCES,
+) -> list[tuple[float, float]]:
+    """Where a sighting ray projects into another picture, distance by distance.
+
+    The object aimed at during the first sighting lies somewhere along the ray;
+    seen from another shooting position, that ray spans an arc. Sampling it at
+    known distances lets the viewer draw a graduated guide instead of a plain
+    band, so the operator can tell at a glance which part of the second picture
+    corresponds to which distance.
+
+    :param sighting: the first sighting
+    :param viewpoint: shooting position of the picture currently displayed
+    :param distances: distances sampled along the ray, in meters
+    :return: list of (distance, azimuth in degrees) pairs
+    """
+    frame = LocalFrame(sighting.origin)
+    viewpoint_east, viewpoint_north = frame.to_enu(viewpoint)
+    direction = sighting.direction
+
+    samples: list[tuple[float, float]] = []
+    for distance in distances:
+        east = distance * direction[0] - viewpoint_east
+        north = distance * direction[1] - viewpoint_north
+        if abs(east) < 1e-9 and abs(north) < 1e-9:
+            continue
+        samples.append((distance, math.degrees(math.atan2(east, north)) % 360.0))
+    return samples
+
+
+def triangulate_many(
+    sightings: list,
+    angular_accuracy: float = DEFAULT_ANGULAR_ACCURACY_DEG,
+    position_accuracy: float = DEFAULT_POSITION_ACCURACY_M,
+) -> TriangulationResult:
+    """Least squares intersection of any number of sightings.
+
+    Two rays always intersect somewhere, so a pair can never disagree with
+    itself: a wrong aim produces a wrong point with no warning. Three or more
+    rays over-determine the position, which averages out the pointing noise and
+    - more importantly - leaves a **residual**, the distance from the solution
+    to each ray. A large residual is the only evidence available that one of
+    the aims does not belong with the others.
+
+    The point minimising the sum of squared distances to the rays solves
+    ``(sum of Ai) p = sum of (Ai oi)`` where ``Ai = I - ui.uiT`` projects onto
+    the direction perpendicular to ray *i*.
+
+    :param sightings: at least two sightings, from at least two pictures
+    :param angular_accuracy: assumed accuracy of a sighting, in degrees
+    :param position_accuracy: assumed accuracy of shooting positions, in meters
+    :raise TriangulationError: when the rays cannot yield a position
+    :return: the adjusted position and its quality indicators
+    """
+    if len(sightings) < 2:
+        raise TriangulationError("Il faut au moins deux visées.")
+    if len({sighting.picture_id for sighting in sightings}) < 2:
+        raise TriangulationError(
+            "Les visées doivent provenir d'au moins deux prises de vue " "différentes."
+        )
+    if len(sightings) == 2:
+        return triangulate(
+            sightings[0], sightings[1], angular_accuracy, position_accuracy
+        )
+
+    frame = LocalFrame(sightings[0].origin)
+    origins = [frame.to_enu(sighting.origin) for sighting in sightings]
+    directions = [sighting.direction for sighting in sightings]
+
+    # normal equations of the least squares intersection
+    a11 = a12 = a22 = b1 = b2 = 0.0
+    for (east, north), (ue, un) in zip(origins, directions):
+        p11, p12, p22 = 1.0 - ue * ue, -ue * un, 1.0 - un * un
+        a11 += p11
+        a12 += p12
+        a22 += p22
+        b1 += p11 * east + p12 * north
+        b2 += p12 * east + p22 * north
+
+    determinant = a11 * a22 - a12 * a12
+    if abs(determinant) < 1e-9:
+        raise TriangulationError(
+            "Visées trop parallèles : elles ne définissent pas de point."
+        )
+    solution = (
+        (a22 * b1 - a12 * b2) / determinant,
+        (a11 * b2 - a12 * b1) / determinant,
+    )
+
+    # residuals: distance from the solution to each ray, and distances along it
+    residuals = []
+    distances = []
+    for (east, north), (ue, un) in zip(origins, directions):
+        delta = (solution[0] - east, solution[1] - north)
+        along = delta[0] * ue + delta[1] * un
+        distances.append(along)
+        residuals.append(abs(delta[0] * un - delta[1] * ue))
+
+    if min(distances) <= 0:
+        raise TriangulationError(
+            "Certaines visées pointent à l'opposé du point calculé : "
+            "vérifiez qu'elles portent toutes sur le même objet."
+        )
+    if max(distances) > MAX_DISTANCE_M:
+        raise TriangulationError(
+            f"Le point calculé est à plus de {MAX_DISTANCE_M:.0f} m d'une des "
+            "prises de vue : le résultat n'est pas exploitable."
+        )
+
+    # the best conditioned pair drives the reported geometry
+    best_angle = 0.0
+    for first in range(len(directions)):
+        for second in range(first + 1, len(directions)):
+            dot = (
+                directions[first][0] * directions[second][0]
+                + directions[first][1] * directions[second][1]
+            )
+            angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+            best_angle = max(best_angle, min(angle, 180.0 - angle))
+
+    sigma_angle = math.radians(angular_accuracy)
+    sin_angle = max(0.05, math.sin(math.radians(best_angle)))
+    mean_distance = sum(distances) / len(distances)
+    sigma_rays = mean_distance * sigma_angle / (sin_angle * math.sqrt(len(sightings)))
+    accuracy = math.hypot(sigma_rays, position_accuracy)
+
+    rms = math.sqrt(sum(value * value for value in residuals) / len(residuals))
+    warnings: list[str] = []
+    if best_angle < WEAK_INTERSECTION_ANGLE_DEG:
+        warnings.append(
+            f"Angle d'intersection faible ({best_angle:.0f}°) : la position "
+            "est mal conditionnée."
+        )
+    if rms > 1.0 + 0.02 * mean_distance:
+        warnings.append(
+            f"Les visées ne concordent pas (écart moyen {rms:.1f} m) : l'une "
+            "d'elles ne porte probablement pas sur le même point."
+        )
+    if max(distances) > WARNING_DISTANCE_M:
+        warnings.append(
+            f"Objet éloigné ({max(distances):.0f} m) : la précision se dégrade "
+            "rapidement avec la distance."
+        )
+
+    return TriangulationResult(
+        point=frame.to_wgs84(*solution),
+        distances=tuple(distances),
+        intersection_angle=best_angle,
+        horizontal_accuracy=math.hypot(accuracy, rms),
+        warnings=warnings,
+    )
