@@ -15,6 +15,69 @@ Unreleased
 ### Removed
 
 -->
+## 1.1.0 - 2026-08-08
+
+**Experimental release.** The digitizing feature is a prototype: it works, it is tested, and it is known to be imperfect. See the limits section of the README.
+
+### Added
+
+- Digitizing of objects seen in the pictures, by intersecting two sightings taken from two different shots (`Digitize objects from pictures` toolbar button).
+- New `Panoramax - Digitizing` panel: target layer, vertex table with quality indicators, undo and finish controls.
+- Objects can be captured as points, lines or polygons; each vertex is triangulated independently.
+- Optional height measurement from an extra aim at the top of the object, feeding the Z of the geometry and/or a numeric field.
+- Optional elevation raster to turn the measured relative height into an absolute Z.
+- Graduated epipolar guide drawn on the second picture, showing where the aimed object has to be and at which distance.
+- Aims and rays are mirrored on the map canvas while capturing.
+- Everything now lives in a **single panel**: the pictures on top, the digitizing controls below, separated by draggable splitters. Pinning a picture splits the top pane in two, the main view keeping two thirds of the width.
+- Heading calibrations are stored per session - camera model, author and shooting day - in a library rather than as a single global value. Each session keeps its own value; a new day with the same equipment inherits the latest one as an unverified starting point; another camera or another operator inherits nothing.
+- The heading calibration carries its scope: it is recorded with the author and shooting day of the picture it was calibrated on. Same author and same day, it is kept and reported as valid; if either differs the correction is still applied but flagged, asking for a visual check rather than being trusted silently.
+- `Add an aim to last vertex`: a vertex is no longer limited to two sightings. Extra aims are adjusted by least squares, which averages out the pointing noise and produces a residual - the only available evidence that one aim does not belong with the others. On a realistic simulation with 1.5° of pointing noise, five aims cut the actual error by a factor of four compared with two, and a 25° outlier is reported instead of silently displacing the point.
+- `Heading correction`: rotates every aim by a fixed angle, to compensate cameras mounted at an angle from the direction published in `view:azimuth`. The rays drawn on the map follow the correction live, so it can be calibrated visually against a known object, and the value is remembered between sessions.
+- Optional `Source field`: the instance and every picture used for the capture, with their shooting dates, are written automatically into a text field of the target layer.
+- `Pin current picture as 2nd view`: freezes the picture on screen in a separate panel while the main viewer keeps browsing, so both sightings can be taken in pictures that are far apart or belong to different sequences. Aiming works in either view, and both carry their own markers and epipolar guide.
+- Features are created through the attribute form configured on the target layer, honouring its default values, constraints and `suppress form` setting.
+- New module `panoramax.logic.photogrammetry` and its test suite.
+- Instance selector in the plugin toolbar, to switch server in one click.
+- `Choose a Panoramax instance...` browser, listing the federated instances with their coverage, licence and description, with a search box.
+- The instance list is fetched from the Panoramax federation (`api.panoramax.xyz/api/instances`), cached in the QGIS profile for 7 days and shipped with an offline fallback, so the toolbar never waits for the network at startup.
+- Custom (non federated) instances can be registered by URL; the plugin checks the address really serves a Panoramax STAC API before accepting it.
+- New modules `panoramax.model.instance` and `panoramax.service.instance_registry`.
+
+### Fixed
+
+- The pinned view took its reference azimuth from the main viewer instead of from the pinned picture itself. That is only correct while both show the same picture: after browsing away, every aim taken in the pinned view was measured from the wrong reference, and could point in almost the opposite direction. The reference is now derived from the pinned picture, with a logged warning when it publishes no azimuth.
+- Every aim is logged with its picture, its computed azimuth, the picture's published heading and the applied correction, so a suspect aim can be traced.
+
+- Flat pictures - phones, action cameras, anything that is not a 360 rig - were aimed at with the equirectangular formula, where the angle varies linearly with the pixel. A rectilinear picture does not work that way: the error is nil at the centre of the frame and grows towards the edges, reaching several degrees at mid-frame for a 70° lens. Aiming now uses a pinhole model for those, and keeps the linear one for panoramas.
+
+- `Error occurred trying to get settings: instance_name` in the log: the default value carried a non-ASCII character, which some QgsSettings paths choke on. The default is now ASCII, the instance name is read through the settings object, and a single unreadable setting can no longer take the whole settings object down.
+- A vertex computed from a weak intersection is now announced in orange in the banner, with the reason, instead of a neutral "vertex positioned" message that hid the warning in a tooltip.
+
+- The geometry each picture is aimed with is now logged (dimensions, ratio, degrees per pixel), and a cropped panorama - declared as 360 but not 2:1 - raises a warning instead of silently distorting every azimuth.
+
+- The instance was missing from the source field: the name was read straight from QgsSettings, which returns nothing until the instance selector has been used at least once. It now falls back on the plugin defaults, and on the picture's own origin instance when the meta catalogue advertises one.
+
+- `unload()` was accidentally dropped while refactoring, so QGIS raised `AttributeError: 'PluginPanoramaxPlugin' object has no attribute 'unload'` when disabling or reloading the plugin. Restored, and covered by a test that checks the QGIS entry points and the connected slots still exist.
+
+- The reference azimuth of a picture was only refreshed on some code paths: a heading of exactly 0, or a picture with neither `view:azimuth` nor a computable road bearing, silently kept the previous picture's value and threw every aim off. It is now set explicitly on every picture, and a warning is logged when no orientation is available at all.
+- The pinned view could not be closed: a `Close 2nd view` button was added, and aborting a capture or leaving the digitizing mode now closes it.
+- The digitizing panel was too tall: every optional setting now lives in a single collapsed `Options` group, and the vertex table is capped. The panel is roughly 45% shorter.
+- The first sighting now reports its azimuth and elevation, so the orange ray drawn on the map can be checked against the object before taking the second aim.
+- Clearer message when two sightings are too parallel, which is what happens when the object sits in the axis of the trajectory.
+
+- Aiming did nothing when the digitizing controller had not received the `pictureDisplayed` signal: the current picture is now read straight from the map tool, so a click never depends on an earlier signal having arrived.
+
+- Aiming in the picture did nothing as soon as the click drifted by more than 4 pixels: the click/drag threshold now follows the Qt system setting (10 px by default), like every other application. Trackpads and high DPI screens made almost every click drift past the old limit.
+- The picture no longer pans while the drag threshold has not been passed, and the aim uses the press position, so a slightly shaky click lands exactly where the user pointed.
+- A click that cannot be turned into an aim now explains why in the panel (no picture displayed, or capture not started) instead of failing silently.
+
+### Changed
+
+- `PanoramaxWidget` distinguishes a click from a pan and can emit the absolute azimuth and elevation of the aimed point.
+- `PanoramaxMapTool` emits `pictureDisplayed` whenever a picture is shown.
+- The API endpoint and the vector tile layer are now built from the selected instance instead of being hard coded; the layer is named after the instance and tagged with a custom property.
+- Switching instance drops the current picture, replaces the tile layer and aborts any capture in progress, since picture identifiers are instance specific.
+
 ## 1.0.1 - 2026-22-07
 
 - Fix maptool unload #45
