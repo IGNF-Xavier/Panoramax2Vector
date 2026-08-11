@@ -1,0 +1,112 @@
+{
+ "instances": [
+  {
+   "url": "https://panoramax.ign.fr",
+   "identifier": "ign",
+   "label": "IGN",
+   "description": "The open source photo mapping solution",
+   "geo_coverage": "Photos localisées en France (y compris outre-mer), hors zones sensibles.",
+   "license_id": "etalab-2.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.openstreetmap.fr",
+   "identifier": "osm-fr",
+   "label": "OSM-FR",
+   "description": "The open source photo mapping solution",
+   "geo_coverage": "Principalement la France, envois de test autorisés dans le monde entier.",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.osm.be",
+   "identifier": "osm-be",
+   "label": "Panoramax Belgium",
+   "description": "Open street-level imagery for OpenStreetMap Belgium.",
+   "geo_coverage": "Belgique",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.multimob.be",
+   "identifier": "multimob",
+   "label": "multimob.be",
+   "description": "A small instance with a focus on public transport and accessibility",
+   "geo_coverage": "Essentiellement Belgique",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.mapcomplete.org",
+   "identifier": "mapcomplete",
+   "label": "MapComplete",
+   "description": "Panoramax instance for all images uploaded via MapComplete",
+   "geo_coverage": "Monde entier",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://www.panoramax.wales",
+   "identifier": "wales",
+   "label": "Panoramax Cymru/Wales",
+   "description": "A Panoramax instance to cover Wales",
+   "geo_coverage": "Pays de Galles uniquement",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://nl.panoramax.xyz",
+   "identifier": "nl-test",
+   "label": "Test-NL",
+   "description": "The open source photo mapping solution",
+   "geo_coverage": "Pays-Bas",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.osm-hr.org",
+   "identifier": "osm-hr",
+   "label": "OSM-HR",
+   "description": "OpenStreetMap Croatia",
+   "geo_coverage": "Croatie et region ex-YU",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.osm.tw",
+   "identifier": "osm-tw",
+   "label": "Panoramax Taiwan",
+   "description": "The open source photo mapping solution",
+   "geo_coverage": "Taiwan",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.libre.net.ar",
+   "identifier": "panoramax-ar",
+   "label": "Panoramax-AR",
+   "description": "A Panoramax instance for Argentina",
+   "geo_coverage": "Argentine",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panoramax.basi.re",
+   "identifier": "at_mathias_house",
+   "label": "Chez Mathias",
+   "description": "Instance personnelle ouverte a tous",
+   "geo_coverage": "Principalement Grand Est, France",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  },
+  {
+   "url": "https://panorama.osm-fulda.de",
+   "identifier": "osm-fulda",
+   "label": "OSM Fulda Panorama",
+   "description": "Instance de la communaute OSM de Fulda",
+   "geo_coverage": "Fulda et environs",
+   "license_id": "CC-BY-SA-4.0",
+   "is_custom": false
+  }
+ ]
+}
