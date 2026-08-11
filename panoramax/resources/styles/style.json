@@ -1,0 +1,94 @@
+{
+    "layers": [
+        {
+            "id": "geovisio_sequences",
+            "layout": {
+                "line-cap": "square"
+            },
+            "paint": {
+                "line-color": "#FF6F00",
+                "line-width": 3,
+                "line-opacity": 1
+            },
+            "source": "geovisio",
+            "source-layer": "sequences",
+            "type": "line"
+        },
+        {
+            "id": "geovisio_pictures",
+            "paint": {
+                "circle-color": "#FF6F00",
+                "circle-opacity": 1,
+                "circle-radius": 6,
+                "circle-stroke-width": 2,
+                "circle-stroke-color": "#FFFFFF"
+            },
+            "source": "geovisio",
+            "source-layer": "pictures",
+            "type": "circle"
+        },
+        {
+            "id": "geovisio_grid",
+            "paint": {
+                "circle-radius": 4,
+                "circle-color": "#E65100",
+                "circle-stroke-width": 0.1,
+                "circle-stroke-color": "rgba(0,0,0,0)",
+                "circle-opacity": 1
+            },
+            "source": "geovisio",
+            "source-layer": "grid",
+            "type": "circle",
+            "layout": {
+                "circle-sort-key": [
+                    "coef"
+                ]
+            }
+        }
+    ],
+    "name": "GeoVisio Vector Tiles",
+    "sources": {
+        "geovisio": {
+            "maxzoom": 25,
+            "minzoom": 0,
+            "tiles": [
+                "https://explore.panoramax.fr/api/map/{z}/{x}/{y}.mvt"
+            ],
+            "type": "vector"
+        }
+    },
+    "metadata": {
+        "panoramax:fields": {
+            "sequences": [
+                "id",
+                "account_id",
+                "model",
+                "type",
+                "date",
+                "gps_accuracy",
+                "h_pixel_density"
+            ],
+            "pictures": [
+                "id",
+                "account_id",
+                "ts",
+                "heading",
+                "sequences",
+                "type",
+                "model",
+                "gps_accuracy",
+                "h_pixel_density"
+            ],
+            "grid": [
+                "id",
+                "nb_pictures",
+                "nb_360_pictures",
+                "nb_flat_pictures",
+                "coef",
+                "coef_360_pictures",
+                "coef_flat_pictures"
+            ]
+        }
+    },
+    "version": 8
+}

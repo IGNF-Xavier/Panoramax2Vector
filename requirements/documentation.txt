@@ -1,0 +1,7 @@
+# Documentation (for devs)
+# -----------------------
+
+myst-parser[linkify]>=1
+sphinx-autobuild>=2024
+sphinx-copybutton>=0.2
+sphinx-rtd-theme>=1

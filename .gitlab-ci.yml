@@ -1,0 +1,300 @@
+stages:
+  - 🐍 lint
+  - 🤞 test
+  - 📦 build
+  - 🚀 deploy
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_FOLDER/.cache/pip"
+  PROJECT_FOLDER: "panoramax"
+  REPO_PLUGIN_URL: "https://panoramax.gitlab.io/clients/qgis-plugin/"
+  PYTHON_IMAGE: "python:3.12-slim-bullseye"
+
+cache:
+  key:
+    files:
+      - requirements/*.txt
+  paths:
+    - .cache/pip
+
+# -- LINT JOBS -------------------------------------------------------------------------
+git-hooks:
+  stage: 🐍 lint
+  image:
+    name: ${PYTHON_IMAGE}
+    pull_policy: if-not-present
+  variables:
+    PRE_COMMIT_HOME: ${CI_PROJECT_DIR}/.cache/pre-commit
+  cache:
+    paths:
+      - ${PRE_COMMIT_HOME}
+  only:
+    refs:
+      - merge_requests
+  before_script:
+    - apt update
+    - apt install --no-install-recommends --yes git
+    - python3 -m pip install -U pip
+    - python3 -m pip install -U setuptools wheel
+    - python3 -m pip install -U pre-commit
+    - pre-commit install
+    - git fetch origin
+  script:
+    - pre-commit run --from-ref "origin/$CI_DEFAULT_BRANCH" --to-ref "$CI_COMMIT_SHA";
+
+flake8:
+  stage: 🐍 lint
+  image:
+    name: ${PYTHON_IMAGE}
+    pull_policy: if-not-present
+  only:
+    changes:
+      - "**/*.py"
+  before_script:
+    - python -m pip install -U flake8
+  script:
+    - flake8 $PROJECT_FOLDER --count --select=E9,F63,F7,F82 --show-source --statistics
+    - flake8 $PROJECT_FOLDER --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+qt6:
+  stage: 🐍 lint
+  image:
+    name: ghcr.io/qgis/pyqgis4-checker:main
+    pull_policy: if-not-present
+  only:
+    changes:
+      - "$PROJECT_FOLDER/**/*.py"
+  script:
+    # first, a dry run to get the log file
+    - pyqt5_to_pyqt6.py --dry_run --logfile pyqt6_checker.log $PROJECT_FOLDER/
+    # then running with edit
+    - pyqt5_to_pyqt6.py $PROJECT_FOLDER/
+  artifacts:
+    paths:
+      - pyqt6_checker.log
+    when: always
+
+# -- TEST JOBS --------------------------------------------------------------------------
+test-unit:
+  stage: 🤞 test
+  image:
+    name: ${PYTHON_IMAGE}
+    pull_policy: if-not-present
+  only:
+    changes:
+      - "**/*.py"
+      - ".gitlab-ci.yml"
+  before_script:
+    - python3 -m pip install -U -r requirements/development.txt
+    - python3 -m pip install -U -r requirements/testing.txt
+  script:
+    - env PYTHONPATH=/usr/share/qgis/python:. pytest -p no:qgis tests/unit  --junitxml=junit/test-results-unit.xml --cov-report=xml:coverage-reports/coverage-unit.xml
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  artifacts:
+    paths:
+      - coverage-reports/coverage-unit.xml
+      - junit/test-results-unit.xml
+    reports:
+      junit: junit/test-results-unit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage-reports/coverage-unit.xml
+    when: always
+
+test-qgis:
+  stage: 🤞 test
+  image:
+    name: qgis/qgis:release-3_28
+    pull_policy: if-not-present
+  variables:
+    DISPLAY: ":1"
+    PYTHONPATH: "/usr/share/qgis/python/plugins:/usr/share/qgis/python:."
+  only:
+    changes:
+      - "**/*.py"
+      - ".gitlab-ci.yml"
+  before_script:
+    - python3 -m pip install -U -r requirements/testing.txt
+    - Xvfb :1 &
+  script:
+    - env PYTHONPATH=/usr/share/qgis/python:. pytest tests/qgis --junitxml=junit/test-results-qgis.xml --cov-report=xml:coverage-reports/coverage-qgis.xml
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  artifacts:
+    paths:
+      - coverage-reports/coverage-qgis.xml
+      - junit/test-results-qgis.xml
+    reports:
+      junit: junit/test-results-qgis.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage-reports/coverage-qgis.xml
+    when: always
+
+# -- BUILD JOBS -------------------------------------------------------------------------
+build:translation:
+  stage: 📦 build
+  image:
+    # Python 3.12 is not available available for pyqt5-tools.
+    # See: https://github.com/altendky/pyqt-tools/issues/131
+    name: python:3.11-slim-bullseye
+    pull_policy: if-not-present
+  only:
+    refs:
+      - main
+      - tags
+      - develop
+  before_script:
+    - apt update
+    - apt install -y qttools5-dev-tools qtbase5-dev g++
+    - python3 -m pip install -U pyqt5-tools
+  script:
+    - pylupdate5 -noobsolete -verbose $PROJECT_FOLDER/resources/i18n/plugin_translation.pro
+    - lrelease $PROJECT_FOLDER/resources/i18n/*.ts
+  artifacts:
+    name: ui-translation
+    paths:
+      - $PROJECT_FOLDER/resources/i18n/*qm
+    when: always
+
+build:plugin:
+  stage: 📦 build
+  image:
+    name: ${PYTHON_IMAGE}
+    pull_policy: if-not-present
+  only:
+    refs:
+      - main
+      - tags
+      - develop
+  needs:
+    - build:translation
+  before_script:
+    - apt update
+    - apt install --no-install-recommends --yes git
+    - python -m pip install -U -r requirements/packaging.txt
+  script:
+    # Amend gitignore to include translation with qgis-plugin-ci
+    - sed -i "s|^*.qm.*| |" .gitignore
+    - git add $PROJECT_FOLDER/resources/i18n/*.qm
+
+    # Package the latest version listed in the changelog
+    - qgis-plugin-ci package latest --allow-uncommitted-changes --plugin-repo-url $REPO_PLUGIN_URL
+    - qgis-plugin-ci changelog latest >> RELEASE_DESCRIPTION.md
+  artifacts:
+    name: "$PROJECT_FOLDER_b$CI_COMMIT_REF_NAME-c$CI_COMMIT_SHORT_SHA-j$CI_JOB_ID"
+    paths:
+      - "${PROJECT_FOLDER}.*.zip"
+      - plugins.xml
+      - RELEASE_DESCRIPTION.md
+    expire_in: never
+
+documentation:
+  stage: 📦 build
+  image:
+    name: ${PYTHON_IMAGE}
+    pull_policy: if-not-present
+  only:
+    refs:
+      - main
+      - develop
+  before_script:
+    - python -m pip install -U -r requirements/documentation.txt
+  script:
+    - sphinx-build -b html docs target/docs
+  artifacts:
+    name: documentation
+    expose_as: "Built documentation static website"
+    paths:
+      - target/docs
+    when: always
+
+# -- DEPLOYMENT JOBS -------------------------------------------------------------------
+pages:
+  stage: 🚀 deploy
+  variables:
+    GIT_STRATEGY: none
+  only:
+    refs:
+      - main
+      - develop
+  needs:
+    - build:plugin
+    - documentation
+  script:
+    - mkdir -p public
+    # copy generated plugin
+    - cp ${PROJECT_FOLDER}.*.zip public/
+    - cp plugins.xml public/
+    # copy HTML documentation
+    - cp -rf target/docs/* public/
+
+  artifacts:
+    paths:
+      - public
+    when: always
+
+release:prepare:
+  stage: 🚀 deploy
+  image:
+    name: alpine/git:latest
+    entrypoint: [""]
+    pull_policy: if-not-present
+  only:
+    - tags
+  allow_failure: true
+  needs:
+    - job: build:plugin
+      artifacts: true
+  script:
+    - echo -e '\n\n## Technical changelog\n' >> RELEASE_DESCRIPTION.md
+    - git tag -l -n9 $CI_COMMIT_TAG >> RELEASE_DESCRIPTION.md
+    - echo -e '\n### Merges\n' >> RELEASE_DESCRIPTION.md
+    - git log --merges --pretty="- %s (%h)" $(git tag --sort=-creatordate | head -2)...$(git tag --sort=-creatordate | head -1) >> RELEASE_DESCRIPTION.md
+    - echo -e '\n### AUTHORS\n' >> RELEASE_DESCRIPTION.md
+    - git log --pretty="- %an%n- %cn" $(git tag --sort=-creatordate | head -2)...$(git tag --sort=-creatordate | head -1) | sort | uniq >> RELEASE_DESCRIPTION.md
+  artifacts:
+    paths:
+      - RELEASE_DESCRIPTION.md
+
+release:publish:
+  stage: 🚀 deploy
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  variables:
+    GIT_STRATEGY: none
+  only:
+    - tags
+  needs:
+    - job: release:prepare
+      artifacts: true
+  script:
+    - echo "Creating release from $CI_COMMIT_TAG"
+  release: # See https://docs.gitlab.com/ee/ci/yaml/#release for available properties
+    description: RELEASE_DESCRIPTION.md
+    name: $CI_COMMIT_TAG
+    tag_name: "$CI_COMMIT_TAG"
+    assets:
+      links:
+        - name: "Packaged plugin"
+          url: "https://gitlab.com/panoramax/clients/qgis-plugin/-/jobs/${ARTIFACT_JOB_ID}/artifacts/download"
+
+deploy:qgis-repository:
+  stage: 🚀 deploy
+  image:
+    name: ${PYTHON_IMAGE}
+    pull_policy: if-not-present
+  only:
+    - tags
+  before_script:
+    - apt update
+    - apt install --no-install-recommends --yes git
+    - python -m pip install -U -r requirements/packaging.txt
+  script:
+    - echo "Deploying the version ${CI_COMMIT_TAG} plugin to QGIS Plugins Repository with the user ${OSGEO_USER_NAME}"
+    - python ${PROJECT_FOLDER}/__about__.py
+    # Amend gitignore to include translation with qgis-plugin-ci
+    - sed -i "s|^*.qm.*| |" .gitignore
+    - git add $PROJECT_FOLDER/resources/i18n/*.qm
+    - qgis-plugin-ci release ${CI_COMMIT_TAG}
+      --allow-uncommitted-changes
+      --osgeo-username $OSGEO_USER_NAME
+      --osgeo-password $OSGEO_USER_PASSWORD

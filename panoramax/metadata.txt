@@ -1,0 +1,25 @@
+[general]
+name=Panoramax
+about=Tools related to Panoramax project (based on GeoVisio stack).
+category=Web
+hasProcessingProvider=yes
+description=Display your immersive views hosted on a Panoramax instance.
+icon=resources/images/logo_panoramax_qgis.png
+tags=panoramax,mapillary,geovisio,street view,immersive
+
+# credits and contact
+author=Julien Moura, Florent Fougères, Quentin Gouhoury, Paul-Emmanuel Gautreau
+email=panoramax+qgis@panoramax.fr
+homepage=https://panoramax.gitlab.io/clients/qgis-plugin/
+repository=https://gitlab.com/panoramax/clients/qgis-plugin/
+tracker=https://gitlab.com/panoramax/clients/qgis-plugin/-/work_items
+
+# experimental flag
+deprecated=False
+experimental=False
+qgisMinimumVersion=3.28
+qgisMaximumVersion=4.99
+
+# versioning
+version=1.0.1
+changelog=
