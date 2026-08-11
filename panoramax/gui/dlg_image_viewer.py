@@ -5,9 +5,15 @@ from pathlib import Path
 
 from qgis.core import QgsApplication
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import QSize
+from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QDockWidget
+from qgis.PyQt.QtWidgets import (
+    QDockWidget,
+    QLabel,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
 
 from panoramax.gui.panoramax_widget import PanoramaxWidget
 from panoramax.model.picture import Picture
@@ -38,6 +44,96 @@ class DlgImageViewer(QDockWidget):
         self.frame_layout.addWidget(self.pano_widget)
         self._orientation = 0.0
         self.initial_orientation = 0.0
+
+        # instruction banner used by the digitizing workflow
+        self.digitizing_hint = QLabel()
+        self.digitizing_hint.setWordWrap(True)
+        self.digitizing_hint.setStyleSheet(
+            "QLabel {background-color: #fff3e0; color: #e65100; border: 1px "
+            "solid #ffcc80; border-radius: 3px; padding: 4px;}"
+        )
+        self.digitizing_hint.setVisible(False)
+        self.verticalLayout.insertWidget(0, self.digitizing_hint)
+
+    def embed_digitizing(self, panel, second_view) -> None:
+        """Fold the digitizing workflow into this single panel.
+
+        The viewer becomes a vertical splitter: the pictures on top - the main
+        one, plus the pinned one when it is used - and the digitizing panel
+        below. Everything stays resizable by the user.
+
+        :param panel: the digitizing panel
+        :type panel: DlgDigitizing
+        :param second_view: the pinned picture view
+        :type second_view: DlgSecondView
+        """
+        self.digitizing_panel = panel
+        self.second_view = second_view
+
+        # top row: main picture, and the pinned one beside it when shown
+        self.view_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.view_splitter.setChildrenCollapsible(False)
+        self.verticalLayout.removeWidget(self.image_frame)
+        self.view_splitter.addWidget(self.image_frame)
+        self.view_splitter.addWidget(second_view)
+        self.view_splitter.setStretchFactor(0, 2)
+        self.view_splitter.setStretchFactor(1, 1)
+        second_view.setVisible(False)
+
+        # the pictures and the navigation buttons travel together
+        top = QWidget()
+        top_layout = QVBoxLayout(top)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+        top_layout.addWidget(self.digitizing_hint)
+        top_layout.addWidget(self.view_splitter, 10)
+        self.verticalLayout.removeItem(self.gridLayout)
+        top_layout.addLayout(self.gridLayout)
+
+        self.main_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.main_splitter.setChildrenCollapsible(False)
+        self.main_splitter.addWidget(top)
+        self.main_splitter.addWidget(panel)
+        self.main_splitter.setStretchFactor(0, 3)
+        self.main_splitter.setStretchFactor(1, 2)
+        panel.setVisible(False)
+
+        self.verticalLayout.addWidget(self.main_splitter)
+
+    def set_second_view_visible(self, visible: bool) -> None:
+        """Show or hide the pinned picture beside the main one.
+
+        When shown, the main picture keeps two thirds of the width; the user
+        is free to drag the handle afterwards.
+        """
+        if getattr(self, "second_view", None) is None:
+            return
+        self.second_view.setVisible(visible)
+        if visible:
+            width = max(self.view_splitter.width(), 600)
+            self.view_splitter.setSizes([int(width * 2 / 3), int(width / 3)])
+
+    def set_digitizing_panel_visible(self, visible: bool) -> None:
+        """Show or hide the lower digitizing pane."""
+        if getattr(self, "digitizing_panel", None) is None:
+            return
+        self.digitizing_panel.setVisible(visible)
+        if visible:
+            height = max(self.main_splitter.height(), 700)
+            self.main_splitter.setSizes([int(height * 0.6), int(height * 0.4)])
+
+    def set_digitizing_hint(self, message):
+        """Display (or hide) the digitizing instruction above the picture.
+
+        :param message: text to display; ``None`` or an empty string hides the
+            banner
+        :type message: str or None
+        """
+        if not message:
+            self.digitizing_hint.setVisible(False)
+            self.digitizing_hint.clear()
+            return
+        self.digitizing_hint.setText(message)
+        self.digitizing_hint.setVisible(True)
 
     def set_pixmap(self, pixmap, field_of_view: int):
         """
