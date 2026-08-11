@@ -52,6 +52,9 @@ class PlgSettingsStructure:
     debug_mode: bool = False
     version: str = __version__
     instance_url: str = "https://explore.panoramax.fr"
+    instance_name: str = "Panoramax meta-catalogue"
+    heading_offset: float = 0.0
+    heading_calibration: str = ""
 
 
 class PlgOptionsManager:
@@ -82,9 +85,15 @@ class PlgOptionsManager:
                     value = EnvVarParser.get_env_var(env_variable, value)
                 li_settings_values.append(value)
             except TypeError:
-                li_settings_values.append(
-                    settings.value(key=i.name, defaultValue=i.default)
-                )
+                try:
+                    li_settings_values.append(
+                        settings.value(key=i.name, defaultValue=i.default)
+                    )
+                except Exception:  # noqa: BLE001 - a bad stored value must not
+                    # take the whole settings object down: fall back on the default
+                    li_settings_values.append(i.default)
+            except Exception:  # noqa: BLE001 - same reason
+                li_settings_values.append(i.default)
 
         # instanciate new settings object
         options = PlgSettingsStructure(*li_settings_values)

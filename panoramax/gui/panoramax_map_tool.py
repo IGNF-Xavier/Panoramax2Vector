@@ -11,14 +11,13 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsCoordinateTransformContext,
-    QgsDataSourceUri,
     QgsDistanceArea,
     QgsGeometry,
     QgsProject,
     QgsVectorTileLayer,
 )
 from qgis.gui import QgsMapToolPan, QgsVertexMarker
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor
 
 if typing.TYPE_CHECKING:
@@ -32,27 +31,48 @@ from panoramax.toolbelt import PlgLogger, PlgOptionsManager
 TILED_LAYER_STYLE_PATH = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "../resources/styles/style.json")
 )
-TILED_LAYER_URI = "&".join(
-    [
-        f"{key}={value}"
-        for key, value in {
-            "type": "xyz",
-            "url": "https://explore.panoramax.fr/api/map/{z}/{x}/{y}.mvt",
-            "styleUrl": f"file://{TILED_LAYER_STYLE_PATH}",
-            "zmin": 0,
-            "zmax": 15,
-        }.items()
-    ]
-)
+
+
+def tiled_layer_uri(instance_url: str) -> str:
+    """Build the vector tile source of a given Panoramax instance.
+
+    Every Panoramax server exposes the same tile endpoint, so switching
+    instance is only a matter of rebuilding this URI.
+
+    :param instance_url: base URL of the instance
+    :type instance_url: str
+    :return: QGIS vector tile data source URI
+    :rtype: str
+    """
+    base = (instance_url or API_URL).rstrip("/")
+    return "&".join(
+        [
+            f"{key}={value}"
+            for key, value in {
+                "type": "xyz",
+                "url": base + "/api/map/{z}/{x}/{y}.mvt",
+                "styleUrl": f"file://{TILED_LAYER_STYLE_PATH}",
+                "zmin": 0,
+                "zmax": 15,
+            }.items()
+        ]
+    )
+
 
 # Image search radius in meters
 IMAGE_SEARCH_RADIUS = 300
 
-# API Url (managed with instance registration dlg in the future)
+# Default instance: the federated meta catalogue
 API_URL = "https://explore.panoramax.fr"
+
+# Custom layer property tagging the layers created by the plugin
+LAYER_PROPERTY_INSTANCE = "panoramax/instance_url"
 
 
 class PanoramaxMapTool(QgsMapToolPan):
+
+    #: emitted with the :class:`Picture` every time a picture is displayed
+    pictureDisplayed = pyqtSignal(object)
 
     def __init__(self, canvas: QgsMapCanvas, iface: QgisInterface) -> None:
         """
@@ -95,13 +115,106 @@ class PanoramaxMapTool(QgsMapToolPan):
         )
 
     @property
+    def instance_url(self) -> str:
+        """Base URL of the Panoramax instance currently selected."""
+        url = PlgOptionsManager().get_plg_settings().instance_url
+        return (url or API_URL).rstrip("/")
+
+    @property
+    def instance_name(self) -> str:
+        """Display name of the instance currently selected."""
+        name = PlgOptionsManager().get_plg_settings().instance_name
+        return name or self.instance_url.split("//")[-1]
+
+    @property
     def api_client(self):
-        current_url = API_URL
-        # to manage later :
-        # current_url = PlgOptionsManager().get_plg_settings().instance_url
+        current_url = self.instance_url
         if not hasattr(self, "_api_client") or self._api_client.base_url != current_url:
             self._api_client = ApiClient(current_url)
         return self._api_client
+
+    def tile_layer_name(self) -> str:
+        """Name given to the vector tile layer of the current instance."""
+        return f"Panoramax - {self.instance_name}"
+
+    def existing_tile_layers(self) -> list:
+        """Vector tile layers previously added by the plugin."""
+        return [
+            layer
+            for layer in QgsProject.instance().mapLayers().values()
+            if layer.customProperty(LAYER_PROPERTY_INSTANCE)
+        ]
+
+    def ensure_tile_layer(self) -> None:
+        """Add the vector tile layer of the current instance if it is missing."""
+        instance_url = self.instance_url
+        for layer in self.existing_tile_layers():
+            if layer.customProperty(LAYER_PROPERTY_INSTANCE) == instance_url:
+                return
+
+        # legacy layers created before instances were selectable
+        if QgsProject.instance().mapLayersByName("Panoramax"):
+            return
+
+        uri = tiled_layer_uri(instance_url)
+        self.log(
+            message=f"Adding Panoramax layer for {instance_url}",
+            log_level=Qgis.MessageLevel.Info,
+        )
+        vector_layer = QgsVectorTileLayer()
+        vector_layer.setDataSource(uri, self.tile_layer_name(), "panoramax_tile_layer")
+        vector_layer.setCustomProperty(LAYER_PROPERTY_INSTANCE, instance_url)
+        QgsProject.instance().addMapLayer(vector_layer)
+        error = ""
+        warnings = []
+        vector_layer.loadDefaultStyleAndSubLayers(error, warnings)
+        if error:
+            self.log(
+                message=f"Error loading style : {error}",
+                log_level=Qgis.MessageLevel.Info,
+            )
+        if warnings:
+            self.log(
+                message=f"Warnings loading style : {warnings}",
+                log_level=Qgis.MessageLevel.Info,
+            )
+
+    def reload_instance(self) -> None:
+        """Apply an instance change: reset the client, the layer and the viewer.
+
+        The pictures of the previous instance are dropped, since their
+        identifiers are meaningless on another server.
+        """
+        if hasattr(self, "_api_client"):
+            del self._api_client
+        self.current_picture = None
+        self.current_sequence = None
+        self.current_heading = None
+        self.current_pixmap = None
+        self.clear_markers()
+
+        instance_url = self.instance_url
+        obsolete = [
+            layer
+            for layer in self.existing_tile_layers()
+            if layer.customProperty(LAYER_PROPERTY_INSTANCE) != instance_url
+        ]
+        if obsolete:
+            QgsProject.instance().removeMapLayers([layer.id() for layer in obsolete])
+        self.ensure_tile_layer()
+
+        self.dlg_image_viewer.header_label.setText(
+            self.tr("Instance: {}. Click on the map to display a picture.").format(
+                self.instance_name
+            )
+        )
+        self.log(
+            message=self.tr("Panoramax instance switched to {}").format(
+                self.instance_name
+            ),
+            log_level=Qgis.MessageLevel.Success,
+            push=True,
+        )
 
     def toolName(self):
         return "Panoramax"
@@ -271,6 +384,41 @@ class PanoramaxMapTool(QgsMapToolPan):
         self.geographic_to_canvas_coordinates(marker_geom)
         return marker_geom.asPoint()
 
+    def log_picture_geometry(self, image_pixmap) -> None:
+        """Report the geometry aiming relies on, and flag it when it is off.
+
+        Aiming assumes a full equirectangular picture: the width spans the
+        whole field of view and the height half of it. A cropped or partial
+        panorama silently distorts every computed azimuth, so it is worth
+        saying out loud rather than leaving it to be guessed from bad results.
+        """
+        width = image_pixmap.width()
+        height = image_pixmap.height()
+        if not width or not height:
+            return
+        field_of_view = self.current_field_of_view or 0
+        ratio = width / height
+        details = f"{width}x{height} px, ratio {ratio:.3f}"
+        if field_of_view:
+            details += (
+                f", field of view {field_of_view}deg, "
+                f"{field_of_view / width:.5f} deg/px"
+            )
+        self.log(
+            message=f"Panoramax picture geometry: {details}",
+            log_level=Qgis.MessageLevel.Info,
+        )
+        if field_of_view == 360 and abs(ratio - 2.0) > 0.02:
+            self.log(
+                message=(
+                    f"Picture {self.current_picture.get_id()} is declared as a "
+                    f"360 panorama but its ratio is {ratio:.3f} instead of 2.0: "
+                    "it is probably cropped, and aiming will be distorted."
+                ),
+                log_level=Qgis.MessageLevel.Warning,
+                push=True,
+            )
+
     def display_image(self):
         """
         Displays the current image in the image viewer dialog, updates sequence information,
@@ -323,6 +471,12 @@ class PanoramaxMapTool(QgsMapToolPan):
                 self.current_picture, pictures_count
             )
 
+        # keep the decoded picture around: the digitizing second view needs it
+        self.current_pixmap = image_pixmap
+        self.current_field_of_view = self.current_picture.get_field_of_view()
+
+        self.log_picture_geometry(image_pixmap)
+
         # Display image in the viewer dialog without given bearing
         self.log(
             message=f"Image field of view: {self.current_picture.get_field_of_view()}",
@@ -344,24 +498,28 @@ class PanoramaxMapTool(QgsMapToolPan):
                 self.current_picture.get_geom(),
             )
 
-        if road_bearing and not self.current_picture.get_heading():
-            self.dlg_image_viewer.pano_widget.initial_heading = road_bearing
-            self.dlg_image_viewer.initial_orientation = road_bearing
-
-        if not road_bearing and self.current_picture.get_heading():
-            self.dlg_image_viewer.pano_widget.initial_heading = (
-                self.current_picture.get_heading()
+        # Azimuth of the centre column of the picture. This is the anchor every
+        # aim is measured from, so it must be set on every picture and never
+        # inherited from the previous one: `view:azimuth` when the instance
+        # publishes it, the road bearing otherwise.
+        picture_heading = self.current_picture.get_heading()
+        if picture_heading is not None:
+            reference_heading = float(picture_heading)
+        elif road_bearing is not None:
+            reference_heading = float(road_bearing)
+        else:
+            reference_heading = 0.0
+            self.log(
+                message=self.tr(
+                    "Picture {} has neither an azimuth nor a computable road "
+                    "bearing: aiming would be unreliable."
+                ).format(self.current_picture.get_id()),
+                log_level=Qgis.MessageLevel.Warning,
             )
-            self.dlg_image_viewer.initial_orientation = (
-                self.current_picture.get_heading()
-            )
-
-        if road_bearing and self.current_picture.get_heading():
-            self.dlg_image_viewer.pano_widget.initial_heading = (
-                self.current_picture.get_heading()
-            )
-            self.dlg_image_viewer.initial_orientation = road_bearing
-        # If no road bearing and no heading, keep initial heading to 0
+        self.dlg_image_viewer.pano_widget.initial_heading = reference_heading
+        self.dlg_image_viewer.initial_orientation = (
+            road_bearing if road_bearing is not None else reference_heading
+        )
         self.log(
             message=f"Road bearing: {road_bearing}, Picture heading: {self.current_picture.get_heading()}",
             log_level=Qgis.MessageLevel.Info,
@@ -382,6 +540,7 @@ class PanoramaxMapTool(QgsMapToolPan):
         marker_point = self.get_current_picture_canvas_point()
         if marker_point is None:
             self.clear_markers()
+            self.pictureDisplayed.emit(self.current_picture)
             return
 
         self.marker_triangle.setVisible(True)
@@ -405,6 +564,9 @@ class PanoramaxMapTool(QgsMapToolPan):
         self.marker_circle.setPenWidth(2)
         self.marker_triangle.setZValue(1000)
         self.marker_circle.setZValue(1001)
+
+        # let the digitizing workflow know which picture is on screen
+        self.pictureDisplayed.emit(self.current_picture)
 
     def compute_bearing(self, point1, point2):
         """
@@ -516,31 +678,8 @@ class PanoramaxMapTool(QgsMapToolPan):
         )
         self.current_heading = None
 
-        # Create the panoramax layer if it does not exist
-        if len(QgsProject.instance().mapLayersByName("Panoramax")) == 0:
-            vector_source = QgsDataSourceUri(TILED_LAYER_URI)
-            self.log(
-                message=f"No panoramax layer, creating it with source {vector_source}",
-                log_level=Qgis.MessageLevel.Info,
-            )
-            vector_layer = QgsVectorTileLayer()
-            vector_layer.setDataSource(
-                TILED_LAYER_URI, "Panoramax", "panoramax_tile_layer"
-            )
-            QgsProject.instance().addMapLayer(vector_layer)
-            error = ""
-            warnings = []
-            vector_layer.loadDefaultStyleAndSubLayers(error, warnings)
-            if error:
-                self.log(
-                    message=f"Error loading style : {error}",
-                    log_level=Qgis.MessageLevel.Info,
-                )
-            if warnings:
-                self.log(
-                    message=f"Warnings loading style : {warnings}",
-                    log_level=Qgis.MessageLevel.Info,
-                )
+        # Create the panoramax layer of the selected instance if it is missing
+        self.ensure_tile_layer()
 
         self._show_image_viewer()
 

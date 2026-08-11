@@ -49,6 +49,11 @@ class Picture:
         self.license_name = properties.get("license")
         interior_orientation = properties.get("pers:interior_orientation")
         self.field_of_view = interior_orientation.get("field_of_view")
+        # Camera model: the mounting offset and the projection both belong to
+        # the rig, so the model is part of the identity of a calibration.
+        self.camera_model = interior_orientation.get("camera_model") or properties.get(
+            "exif", {}
+        ).get("Exif.Image.Model")
 
         # attribute not always present:
         self.rank_in_sequence = properties.get("geovisio:rank_in_collection")
@@ -106,6 +111,10 @@ class Picture:
 
     def get_field_of_view(self):
         return self.field_of_view
+
+    def get_camera_model(self) -> str:
+        """Model of the camera that took the picture, may be empty."""
+        return self.camera_model or ""
 
     def get_geom(self):
         return self.geom
