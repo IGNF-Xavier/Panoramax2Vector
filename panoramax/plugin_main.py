@@ -1,7 +1,7 @@
 #! python3  # noqa: E265
 
 """
-    Main plugin module.
+Main plugin module.
 """
 
 # standard
@@ -11,9 +11,9 @@ from pathlib import Path
 # PyQGIS
 from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.gui import QgisInterface
-from qgis.PyQt.QtCore import QCoreApplication, QLocale, QTranslator, QUrl
+from qgis.PyQt.QtCore import QCoreApplication, QLocale, Qt, QTranslator, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
-from qgis.PyQt.QtWidgets import QAction
+from qgis.PyQt.QtWidgets import QAction, QComboBox
 
 # project
 from panoramax.__about__ import (
@@ -22,11 +22,16 @@ from panoramax.__about__ import (
     __title__,
     __uri_homepage__,
 )
+from panoramax.gui.digitizing_controller import DigitizingController
 from panoramax.gui.dlg_authentication import AuthenticationDialog
+from panoramax.gui.dlg_digitizing import DlgDigitizing
+from panoramax.gui.dlg_instances import DlgInstances
+from panoramax.gui.dlg_second_view import DlgSecondView
 from panoramax.gui.dlg_settings import PlgOptionsFactory
 from panoramax.gui.panoramax_map_tool import PanoramaxMapTool
 from panoramax.processing import PluginPanoramaxProvider
-from panoramax.toolbelt import PlgLogger
+from panoramax.service.instance_registry import InstanceRegistry
+from panoramax.toolbelt import PlgLogger, PlgOptionsManager
 
 # ############################################################################
 # ########## Classes ###############
@@ -64,6 +69,16 @@ class PluginPanoramaxPlugin:
 
         # dialogs placeholders
         self.dlg_register_instance = None
+        self.dlg_digitizing = None
+        self.dlg_second_view = None
+        self.digitizing_controller = None
+        self.action_digitize = None
+
+        # instances
+        self.instance_registry = InstanceRegistry()
+        self.cbx_instance = None
+        self.action_instances = None
+        self.action_instance_widget = None
 
     def initGui(self):
         """Set up plugin UI elements."""
@@ -106,14 +121,71 @@ class PluginPanoramaxPlugin:
         # map tool
         self.map_tool = PanoramaxMapTool(self.iface.mapCanvas(), self.iface)
 
+        # Digitize objects seen in the pictures
+        # both live inside the picture viewer, as panes of a single panel
+        self.dlg_digitizing = DlgDigitizing()
+        self.dlg_second_view = DlgSecondView()
+        self.map_tool.dlg_image_viewer.embed_digitizing(
+            panel=self.dlg_digitizing, second_view=self.dlg_second_view
+        )
+
+        self.digitizing_controller = DigitizingController(
+            iface=self.iface,
+            viewer=self.map_tool.dlg_image_viewer,
+            panel=self.dlg_digitizing,
+            map_tool=self.map_tool,
+            second_view=self.dlg_second_view,
+        )
+        self.map_tool.pictureDisplayed.connect(
+            self.digitizing_controller.on_picture_displayed
+        )
+
+        # -- Instance selector
+        self.action_instances = QAction(
+            QgsApplication.getThemeIcon("mActionSharingExport.svg"),
+            self.tr("Choose a Panoramax instance..."),
+            self.iface.mainWindow(),
+        )
+        self.action_instances.setToolTip(
+            self.tr(
+                "Browse the Panoramax federation and choose which server the "
+                "plugin talks to."
+            )
+        )
+        self.action_instances.triggered.connect(self.display_dlg_instances)
+
+        self.cbx_instance = QComboBox()
+        self.cbx_instance.setMinimumWidth(180)
+        self.cbx_instance.setToolTip(self.tr("Panoramax instance in use"))
+        self.populate_instance_combo()
+        self.cbx_instance.activated.connect(self.on_instance_combo_activated)
+        self.action_instance_widget = self.iface.addToolBarWidget(self.cbx_instance)
+
+        self.action_digitize = QAction(
+            QgsApplication.getThemeIcon("mActionCapturePoint.svg"),
+            self.tr("Digitize objects from pictures"),
+            self.iface.mainWindow(),
+        )
+        self.action_digitize.setCheckable(True)
+        self.action_digitize.setToolTip(
+            self.tr(
+                "Locate an object by aiming at it in two different pictures, "
+                "then fill the attribute form of the target layer."
+            )
+        )
+        self.action_digitize.triggered.connect(self.toggle_digitizing)
+
         # -- Menu
         self.iface.addPluginToMenu(__title__, self.action_viewer)
+        self.iface.addPluginToMenu(__title__, self.action_digitize)
+        self.iface.addPluginToMenu(__title__, self.action_instances)
         self.iface.addPluginToMenu(__title__, self.action_help)
         # If authentication needed in future :
         # self.iface.addPluginToMenu(__title__, self.action_instance_new)
 
         # -- Toolbar
         self.iface.addToolBarIcon(self.action_viewer)
+        self.iface.addToolBarIcon(self.action_digitize)
 
         # -- Processing
         self.initProcessing()
@@ -155,17 +227,57 @@ class PluginPanoramaxPlugin:
                 log_level=Qgis.MessageLevel.Info,
             )
             self.action_viewer.setChecked(False)
+            # digitizing only makes sense while the viewer tool is active
+            if self.action_digitize and self.action_digitize.isChecked():
+                self.action_digitize.setChecked(False)
+                self.toggle_digitizing(False)
+
+    def toggle_digitizing(self, checked: bool) -> None:
+        """Show or hide the digitizing workflow.
+
+        :param checked: whether the digitizing mode is requested
+        :type checked: bool
+        """
+        if self.digitizing_controller is None:
+            return
+        viewer = self.map_tool.dlg_image_viewer
+        if checked:
+            # the workflow needs the picture viewer to be running
+            if not self.action_viewer.isChecked():
+                self.action_viewer.setChecked(True)
+                self.activate_map_tool(True)
+            viewer.show()
+            viewer.raise_()
+            viewer.set_digitizing_panel_visible(True)
+        else:
+            viewer.set_digitizing_panel_visible(False)
+            viewer.set_second_view_visible(False)
+        self.digitizing_controller.set_enabled(checked)
+        # refresh with whatever picture is already on screen
+        self.digitizing_controller.on_picture_displayed()
 
     def unload(self):
         """Cleans up when plugin is disabled/uninstalled."""
         # -- Clean up menu
         self.iface.removePluginMenu(__title__, self.action_viewer)
+        self.iface.removePluginMenu(__title__, self.action_digitize)
+        self.iface.removePluginMenu(__title__, self.action_instances)
         self.iface.removePluginMenu(__title__, self.action_help)
         # If authentication needed in future :
         self.iface.removePluginMenu(__title__, self.action_instance_new)
 
         # -- Clean up toolbar
         self.iface.removeToolBarIcon(self.action_viewer)
+        self.iface.removeToolBarIcon(self.action_digitize)
+        if self.action_instance_widget is not None:
+            self.iface.removeToolBarIcon(self.action_instance_widget)
+
+        # -- Clean up digitizing
+        if self.digitizing_controller is not None:
+            self.digitizing_controller.cleanup()
+        for widget in (self.dlg_digitizing, self.dlg_second_view):
+            if widget is not None:
+                widget.deleteLater()
 
         # -- Clean up preferences panel in QGIS settings
         self.iface.unregisterOptionsWidgetFactory(self.options_factory)
@@ -180,6 +292,90 @@ class PluginPanoramaxPlugin:
             )
 
         self.map_tool.cleanup()
+
+    # ------------------------------------------------------------------
+    # Panoramax instances
+    # ------------------------------------------------------------------
+
+    def populate_instance_combo(self) -> None:
+        """Fill the toolbar selector with the known instances.
+
+        The list is read from the local cache only: QGIS must never wait for
+        the network while it starts up.
+        """
+        if self.cbx_instance is None:
+            return
+        current_url = (
+            PlgOptionsManager().get_plg_settings().instance_url or ""
+        ).rstrip("/")
+
+        self.cbx_instance.blockSignals(True)
+        self.cbx_instance.clear()
+        instances = self.instance_registry.instances(allow_download=False)
+        selected = 0
+        for index, instance in enumerate(instances):
+            self.cbx_instance.addItem(instance.display_name, instance.url)
+            tooltip = instance.description or instance.summary
+            self.cbx_instance.setItemData(
+                index, f"{instance.url}\n{tooltip}".strip(), Qt.ItemDataRole.ToolTipRole
+            )
+            if instance.url.rstrip("/") == current_url:
+                selected = index
+        self.cbx_instance.insertSeparator(self.cbx_instance.count())
+        self.cbx_instance.addItem(self.tr("All instances..."), "__browse__")
+        self.cbx_instance.setCurrentIndex(selected)
+        self.cbx_instance.blockSignals(False)
+
+    def on_instance_combo_activated(self, index: int) -> None:
+        """Apply the instance picked in the toolbar selector."""
+        url = self.cbx_instance.itemData(index)
+        if url == "__browse__":
+            self.populate_instance_combo()
+            self.display_dlg_instances()
+            return
+        if not url:
+            return
+        self.apply_instance(url, self.cbx_instance.itemText(index))
+
+    def display_dlg_instances(self) -> None:
+        """Open the instance browser."""
+        settings = PlgOptionsManager().get_plg_settings()
+        dialog = DlgInstances(
+            registry=self.instance_registry,
+            current_url=settings.instance_url,
+            parent=self.iface.mainWindow(),
+        )
+        if dialog.exec() and dialog.selected_instance is not None:
+            instance = dialog.selected_instance
+            self.apply_instance(instance.url, instance.display_name)
+        else:
+            self.populate_instance_combo()
+
+    def apply_instance(self, url: str, name: str) -> None:
+        """Persist the selected instance and reload everything that depends on it.
+
+        :param url: base URL of the instance
+        :type url: str
+        :param name: display name of the instance
+        :type name: str
+        """
+        settings_manager = PlgOptionsManager()
+        previous = (settings_manager.get_plg_settings().instance_url or "").rstrip("/")
+        url = (url or "").rstrip("/")
+        if not url:
+            return
+
+        settings_manager.set_value_from_key("instance_url", url)
+        settings_manager.set_value_from_key("instance_name", name)
+        self.populate_instance_combo()
+
+        if url != previous:
+            # picture identifiers are instance specific: a capture in progress
+            # would mix up two servers
+            if self.digitizing_controller is not None:
+                self.digitizing_controller.current_picture = None
+                self.digitizing_controller.abort_feature()
+            self.map_tool.reload_instance()
 
     def display_dlg_instance_registration(self) -> None:
         """Display instance registration dialog."""
