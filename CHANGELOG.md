@@ -15,6 +15,17 @@ Unreleased
 ### Removed
 
 -->
+## 1.2.0 - 2026-08-12
+
+### Added
+
+- `Suggest second shots`: right after the first aim, nearby shots that would make a good counterpart for triangulation are highlighted on the map. Candidates are ranked by the intersection angle they would yield across the plausible position of the object - 5 to 30 m from the capture trajectory, where street furniture and facades overwhelmingly fall. Shots too close to the pending one to be a genuinely different viewpoint (under 3 m) are left out rather than suggested.
+- `ApiClient.search_pictures`: the picture search now supports fetching several candidates instead of only the closest one, which the suggestion feature above relies on.
+
+### Fixed
+
+- `QgsMapLayerComboBox.setFilters(QgsMapLayerProxyModel.Filter...)` has been deprecated since QGIS 3.34 in favour of `Qgis.LayerFilter`, which the target layer and elevation model selectors now use when available - falling back to the old API on the 3.28-3.32 range this plugin still declares support for.
+
 ## 1.1.0 - 2026-08-08
 
 **Experimental release.** The digitizing feature is a prototype: it works, it is tested, and it is known to be imperfect. See the limits section of the README.
