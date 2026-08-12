@@ -32,7 +32,13 @@ from qgis.PyQt.QtGui import QColor
 
 from panoramax.logic.calibration import CalibrationLibrary, context_from_picture
 from panoramax.logic.digitizing import DigitizingSession, SessionState
-from panoramax.logic.photogrammetry import Sighting, epipolar_samples
+from panoramax.logic.photogrammetry import (
+    LocalFrame,
+    Sighting,
+    epipolar_samples,
+    plausible_offset_range,
+    suggest_second_shots,
+)
 from panoramax.toolbelt import PlgLogger, PlgOptionsManager
 
 if typing.TYPE_CHECKING:
@@ -46,9 +52,17 @@ PENDING_RAY_LENGTH_M = 120.0
 #: How far past the vertex a used sighting is drawn.
 RAY_OVERSHOOT = 1.6
 
+#: How many suggested shots are drawn on the map, closest to 90 degrees first.
+MAX_SUGGESTIONS_SHOWN = 8
+
+#: Margin added around the plausible target segment when searching for
+#: candidate shots, to stay tolerant of a slightly curved trajectory.
+SUGGESTION_SEARCH_MARGIN_M = 25.0
+
 COLOR_RAY = QColor(245, 124, 0)
 COLOR_GEOMETRY = QColor(30, 136, 229)
 COLOR_VERTEX = QColor(26, 35, 126)
+COLOR_SUGGESTION = QColor(0, 150, 136)
 
 
 class DigitizingController(QObject):
@@ -77,6 +91,9 @@ class DigitizingController(QObject):
         self.heading_offset = 0.0
         self.calibration_library = CalibrationLibrary()
         self.calibration_key = None
+        # heading of the capture trajectory at the pending sighting, used to
+        # suggest good counterparts before the second aim is taken
+        self._pending_trajectory_bearing: float | None = None
 
         canvas = self.iface.mapCanvas()
         self.band_rays = QgsRubberBand(canvas, QgsWkbTypes.GeometryType.LineGeometry)
@@ -97,6 +114,14 @@ class DigitizingController(QObject):
         self.band_vertices.setIcon(QgsRubberBand.IconType.ICON_CIRCLE)
         self.band_vertices.setIconSize(9)
         self.band_vertices.setWidth(2)
+
+        self.band_suggestions = QgsRubberBand(
+            canvas, QgsWkbTypes.GeometryType.PointGeometry
+        )
+        self.band_suggestions.setColor(COLOR_SUGGESTION)
+        self.band_suggestions.setIcon(QgsRubberBand.IconType.ICON_BOX)
+        self.band_suggestions.setIconSize(12)
+        self.band_suggestions.setWidth(2)
 
         # -- wiring
         self.viewer.pano_widget.aimed.connect(self.on_aimed_main)
@@ -385,7 +410,27 @@ class DigitizingController(QObject):
             elevation=elevation,
             picture_date=self.picture_date(picture),
         )
-        self.session.add_sighting(sighting)
+        is_first_aim = self.session.state is SessionState.AWAIT_FIRST
+        if self.session.add_sighting(sighting) and is_first_aim:
+            # the trajectory belongs to this picture, not to whichever one
+            # ends up on screen next: capture it right away
+            self._pending_trajectory_bearing = self.trajectory_bearing(picture)
+
+    def trajectory_bearing(self, picture) -> float | None:
+        """Local heading of the capture trajectory at a picture, in degrees.
+
+        Mirrors the fallback used to orient the viewer itself (see
+        ``PanoramaxMapTool.display_image``): the forward segment, or the
+        backward one on the last shot of a sequence.
+        """
+        bearing = self.map_tool.compute_bearing(
+            picture.get_geom(), picture.get_next_geom()
+        )
+        if bearing is None:
+            bearing = self.map_tool.compute_bearing(
+                picture.get_previous_geom(), picture.get_geom()
+            )
+        return bearing
 
     # ------------------------------------------------------------------
     # Feature creation
@@ -577,6 +622,7 @@ class DigitizingController(QObject):
         self.panel.refresh(self.session)
         self.refresh_overlay()
         self.refresh_rubber_bands()
+        self.refresh_suggestions()
 
     def refresh_overlay(self) -> None:
         """Draw the aims and the epipolar guide on both views."""
@@ -687,8 +733,6 @@ class DigitizingController(QObject):
             return transform.transform(point)
 
         # sightings already used, drawn from the camera to the vertex
-        from panoramax.logic.photogrammetry import LocalFrame
-
         for vertex in self.session.vertices:
             for index, sighting in enumerate(vertex.sightings):
                 # draw past the vertex, so a ray that misses the object is
@@ -710,8 +754,6 @@ class DigitizingController(QObject):
         # pending sighting, drawn as an open ray
         pending = self.session.pending
         if pending is not None:
-            from panoramax.logic.photogrammetry import LocalFrame
-
             frame = LocalFrame(pending.origin)
             direction = pending.direction
             far_end = frame.to_wgs84(
@@ -737,6 +779,95 @@ class DigitizingController(QObject):
                 points = points + [points[0]]
             self.band_geometry.addGeometry(QgsGeometry.fromPolylineXY(points), None)
 
+    def refresh_suggestions(self) -> None:
+        """Highlight nearby shots that would make a good counterpart aim.
+
+        Runs right after the first aim of a vertex: the pending ray already
+        bounds a plausible segment for the object (see
+        ``plausible_offset_range``), which is enough to search and rank
+        candidate shots before the operator has even looked for one.
+        """
+        self.band_suggestions.reset(QgsWkbTypes.GeometryType.PointGeometry)
+        pending = self.session.pending
+        if pending is None:
+            self._pending_trajectory_bearing = None
+            return
+        if (
+            not self.enabled
+            or self.session.state is not SessionState.AWAIT_SECOND
+            or self._pending_trajectory_bearing is None
+        ):
+            return
+
+        plausible = plausible_offset_range(pending, self._pending_trajectory_bearing)
+        if plausible is None:
+            # the aim lies in the axis of the trajectory: no segment to search
+            return
+
+        frame = LocalFrame(pending.origin)
+        direction = pending.direction
+        near_point = frame.to_wgs84(
+            plausible[0] * direction[0], plausible[0] * direction[1]
+        )
+        far_point = frame.to_wgs84(
+            plausible[1] * direction[0], plausible[1] * direction[1]
+        )
+        bbox = self._suggestion_search_bbox([pending.origin, near_point, far_point])
+
+        try:
+            found = self.map_tool.api_client.search_pictures(bbox, limit=30)
+        except Exception as error:  # noqa: BLE001 - a failed search must not block aiming
+            self.log(
+                message=f"Second-shot suggestion search failed: {error}",
+                log_level=Qgis.MessageLevel.Info,
+            )
+            return
+
+        candidates = [
+            (picture.get_id(), QgsPointXY(picture.get_geom())) for picture in found
+        ]
+        suggestions = suggest_second_shots(
+            pending, self._pending_trajectory_bearing, candidates
+        )
+
+        transform = QgsCoordinateTransform(
+            QgsCoordinateReferenceSystem(WGS84),
+            self.iface.mapCanvas().mapSettings().destinationCrs(),
+            QgsProject.instance(),
+        )
+        shown = 0
+        for suggestion in suggestions:
+            if not suggestion.is_reliable:
+                continue
+            self.band_suggestions.addPoint(transform.transform(suggestion.origin))
+            shown += 1
+            if shown >= MAX_SUGGESTIONS_SHOWN:
+                break
+
+    @staticmethod
+    def _suggestion_search_bbox(points: list[QgsPointXY]) -> str:
+        """WGS84 bounding box enclosing ``points``, with a margin.
+
+        :param points: WGS84 points the box must contain, at least one
+        :return: 'minx,miny,maxx,maxy' string, as expected by the search API
+        """
+        frame = LocalFrame(points[0])
+        eastings = []
+        northings = []
+        for point in points:
+            east, north = frame.to_enu(point)
+            eastings.append(east)
+            northings.append(north)
+        margin = SUGGESTION_SEARCH_MARGIN_M
+        corners = [
+            frame.to_wgs84(east, north)
+            for east in (min(eastings) - margin, max(eastings) + margin)
+            for north in (min(northings) - margin, max(northings) + margin)
+        ]
+        xs = [corner.x() for corner in corners]
+        ys = [corner.y() for corner in corners]
+        return f"{min(xs)},{min(ys)},{max(xs)},{max(ys)}"
+
     # ------------------------------------------------------------------
     # Housekeeping
     # ------------------------------------------------------------------
@@ -744,7 +875,13 @@ class DigitizingController(QObject):
     def cleanup(self) -> None:
         """Release the canvas decorations."""
         canvas = self.iface.mapCanvas()
-        for band in (self.band_rays, self.band_geometry, self.band_vertices):
+        bands = (
+            self.band_rays,
+            self.band_geometry,
+            self.band_vertices,
+            self.band_suggestions,
+        )
+        for band in bands:
             try:
                 canvas.scene().removeItem(band)
             except Exception:  # noqa: BLE001 - QGIS is shutting down

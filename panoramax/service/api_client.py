@@ -103,7 +103,29 @@ class ApiClient:
         :raises Exception: if the API request fails or if no picture is found.
         :raises ValueError: if bbox is not a valid bounding box.
         """
+        pictures = self.search_pictures(bbox, limit=1)
+        if not pictures:
+            self.log(
+                message=self.tr("No pictures found in the area"),
+                log_level=Qgis.MessageLevel.Info,
+                push=True,
+            )
+            return None
+        return pictures[0]
 
+    def search_pictures(self, bbox: str, limit: int = 1) -> list:
+        """Search for pictures in a given area.
+
+        Unlike :meth:`search_picture`, returns every match up to ``limit``
+        instead of only the closest one: used to list candidate shots (e.g.
+        for a second digitizing aim) rather than to open a single picture.
+
+        :param bbox: bounding box, as a 'minx,miny,maxx,maxy' string
+        :param limit: maximum number of pictures to return
+        :return: pictures found in the area, closest first, may be empty
+        :raises Exception: if the API request fails.
+        :raises ValueError: if bbox is not a valid bounding box.
+        """
         if not bbox:
             raise ValueError("Bounding box (bbox) must be provided")
         if not isinstance(bbox, str):
@@ -122,22 +144,11 @@ class ApiClient:
         search_endpoint = "api/search"
         search_params = {
             "bbox": bbox,
-            "limit": 1,
+            "limit": limit,
         }
         pictures = self.get(endpoint=search_endpoint, params=search_params)
-        if (
-            not pictures
-            or "features" not in pictures
-            or not pictures["features"]
-            or len(pictures["features"]) == 0
-        ):
-            self.log(
-                message=self.tr("No pictures found in the area"),
-                log_level=Qgis.MessageLevel.Info,
-                push=True,
-            )
-            return None
-        return Picture(pictures["features"][0])
+        features = (pictures or {}).get("features") or []
+        return [Picture(feature) for feature in features]
 
     def tr(self, message: str) -> str:
         """Get the translation for a string using Qt translation API.

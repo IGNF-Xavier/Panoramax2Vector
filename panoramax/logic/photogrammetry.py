@@ -60,6 +60,23 @@ MIN_BASELINE_M: float = 0.75
 #: Plausible range for the height of a camera above the ground, in meters.
 PLAUSIBLE_CAMERA_HEIGHT_M: tuple[float, float] = (0.8, 4.5)
 
+#: Plausible distance of a digitized object from the capture trajectory, in
+#: meters. Street furniture, signs and facades overwhelmingly fall in this
+#: band; it is what lets a second shot be suggested before its counterpart
+#: sighting even exists.
+PLAUSIBLE_OFFSET_FROM_TRAJECTORY_M: tuple[float, float] = (5.0, 30.0)
+
+#: Below this angle between the pending ray and the local trajectory, the
+#: object is effectively in the axis of travel: its distance cannot be
+#: bounded from the offset-from-trajectory heuristic alone (see
+#: ``MIN_INTERSECTION_ANGLE_DEG``, the same pathological case).
+MIN_RAY_TO_TRAJECTORY_ANGLE_DEG: float = 10.0
+
+#: A candidate shot closer than this to the pending one is discarded from
+#: suggestions even though it may still be usable by hand: it is redundant
+#: with the pending sighting rather than a genuinely different viewpoint.
+MIN_SUGGESTED_BASELINE_M: float = 3.0
+
 WGS84 = "EPSG:4326"
 
 
@@ -288,6 +305,20 @@ def _cross(first: tuple[float, float], second: tuple[float, float]) -> float:
     return first[0] * second[1] - first[1] * second[0]
 
 
+def _angle_between_directions(
+    first: tuple[float, float], second: tuple[float, float]
+) -> float:
+    """Angle between two unit direction vectors, folded into [0, 90] degrees.
+
+    Folding into a right angle is what makes the value usable as an
+    intersection quality indicator: a pair of rays crossing at 100° is exactly
+    as well conditioned as one crossing at 80°.
+    """
+    dot = first[0] * second[0] + first[1] * second[1]
+    angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+    return min(angle, 180.0 - angle)
+
+
 def triangulate(
     first: Sighting,
     second: Sighting,
@@ -321,12 +352,7 @@ def triangulate(
     direction_first = first.direction
     direction_second = second.direction
 
-    dot = direction_first[0] * direction_second[0] + (
-        direction_first[1] * direction_second[1]
-    )
-    angle_between = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
-    # the geometric intersection angle at the target lies in [0, 90]
-    intersection_angle = min(angle_between, 180.0 - angle_between)
+    intersection_angle = _angle_between_directions(direction_first, direction_second)
 
     denominator = _cross(direction_first, direction_second)
     if intersection_angle < MIN_INTERSECTION_ANGLE_DEG or denominator == 0:
@@ -364,7 +390,8 @@ def triangulate(
     # error propagation: angular uncertainty on both rays, amplified by the
     # conditioning of the intersection, then combined with the GNSS uncertainty
     sigma_angle = math.radians(angular_accuracy)
-    sin_angle = abs(math.sin(math.radians(angle_between)))
+    # sin(theta) == sin(180 - theta): the fold into [0, 90] does not change it
+    sin_angle = abs(math.sin(math.radians(intersection_angle)))
     sigma_rays = (
         math.hypot(distance_first * sigma_angle, distance_second * sigma_angle)
         / sin_angle
@@ -490,6 +517,164 @@ def epipolar_samples(
             continue
         samples.append((distance, math.degrees(math.atan2(east, north)) % 360.0))
     return samples
+
+
+# ############################################################################
+# ########## Second-shot suggestions ###
+# ##################################
+
+
+def plausible_offset_range(
+    sighting: Sighting,
+    trajectory_bearing: float,
+    offset_range: tuple[float, float] = PLAUSIBLE_OFFSET_FROM_TRAJECTORY_M,
+) -> tuple[float, float] | None:
+    """Bound where along a pending ray the object plausibly sits.
+
+    The camera itself sits on the capture trajectory, so a point at distance
+    ``d`` along the ray is offset from that trajectory by roughly
+    ``d * sin(angle)``, ``angle`` being how much the ray departs from the
+    trajectory's own direction. Inverting it against ``offset_range`` - the
+    band street furniture and facades usually fall in - brackets the distance
+    without needing the counterpart sighting.
+
+    :param sighting: the pending sighting
+    :param trajectory_bearing: local heading of the capture trajectory, in
+        degrees from north, at the sighting's shooting position
+    :param offset_range: plausible (near, far) distance to the trajectory, in
+        meters
+    :return: (near, far) distance along the ray, in meters, or ``None`` when
+        the ray is too close to the trajectory's own direction to bracket
+        anything - the classic case of an object ahead of or behind the
+        vehicle, where geometry cannot help (see ``MIN_INTERSECTION_ANGLE_DEG``)
+    """
+    trajectory_rad = math.radians(trajectory_bearing)
+    trajectory_direction = (math.sin(trajectory_rad), math.cos(trajectory_rad))
+    angle = _angle_between_directions(sighting.direction, trajectory_direction)
+    if angle < MIN_RAY_TO_TRAJECTORY_ANGLE_DEG:
+        return None
+    sin_angle = math.sin(math.radians(angle))
+    near, far = offset_range
+    return near / sin_angle, far / sin_angle
+
+
+@dataclass
+class SecondShotSuggestion:
+    """A nearby shot evaluated as a possible counterpart for a pending sighting."""
+
+    picture_id: str
+    origin: QgsPointXY
+    baseline: float
+    min_intersection_angle: float
+    max_distance: float
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def is_reliable(self) -> bool:
+        return not self.warnings
+
+
+#: How the plausible segment is sampled to bracket the intersection angle a
+#: candidate would yield: the true target distance is unknown until the
+#: second aim is actually taken, so both ends and the middle are checked.
+_SUGGESTION_SAMPLE_FRACTIONS: tuple[float, ...] = (0.0, 0.5, 1.0)
+
+
+def suggest_second_shots(
+    sighting: Sighting,
+    trajectory_bearing: float,
+    candidates: list[tuple[str, QgsPointXY]],
+    offset_range: tuple[float, float] = PLAUSIBLE_OFFSET_FROM_TRAJECTORY_M,
+) -> list[SecondShotSuggestion]:
+    """Rank nearby shots by how good a counterpart they would make.
+
+    Evaluated before the second aim exists, so the target position is not
+    known: the ray is only bracketed to the segment where the object
+    plausibly lies (:func:`plausible_offset_range`), and each candidate is
+    scored by the *worst* intersection angle sampled across that segment, so a
+    suggestion stays trustworthy whatever the real distance turns out to be.
+
+    :param sighting: the pending sighting
+    :param trajectory_bearing: local heading of the capture trajectory at the
+        pending sighting's shooting position
+    :param candidates: ``(picture_id, origin)`` pairs of nearby shots
+    :param offset_range: plausible (near, far) distance to the trajectory
+    :return: suggestions sorted best first, reliable ones before weak ones
+    """
+    plausible = plausible_offset_range(sighting, trajectory_bearing, offset_range)
+    if plausible is None:
+        return []
+
+    frame = LocalFrame(sighting.origin)
+    direction = sighting.direction
+    near, far = plausible
+    sample_points = [
+        (
+            (near + fraction * (far - near)) * direction[0],
+            (near + fraction * (far - near)) * direction[1],
+        )
+        for fraction in _SUGGESTION_SAMPLE_FRACTIONS
+    ]
+
+    suggestions: list[SecondShotSuggestion] = []
+    for picture_id, origin in candidates:
+        if picture_id == sighting.picture_id:
+            continue
+        candidate_east, candidate_north = frame.to_enu(origin)
+        baseline = math.hypot(candidate_east, candidate_north)
+        if baseline < MIN_SUGGESTED_BASELINE_M:
+            # too close to the pending shot to be a genuinely different
+            # viewpoint, even though it may still triangulate on paper
+            continue
+
+        angles: list[float] = []
+        distances: list[float] = []
+        for east, north in sample_points:
+            to_target = (east - candidate_east, north - candidate_north)
+            target_distance = math.hypot(*to_target)
+            if target_distance < 1e-6:
+                continue
+            candidate_direction = (
+                to_target[0] / target_distance,
+                to_target[1] / target_distance,
+            )
+            angles.append(_angle_between_directions(direction, candidate_direction))
+            distances.append(target_distance)
+        if not angles:
+            continue
+
+        min_angle = min(angles)
+        max_distance = max(distances)
+        if min_angle < MIN_INTERSECTION_ANGLE_DEG or max_distance > MAX_DISTANCE_M:
+            # unusable whatever the real target distance turns out to be
+            continue
+
+        warnings: list[str] = []
+        if min_angle < WEAK_INTERSECTION_ANGLE_DEG:
+            warnings.append(
+                f"Angle d'intersection incertain (jusqu'à {min_angle:.0f}°)."
+            )
+        if max_distance > WARNING_DISTANCE_M:
+            warnings.append(f"Distance importante (jusqu'à {max_distance:.0f} m).")
+
+        suggestions.append(
+            SecondShotSuggestion(
+                picture_id=picture_id,
+                origin=QgsPointXY(origin),
+                baseline=baseline,
+                min_intersection_angle=min_angle,
+                max_distance=max_distance,
+                warnings=warnings,
+            )
+        )
+
+    suggestions.sort(
+        key=lambda suggestion: (
+            not suggestion.is_reliable,
+            abs(90.0 - suggestion.min_intersection_angle),
+        )
+    )
+    return suggestions
 
 
 def triangulate_many(

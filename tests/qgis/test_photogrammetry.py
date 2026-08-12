@@ -13,6 +13,8 @@ from panoramax.logic.photogrammetry import (
     epipolar_samples,
     is_camera_height_plausible,
     pixel_to_angles,
+    plausible_offset_range,
+    suggest_second_shots,
     triangulate,
 )
 
@@ -213,6 +215,69 @@ class TestEpipolarGuide(unittest.TestCase):
         ) - 180.0
         self.assertLessEqual(min(offsets), target_offset)
         self.assertGreaterEqual(max(offsets), target_offset)
+
+
+class TestSecondShotSuggestions(unittest.TestCase):
+    """Suggesting good counterparts for a pending sighting, before it exists."""
+
+    def setUp(self) -> None:
+        self.camera_first = QgsPointXY(3.8767, 43.6108)
+        # heading north, aiming due east: a clean 90 degree case
+        self.sighting = Sighting("picture-a", self.camera_first, 90.0, 0.0)
+        self.trajectory_bearing = 0.0
+
+    def test_offset_range_of_a_perpendicular_aim(self) -> None:
+        near, far = plausible_offset_range(self.sighting, self.trajectory_bearing)
+        self.assertAlmostEqual(near, 5.0, places=6)
+        self.assertAlmostEqual(far, 30.0, places=6)
+
+    def test_offset_range_is_undefined_along_the_trajectory(self) -> None:
+        aligned = Sighting("picture-a", self.camera_first, 0.0, 0.0)
+        self.assertIsNone(plausible_offset_range(aligned, self.trajectory_bearing))
+
+        nearly_aligned = Sighting("picture-a", self.camera_first, 5.0, 0.0)
+        self.assertIsNone(
+            plausible_offset_range(nearly_aligned, self.trajectory_bearing)
+        )
+
+    def test_ranks_a_well_placed_shot_further_along_the_trajectory(self) -> None:
+        good = _project(self.camera_first, 20.0, 0.0)
+        suggestions = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-good", good)],
+        )
+        self.assertEqual(len(suggestions), 1)
+        self.assertEqual(suggestions[0].picture_id, "picture-good")
+        self.assertTrue(suggestions[0].is_reliable)
+
+    def test_discards_a_shot_too_close_to_be_a_useful_counterpart(self) -> None:
+        close = _project(self.camera_first, 1.0, 0.0)
+        suggestions = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-close", close)],
+        )
+        self.assertEqual(suggestions, [])
+
+    def test_discards_a_shot_aligned_with_the_ray(self) -> None:
+        # far along the same azimuth as the aim: any target on the ray is
+        # seen from directly behind or in front of it, not sideways
+        aligned = _project(self.camera_first, 50.0, 90.0)
+        suggestions = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-aligned", aligned)],
+        )
+        self.assertEqual(suggestions, [])
+
+    def test_excludes_the_pending_picture_itself(self) -> None:
+        suggestions = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-a", _project(self.camera_first, 20.0, 0.0))],
+        )
+        self.assertEqual(suggestions, [])
 
 
 if __name__ == "__main__":
