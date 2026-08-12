@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from qgis.core import (
+    Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsFieldProxyModel,
@@ -83,11 +84,20 @@ class DlgDigitizing(QWidget):
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         self.cbo_layer = QgsMapLayerComboBox()
-        self.cbo_layer.setFilters(
-            QgsMapLayerProxyModel.Filter.PointLayer
-            | QgsMapLayerProxyModel.Filter.LineLayer
-            | QgsMapLayerProxyModel.Filter.PolygonLayer
-        )
+        if hasattr(Qgis, "LayerFilter"):
+            # Qgis.LayerFilter replaces QgsMapLayerProxyModel.Filter since QGIS 3.34,
+            # the latter being deprecated. Keep the old one for 3.28-3.32 support.
+            self.cbo_layer.setFilters(
+                Qgis.LayerFilter.PointLayer
+                | Qgis.LayerFilter.LineLayer
+                | Qgis.LayerFilter.PolygonLayer
+            )
+        else:
+            self.cbo_layer.setFilters(
+                QgsMapLayerProxyModel.Filter.PointLayer
+                | QgsMapLayerProxyModel.Filter.LineLayer
+                | QgsMapLayerProxyModel.Filter.PolygonLayer
+            )
         self.cbo_layer.setToolTip(
             self.tr(
                 "Layer receiving the captured objects. Its own attribute form "
@@ -135,7 +145,10 @@ class DlgDigitizing(QWidget):
         form.addRow(self.tr("Source field"), self.cbo_source_field)
 
         self.cbo_dem = QgsMapLayerComboBox()
-        self.cbo_dem.setFilters(QgsMapLayerProxyModel.Filter.RasterLayer)
+        if hasattr(Qgis, "LayerFilter"):
+            self.cbo_dem.setFilters(Qgis.LayerFilter.RasterLayer)
+        else:
+            self.cbo_dem.setFilters(QgsMapLayerProxyModel.Filter.RasterLayer)
         self.cbo_dem.setAllowEmptyLayer(True, self.tr("None (relative Z)"))
         self.cbo_dem.setLayer(None)
         self.cbo_dem.setToolTip(
