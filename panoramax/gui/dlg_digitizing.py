@@ -87,10 +87,14 @@ class DlgDigitizing(QWidget):
         if hasattr(Qgis, "LayerFilter"):
             # Qgis.LayerFilter replaces QgsMapLayerProxyModel.Filter since QGIS 3.34,
             # the latter being deprecated. Keep the old one for 3.28-3.32 support.
+            # the explicit LayerFilters() matters: before QGIS 4, or-ing the
+            # flags yields an int, which selects the deprecated overload
             self.cbo_layer.setFilters(
-                Qgis.LayerFilter.PointLayer
-                | Qgis.LayerFilter.LineLayer
-                | Qgis.LayerFilter.PolygonLayer
+                Qgis.LayerFilters(
+                    Qgis.LayerFilter.PointLayer
+                    | Qgis.LayerFilter.LineLayer
+                    | Qgis.LayerFilter.PolygonLayer
+                )
             )
         else:
             self.cbo_layer.setFilters(

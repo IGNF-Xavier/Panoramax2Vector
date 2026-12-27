@@ -14,6 +14,7 @@ from panoramax.logic.photogrammetry import (
     is_camera_height_plausible,
     pixel_to_angles,
     plausible_offset_range,
+    spread_suggestions,
     suggest_second_shots,
     triangulate,
 )
@@ -148,10 +149,28 @@ class TestTriangulation(unittest.TestCase):
                 Sighting("picture-b", twin, 60.0, 0.0),
             )
 
+    def test_rejects_a_target_too_far_for_the_baseline(self) -> None:
+        target = _project(self.camera_first, 90.0, 55.0)
+        with self.assertRaises(TriangulationError):
+            triangulate(
+                Sighting(
+                    "picture-a",
+                    self.camera_first,
+                    _azimuth(self.camera_first, target),
+                    0.0,
+                ),
+                Sighting(
+                    "picture-b",
+                    self.camera_second,
+                    _azimuth(self.camera_second, target),
+                    0.0,
+                ),
+            )
+
     def test_accuracy_degrades_with_a_weak_geometry(self) -> None:
         first, second = self._sightings()
         good = triangulate(first, second)
-        far_target = _project(self.camera_first, 90.0, 55.0)
+        far_target = _project(self.camera_first, 30.0, 55.0)
         weak = triangulate(
             Sighting(
                 "picture-a",
@@ -270,6 +289,18 @@ class TestSecondShotSuggestions(unittest.TestCase):
             [("picture-aligned", aligned)],
         )
         self.assertEqual(suggestions, [])
+
+    def test_overlapping_shots_give_a_single_marker(self) -> None:
+        candidates = [
+            ("picture-1", _project(self.camera_first, 20.0, 0.0)),
+            ("picture-2", _project(self.camera_first, 21.0, 0.0)),
+            ("picture-3", _project(self.camera_first, 20.0, 180.0)),
+        ]
+        suggestions = suggest_second_shots(
+            self.sighting, self.trajectory_bearing, candidates
+        )
+        self.assertEqual(len(suggestions), 3)
+        self.assertEqual(len(spread_suggestions(suggestions, 8)), 2)
 
     def test_excludes_the_pending_picture_itself(self) -> None:
         suggestions = suggest_second_shots(

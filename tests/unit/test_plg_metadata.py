@@ -14,9 +14,6 @@
 import unittest
 from pathlib import Path
 
-# 3rd party
-from packaging.version import parse
-
 # project
 from panoramax import __about__
 
@@ -73,7 +70,9 @@ class TestPluginMetadata(unittest.TestCase):
 
     def test_version_semver(self):
         """Test if version comply with semantic versioning."""
-        self.assertTrue(parse(__about__.__version__))
+        # semver allows suffixes such as "-exp", which packaging rejects
+        semver = r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$"
+        self.assertRegex(__about__.__version__, semver)
 
 
 # ############################################################################

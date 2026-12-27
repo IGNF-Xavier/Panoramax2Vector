@@ -10,6 +10,7 @@ creates the feature using the attribute form configured on the layer itself.
 from __future__ import annotations
 
 import typing
+from functools import partial
 
 from qgis.core import (
     Qgis,
@@ -37,6 +38,7 @@ from panoramax.logic.photogrammetry import (
     Sighting,
     epipolar_samples,
     plausible_offset_range,
+    spread_suggestions,
     suggest_second_shots,
 )
 from panoramax.toolbelt import PlgLogger, PlgOptionsManager
@@ -52,12 +54,17 @@ PENDING_RAY_LENGTH_M = 120.0
 #: How far past the vertex a used sighting is drawn.
 RAY_OVERSHOOT = 1.6
 
-#: How many suggested shots are drawn on the map, closest to 90 degrees first.
+#: How many suggested shots are drawn on the map, best first.
 MAX_SUGGESTIONS_SHOWN = 8
 
-#: Margin added around the plausible target segment when searching for
-#: candidate shots, to stay tolerant of a slightly curved trajectory.
-SUGGESTION_SEARCH_MARGIN_M = 25.0
+#: Half side of the square searched around the pending shot. A reliable
+#: counterpart sees the whole plausible segment from less than 60 m and that
+#: segment starts less than 30 m away, so nothing useful lies further. The
+#: area does not depend on the aim: one request serves every re-ranking.
+SUGGESTION_SEARCH_RADIUS_M = 90.0
+
+#: High enough not to truncate a dense area.
+SUGGESTION_SEARCH_LIMIT = 1000
 
 COLOR_RAY = QColor(245, 124, 0)
 COLOR_GEOMETRY = QColor(30, 136, 229)
@@ -94,6 +101,11 @@ class DigitizingController(QObject):
         # heading of the capture trajectory at the pending sighting, used to
         # suggest good counterparts before the second aim is taken
         self._pending_trajectory_bearing: float | None = None
+        # nearby shots, fetched once per pending picture
+        self._candidates: list = []
+        self._candidates_key = None
+        self._search_key = None
+        self._search_reply = None
 
         canvas = self.iface.mapCanvas()
         self.band_rays = QgsRubberBand(canvas, QgsWkbTypes.GeometryType.LineGeometry)
@@ -410,11 +422,12 @@ class DigitizingController(QObject):
             elevation=elevation,
             picture_date=self.picture_date(picture),
         )
-        is_first_aim = self.session.state is SessionState.AWAIT_FIRST
-        if self.session.add_sighting(sighting) and is_first_aim:
-            # the trajectory belongs to this picture, not to whichever one
-            # ends up on screen next: capture it right away
+        if self.session.state is SessionState.AWAIT_FIRST:
+            # the trajectory belongs to this picture, not to whichever one ends
+            # up on screen next. Set it before adding the sighting: the session
+            # refreshes the suggestions as soon as it accepts it
             self._pending_trajectory_bearing = self.trajectory_bearing(picture)
+        self.session.add_sighting(sighting)
 
     def trajectory_bearing(self, picture) -> float | None:
         """Local heading of the capture trajectory at a picture, in degrees.
@@ -791,6 +804,7 @@ class DigitizingController(QObject):
         pending = self.session.pending
         if pending is None:
             self._pending_trajectory_bearing = None
+            self._cancel_search()
             return
         if (
             not self.enabled
@@ -798,75 +812,68 @@ class DigitizingController(QObject):
             or self._pending_trajectory_bearing is None
         ):
             return
-
-        plausible = plausible_offset_range(pending, self._pending_trajectory_bearing)
-        if plausible is None:
-            # the aim lies in the axis of the trajectory: no segment to search
+        if plausible_offset_range(pending, self._pending_trajectory_bearing) is None:
+            # the aim lies in the axis of the trajectory: nothing to rank
             return
 
-        frame = LocalFrame(pending.origin)
-        direction = pending.direction
-        near_point = frame.to_wgs84(
-            plausible[0] * direction[0], plausible[0] * direction[1]
-        )
-        far_point = frame.to_wgs84(
-            plausible[1] * direction[0], plausible[1] * direction[1]
-        )
-        bbox = self._suggestion_search_bbox([pending.origin, near_point, far_point])
+        key = (self.map_tool.api_client.base_url, pending.picture_id)
+        if key == self._candidates_key:
+            self._draw_suggestions(pending)
+        elif key != self._search_key:
+            self._start_search(key, pending.origin)
 
-        try:
-            found = self.map_tool.api_client.search_pictures(bbox, limit=30)
-        except Exception as error:  # noqa: BLE001 - a failed search must not block aiming
+    def _start_search(self, key, origin: QgsPointXY) -> None:
+        """Fetch the shots around ``origin`` in the background."""
+        self._cancel_search()
+        self._search_key = key
+        self._search_reply = self.map_tool.api_client.request_candidates(
+            self._suggestion_search_bbox(origin),
+            SUGGESTION_SEARCH_LIMIT,
+            partial(self._on_candidates, key),
+        )
+
+    def _on_candidates(self, key, candidates) -> None:
+        """The search answered: rank and draw, unless it is out of date."""
+        if key != self._search_key:
+            return
+        self._search_key = self._search_reply = None
+        if candidates is None:
+            # not cached: the next refresh tries again
             self.log(
-                message=f"Second-shot suggestion search failed: {error}",
+                message="Second-shot suggestion search failed.",
                 log_level=Qgis.MessageLevel.Info,
             )
             return
+        self._candidates_key, self._candidates = key, candidates
+        self.refresh_suggestions()
 
-        candidates = [
-            (picture.get_id(), QgsPointXY(picture.get_geom())) for picture in found
-        ]
+    def _cancel_search(self) -> None:
+        reply, self._search_reply, self._search_key = self._search_reply, None, None
+        if reply is not None:
+            reply.abort()
+
+    def _draw_suggestions(self, pending: Sighting) -> None:
+        """Mark the best reliable shots on the map."""
         suggestions = suggest_second_shots(
-            pending, self._pending_trajectory_bearing, candidates
+            pending, self._pending_trajectory_bearing, self._candidates
         )
-
         transform = QgsCoordinateTransform(
             QgsCoordinateReferenceSystem(WGS84),
             self.iface.mapCanvas().mapSettings().destinationCrs(),
             QgsProject.instance(),
         )
-        shown = 0
-        for suggestion in suggestions:
-            if not suggestion.is_reliable:
-                continue
+        reliable = [item for item in suggestions if item.is_reliable]
+        for suggestion in spread_suggestions(reliable, MAX_SUGGESTIONS_SHOWN):
             self.band_suggestions.addPoint(transform.transform(suggestion.origin))
-            shown += 1
-            if shown >= MAX_SUGGESTIONS_SHOWN:
-                break
 
     @staticmethod
-    def _suggestion_search_bbox(points: list[QgsPointXY]) -> str:
-        """WGS84 bounding box enclosing ``points``, with a margin.
-
-        :param points: WGS84 points the box must contain, at least one
-        :return: 'minx,miny,maxx,maxy' string, as expected by the search API
-        """
-        frame = LocalFrame(points[0])
-        eastings = []
-        northings = []
-        for point in points:
-            east, north = frame.to_enu(point)
-            eastings.append(east)
-            northings.append(north)
-        margin = SUGGESTION_SEARCH_MARGIN_M
-        corners = [
-            frame.to_wgs84(east, north)
-            for east in (min(eastings) - margin, max(eastings) + margin)
-            for north in (min(northings) - margin, max(northings) + margin)
-        ]
-        xs = [corner.x() for corner in corners]
-        ys = [corner.y() for corner in corners]
-        return f"{min(xs)},{min(ys)},{max(xs)},{max(ys)}"
+    def _suggestion_search_bbox(origin: QgsPointXY) -> str:
+        """Square searched around a shot, as 'minx,miny,maxx,maxy' in WGS84."""
+        frame = LocalFrame(origin)
+        radius = SUGGESTION_SEARCH_RADIUS_M
+        south_west = frame.to_wgs84(-radius, -radius)
+        north_east = frame.to_wgs84(radius, radius)
+        return f"{south_west.x()},{south_west.y()},{north_east.x()},{north_east.y()}"
 
     # ------------------------------------------------------------------
     # Housekeeping
@@ -874,6 +881,7 @@ class DigitizingController(QObject):
 
     def cleanup(self) -> None:
         """Release the canvas decorations."""
+        self._cancel_search()
         canvas = self.iface.mapCanvas()
         bands = (
             self.band_rays,

@@ -77,6 +77,12 @@ MIN_RAY_TO_TRAJECTORY_ANGLE_DEG: float = 10.0
 #: with the pending sighting rather than a genuinely different viewpoint.
 MIN_SUGGESTED_BASELINE_M: float = 3.0
 
+#: Intersection angle above which suggestions are ranked by distance instead.
+GOOD_INTERSECTION_ANGLE_DEG: float = 45.0
+
+#: Minimal distance between two suggested places, in meters.
+MIN_SUGGESTION_SPACING_M: float = 6.0
+
 WGS84 = "EPSG:4326"
 
 
@@ -668,13 +674,38 @@ def suggest_second_shots(
             )
         )
 
+    # beyond GOOD_INTERSECTION_ANGLE_DEG a wider angle brings little, while a
+    # closer shot shows the object much better
     suggestions.sort(
         key=lambda suggestion: (
             not suggestion.is_reliable,
-            abs(90.0 - suggestion.min_intersection_angle),
+            -min(suggestion.min_intersection_angle, GOOD_INTERSECTION_ANGLE_DEG),
+            suggestion.max_distance,
         )
     )
     return suggestions
+
+
+def spread_suggestions(
+    suggestions: list[SecondShotSuggestion],
+    limit: int,
+    min_spacing: float = MIN_SUGGESTION_SPACING_M,
+) -> list[SecondShotSuggestion]:
+    """Keep the best suggestions that are distinct places on the ground.
+
+    Sequences overlap: without this, every marker could sit on the same spot.
+    """
+    kept: list[SecondShotSuggestion] = []
+    for suggestion in suggestions:
+        if len(kept) >= limit:
+            break
+        frame = LocalFrame(suggestion.origin)
+        if all(
+            frame.distance(suggestion.origin, other.origin) >= min_spacing
+            for other in kept
+        ):
+            kept.append(suggestion)
+    return kept
 
 
 def triangulate_many(

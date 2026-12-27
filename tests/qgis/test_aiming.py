@@ -2,7 +2,7 @@
 
 import unittest
 
-from qgis.PyQt.QtCore import QEvent, QPoint, Qt
+from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt
 from qgis.PyQt.QtGui import QMouseEvent, QPixmap
 from qgis.PyQt.QtWidgets import QApplication
 
@@ -35,30 +35,30 @@ class TestAiming(unittest.TestCase):
         start = QPoint(self.widget.width() // 2, self.widget.height() // 2)
         self.widget.mousePressEvent(
             QMouseEvent(
-                QEvent.MouseButtonPress,
-                start,
-                Qt.LeftButton,
-                Qt.LeftButton,
-                Qt.NoModifier,
+                QEvent.Type.MouseButtonPress,
+                QPointF(start),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
             )
         )
         for step in range(1, drift + 1):
             self.widget.mouseMoveEvent(
                 QMouseEvent(
-                    QEvent.MouseMove,
-                    QPoint(start.x() + step, start.y()),
-                    Qt.NoButton,
-                    Qt.LeftButton,
-                    Qt.NoModifier,
+                    QEvent.Type.MouseMove,
+                    QPointF(start.x() + step, start.y()),
+                    Qt.MouseButton.NoButton,
+                    Qt.MouseButton.LeftButton,
+                    Qt.KeyboardModifier.NoModifier,
                 )
             )
         self.widget.mouseReleaseEvent(
             QMouseEvent(
-                QEvent.MouseButtonRelease,
-                QPoint(start.x() + drift, start.y()),
-                Qt.LeftButton,
-                Qt.NoButton,
-                Qt.NoModifier,
+                QEvent.Type.MouseButtonRelease,
+                QPointF(start.x() + drift, start.y()),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
             )
         )
 

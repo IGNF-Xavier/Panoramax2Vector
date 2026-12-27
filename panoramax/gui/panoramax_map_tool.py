@@ -586,6 +586,9 @@ class PanoramaxMapTool(QgsMapToolPan):
         distance_area.setSourceCrs(
             QgsCoordinateReferenceSystem("EPSG:4326"), context
         )  # WGS84
+        # without an ellipsoid the bearing is computed flat on lon/lat degrees,
+        # which is off by more than 10 degrees at French latitudes
+        distance_area.setEllipsoid("WGS84")
 
         bearing = math.degrees(distance_area.bearing(point1, point2)) % 360
         return bearing

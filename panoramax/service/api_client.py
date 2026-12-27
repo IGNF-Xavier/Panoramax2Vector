@@ -1,6 +1,12 @@
 import json
+from functools import partial
 
-from qgis.core import Qgis, QgsBlockingNetworkRequest
+from qgis.core import (
+    Qgis,
+    QgsBlockingNetworkRequest,
+    QgsNetworkAccessManager,
+    QgsPointXY,
+)
 from qgis.PyQt.QtCore import QByteArray, QCoreApplication, QUrl
 from qgis.PyQt.QtGui import QPixmap
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
@@ -8,6 +14,22 @@ from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 from panoramax.model.picture import Picture
 from panoramax.model.sequence import Sequence
 from panoramax.toolbelt.log_handler import PlgLogger
+
+
+def parse_candidates(payload) -> list:
+    """Extract (picture_id, position) pairs from a search response.
+
+    Only what ranking needs is read, so an item with incomplete metadata does
+    not discard the whole answer.
+    """
+    candidates = []
+    for feature in (payload or {}).get("features") or []:
+        try:
+            lon, lat = feature["geometry"]["coordinates"][:2]
+            candidates.append((feature["id"], QgsPointXY(lon, lat)))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return candidates
 
 
 class ApiClient:
@@ -149,6 +171,38 @@ class ApiClient:
         pictures = self.get(endpoint=search_endpoint, params=search_params)
         features = (pictures or {}).get("features") or []
         return [Picture(feature) for feature in features]
+
+    def request_candidates(self, bbox: str, limit: int, callback):
+        """List the shots of an area without blocking the interface.
+
+        :param bbox: bounding box, as a 'minx,miny,maxx,maxy' string
+        :param limit: maximum number of pictures to return
+        :param callback: called with a list of (picture_id, position) pairs,
+            or with ``None`` when the request failed or was aborted
+        :return: the pending network reply, which the caller may abort
+        """
+        url = f"{self.base_url}/api/search?bbox={bbox}&limit={limit}"
+        request = QNetworkRequest(QUrl(url))
+        request.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+        )
+        reply = QgsNetworkAccessManager.instance().get(request)
+        reply.finished.connect(partial(self._on_candidates, reply, callback))
+        return reply
+
+    def _on_candidates(self, reply, callback) -> None:
+        candidates = None
+        if reply.error() == QNetworkReply.NetworkError.NoError:
+            try:
+                candidates = parse_candidates(json.loads(bytes(reply.readAll())))
+            except (ValueError, AttributeError) as error:
+                self.log(
+                    message=f"Unreadable search response: {error}",
+                    log_level=Qgis.MessageLevel.Warning,
+                )
+        reply.deleteLater()
+        callback(candidates)
 
     def tr(self, message: str) -> str:
         """Get the translation for a string using Qt translation API.
