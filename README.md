@@ -1,387 +1,114 @@
-# Panoramax - QGIS Plugin
+# Panoramax - extension QGIS avec saisie d'objets dans les images
 
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
-[![Imports: isort](https://img.shields.io/badge/%20imports-isort-%231674b1?style=flat&labelColor=ef8336)](https://pycqa.github.io/isort/)
-[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
-[![flake8](https://img.shields.io/badge/linter-flake8-green)](https://flake8.pycqa.org/)
+Consultez les vues immersives [Panoramax](https://panoramax.fr) dans QGIS et saisissez les objets qu'elles montrent : visez un objet sur deux prises de vue, l'extension calcule sa position au sol et ouvre le formulaire de votre couche.
 
-[![pipeline status](https://gitlab.com/panoramax/clients/qgis-plugin/badges/main/pipeline.svg)](https://gitlab.com/panoramax/clients/qgis-plugin/-/commits/main)
-[![coverage report](https://gitlab.com/panoramax/clients/qgis-plugin/badges/main/coverage.svg)](https://gitlab.com/panoramax/clients/qgis-plugin/-/commits/main)
-[![Latest Release](https://gitlab.com/panoramax/clients/qgis-plugin/-/badges/release.svg)](https://gitlab.com/panoramax/clients/qgis-plugin/-/releases)
+Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panoramax/clients/qgis-plugin), à laquelle elle ajoute la saisie d'objets.
 
-> ## ⚠️ Experimental prototype
->
-> **This is a test, not a finished product.** The digitizing feature added here
-> works end to end and its photogrammetric core is covered by tests, but it has
-> only been exercised on a handful of sequences by one person, and it is known
-> to be imperfect.
->
-> In particular, positioning an object accurately still depends on a heading
-> calibration that has to be done by hand and does not always behave like a
-> constant, and absolute accuracy remains capped by the GNSS of the pictures.
-> Read **[Known limits](#known-limits)** before using any output for anything
-> that matters.
->
-> It is published to be reviewed, criticised and improved - not to be relied
-> upon as is. Issues, corrections and better ideas are very welcome.
+> ⚠️ **Prototype expérimental.** La précision absolue est limitée par le GNSS des images et le cap doit souvent être calé à la main. Lisez les [limites connues](#limites-connues) avant d'exploiter les résultats. Retours et corrections bienvenus dans les [tickets](https://github.com/IGNF-Xavier/qgis_panoramax/issues).
 
 ## Installation
 
-Download the packaged plugin and install it from **Plugins → Manage and
-Install Plugins → Install from ZIP**, or build it from this repository.
+1. Téléchargez le zip depuis les [releases](https://github.com/IGNF-Xavier/qgis_panoramax/releases).
+2. Dans QGIS : **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**.
+3. Redémarrez QGIS si une version précédente était chargée.
 
-Requires QGIS 3.28 or newer.
+Fonctionne avec QGIS 3.28 ou plus récent, QGIS 4 compris.
 
-> If a previous version is still loaded, restart QGIS after installing: QGIS
-> keeps the old Python module in memory, so a hot reload can keep running the
-> previous code.
+## Consulter les images
 
-## What this plugin does
+Activez la visionneuse dans la barre d'outils, puis cliquez sur la carte : l'image la plus proche s'ouvre et les flèches font défiler la séquence.
 
-Two things:
+La liste déroulante de la barre d'outils choisit l'instance Panoramax. Par défaut, le **méta-catalogue** interroge toutes les instances publiques. **Choose a Panoramax instance...** détaille chaque serveur (couverture, licence) et permet d'ajouter une instance privée. Changer d'instance abandonne la saisie en cours.
 
-1. **Browse Panoramax immersive views inside QGIS.** Click on the map, the
-   nearest picture opens in a panel; navigate along the sequence from there.
-2. **Digitize objects seen in those pictures.** Aim at an object in two
-   different shots and the plugin computes its position on the ground, then
-   opens the attribute form of the layer you chose so you can describe it.
+## Saisir des objets
 
-Everything lives in a single dock: the pictures on top, the digitizing controls
-underneath, all panes resizable.
+Une seule image ne donne pas la distance d'un objet : il faut deux visées, depuis deux endroits différents.
 
----
+1. Affichez une image, puis cliquez sur **Digitize objects from pictures**.
+2. Choisissez la couche cible (**Target layer**). Elle passe en édition automatiquement.
+3. Cliquez sur **New object**, puis sur l'objet dans l'image.
+4. Ouvrez une autre prise de vue, avec les flèches ou en cliquant sur la carte. Un guide orange gradué en mètres indique où chercher l'objet.
+5. Visez le même point : le sommet apparaît dans le tableau et sur la carte.
+6. Pour une ligne ou une surface, recommencez pour chaque sommet.
+7. Cliquez sur **Finish and fill the form**.
 
-## Choosing a Panoramax instance
+L'extension n'enregistre pas la couche : sauvegardez vos modifications vous-même.
 
-Panoramax is a federation of independent servers. A combo box in the plugin
-toolbar switches between them in one click, and **Choose a Panoramax
-instance...** opens a searchable browser listing, for each server, its
-geographic coverage, licence and description.
+### Choisir la deuxième prise de vue
 
-The default is the **meta catalogue**, which searches across every public
-instance at once. Pick a specific instance when you only want its pictures -
-for example to stay within a single licence.
+Après la première visée, des **carrés verts** signalent sur la carte jusqu'à 8 prises de vue bien placées. Cliquez sur l'un d'eux pour l'ouvrir.
 
-The list is fetched from the federation endpoint
-(`https://api.panoramax.xyz/api/instances`), cached in your QGIS profile for 7
-days, and shipped with an offline snapshot. The toolbar therefore never waits
-for the network at startup. Use **Refresh** in the browser to force an update.
+- Ils donnent une intersection exploitable quelle que soit la position de l'objet entre 5 et 30 m de la trajectoire.
+- Les meilleurs angles puis les plus proches sont retenus, à 6 m au moins les uns des autres.
+- Aucune suggestion si vous visez dans l'axe de la trajectoire.
+- Le choix est purement géométrique : un mur, un véhicule ou un arbre peut masquer l'objet.
 
-To use a server that is not federated - a private or in-house instance - click
-**Add an instance...** and paste its address. The plugin queries its STAC API
-before registering it, so a typo or a non-Panoramax URL is caught immediately.
+### Options utiles
 
-Switching instance replaces the Panoramax vector tile layer and clears the
-picture on screen: picture identifiers are only meaningful on the server that
-issued them. A capture in progress is dropped for the same reason.
+| Besoin | Commande |
+| :-- | :-- |
+| Comparer deux images côte à côte, même de séquences différentes | **Pin 2nd view** fige l'image affichée ; l'autre reste libre. |
+| Vérifier ou fiabiliser un sommet | **Add an aim to last vertex** : avec trois visées ou plus, un résidu révèle une visée fausse. |
+| Mesurer une hauteur | **Measure height** ajoute une visée au sommet de l'objet. **Height field** reçoit la valeur. |
+| Obtenir un Z absolu | Choisissez un modèle d'élévation (**Elevation model**). |
+| Tracer l'origine de la mesure | **Source field** reçoit l'instance, les images utilisées et leur date. |
 
----
+## Caler le cap
 
-## Digitizing objects from the pictures
+Panoramax publie la direction du **véhicule**, pas forcément celle du centre de l'image. Une caméra montée de travers décale toutes les visées du même angle.
 
-### Why two sightings
+**Symptôme :** le rayon orange passe toujours du même côté de l'objet.
 
-A single picture cannot tell how far away an object is. The plugin therefore
-locates it by **intersecting two sightings** taken from two different shooting
-positions. Only the horizontal directions are used for the intersection, which
-means no assumption is made about the camera height or the terrain slope.
+**Remède :** visez un objet identifiable sur la carte, puis réglez **Heading correction** (dans les options) jusqu'à ce que le rayon le traverse.
 
-### Workflow
+Le réglage est mémorisé par **session** : appareil, auteur et jour de prise de vue.
 
-1. Open the picture viewer and click on the map to display a first picture.
-2. Click **Digitize objects from pictures** in the toolbar. The digitizing
-   pane appears under the picture.
-3. Pick the **target layer**. It does not need to be in edit mode - editing is
-   started for you.
-4. Click **New object**, then aim at the object in the picture.
-5. Navigate to another shot with the arrows. A graduated orange guide shows
-   where the object has to be, with distance marks.
-6. Aim at the same point. The vertex appears in the table with its
-   intersection angle and estimated accuracy, and on the map as a blue dot.
-7. For a line or a polygon, repeat steps 4 to 6 for every vertex.
-8. Click **Finish and fill the form**. The attribute form configured on the
-   layer opens, with its own widgets, default values and constraints. The
-   feature is added once the form is validated.
+| Image affichée | Correction appliquée |
+| :-- | :-- |
+| Session déjà calée | Sa propre valeur. |
+| Même appareil et même auteur, autre jour | La dernière valeur connue, signalée en orange : à vérifier par une visée. |
+| Autre appareil ou autre auteur | Celle de cet équipement s'il est connu, sinon zéro. |
 
-The plugin never commits: save the layer edits yourself afterwards.
+Si l'erreur augmente en s'éloignant du centre de l'image, le cap n'est pas en cause : vérifiez dans le journal de QGIS (onglet `Panoramax`) qu'une image annoncée 360° est bien au format 2:1.
 
-### More than two aims
+## Juger la qualité d'un point
 
-Two rays always meet somewhere, so a pair can never contradict itself: a wrong
-aim produces a wrong point, with nothing to signal it. **Add an aim to last
-vertex** lets you aim at the same vertex from a third, fourth, fifth shot. The
-position is then adjusted by least squares, which does two things a pair cannot:
+- **Angle** d'intersection : sous 20°, la position est peu fiable ; sous 12°, elle est refusée.
+- **Accuracy** : précision estimée, d'après la géométrie et la précision des prises de vue.
+- **Ligne rouge** : survolez-la pour lire ce qui pose problème, par exemple deux visées qui ne portent sans doute pas sur le même point.
 
-- it averages out the pointing noise - on a simulation with 1.5° of aiming
-  noise, five aims divide the actual error by four;
-- it leaves a **residual**, the distance from the solution to each ray. A large
-  residual means one aim does not belong with the others, and it is reported.
+Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre après, en regardant sur le côté. Deux images rapprochées qui regardent loin devant donnent la bonne direction mais une mauvaise distance.
 
-Use it whenever the position matters, and always when the intersection angle is
-poor.
+## Limites connues
 
-### Two pictures far apart, or in different sequences
+- **Précision absolue** : celle du GNSS des images, souvent 3 à 5 m. Les formes et dimensions sont bien meilleures, à quelques décimètres.
+- **Cap** : une caméra portée sur un casque, un sac ou un guidon pivote d'une image à l'autre ; aucune correction fixe ne convient. Multipliez les visées.
+- **Deux visées ne se contredisent jamais** : une erreur ne se voit qu'à partir de la troisième.
+- **Hauteurs** : ce sont des estimations. Sans modèle d'élévation, le Z est relatif au pied de l'objet.
+- **Images planes** : la distorsion de l'objectif n'est pas modélisée ; visez près du centre.
+- **Pas d'ajustement de faisceaux** : positions et orientations sont prises telles que publiées.
 
-Navigating back and forth between two shots is tedious, and impossible when
-they belong to different sequences. Click **Pin 2nd view**: the picture on
-screen is frozen beside the main one, which goes back to being free. You can
-then browse anywhere - another sequence, the opposite side of the street - and
-take the two sightings in whichever view you like. Both panes carry their own
-aim markers and their own epipolar guide. **Close 2nd view** hides it again.
+## Développement
 
-### Measuring heights
+| Dossier | Contenu |
+| :-- | :-- |
+| `panoramax/logic/` | Photogrammétrie, déroulé de la saisie, calage du cap (sans interface). |
+| `panoramax/gui/` | Visionneuse, panneau de saisie, affichage sur la carte. |
+| `panoramax/service/` | Appels à l'API Panoramax et liste des instances. |
+| `tests/` | Tests unitaires et tests avec QGIS. |
 
-Tick **Measure height** to add a third aim, at the top of the object, taken in
-one of the two pictures already used. The horizontal distance is known at that
-point, so the vertical angles give the height directly - and here again the
-camera altitude cancels out.
+Lancer les tests avec le Python de QGIS :
 
-The measured height feeds the Z of the geometry when the target layer has a Z
-dimension, and the numeric field selected in **Height field** when one is
-chosen. Without an elevation raster the Z is relative to the base of the
-object; select an **Elevation model** to get an absolute Z instead.
-
-### Keeping track of the source pictures
-
-Pick a text field in **Source field** and the plugin writes into it, for every
-captured object, the instance and each picture used with its shooting date:
-
-```text
-IGN - fd83eb26-99f3 (05/09/2025 06:53) + 9a1c4d55-77ba (05/09/2025 06:55)
+```powershell
+& "C:\Program Files\QGIS 4.4.0\bin\python-qgis.bat" -m pytest tests -o addopts=""
 ```
 
-The value is written before the form opens, so it is shown to you and stays
-editable. It makes any object auditable later: you can go back to the exact
-shots it was measured on.
+Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
----
+```powershell
+qgis-plugin-ci package 1.2.1-exp
+```
 
-## Calibrating the heading
+## Licence
 
-### The problem
-
-The azimuth of an aim is measured from `view:azimuth`, the orientation the
-instance publishes for each picture. Panoramax derives it from the EXIF tag
-`GPSImgDirection`, which describes where the **vehicle** was heading. That is
-only the same thing as where the **image centre** points when the camera is
-mounted perfectly aligned with the direction of travel. A camera fixed at an
-angle offsets every aim by that same angle, over the whole run.
-
-Nothing in the picture metadata gives that mounting angle: these images carry
-no `Xmp.GPano.PoseHeadingDegrees`. It has to be calibrated.
-
-A rig that is not rigidly attached - a camera on a helmet, on a backpack, on a
-bike handlebar - does not hold a constant angle at all: it yaws from one shot
-to the next. No single correction can fix that, and the remedy is to average
-several aims rather than to trust two (see *More than two aims* above).
-
-### The symptom
-
-After the first aim, the orange ray drawn on the map is consistently off to one
-side, always by the same amount. The first sighting message reports the azimuth
-it computed, so you can compare it with the direction of the object on the map.
-
-### Calibrating
-
-Take one aim at an object you can identify on the map, then adjust **Heading
-correction** in the Options: the ray rotates live, so stop when it points at
-the object. The value is remembered between sessions.
-
-### Panoramas and flat pictures are aimed at differently
-
-Panoramax hosts both. A 360 rig produces an **equirectangular** picture, where
-the angle varies linearly with the pixel. A phone or a flat camera produces a
-**rectilinear** picture, where it does not: the tangent of the angle is linear,
-not the angle. The plugin picks the model from the declared field of view, so
-nothing is needed from you - but it is worth knowing that a flat picture aimed
-at with the panoramic formula is exact at the centre of the frame and several
-degrees off near the edges.
-
-For flat pictures, lens distortion is not modelled. Aim near the centre of the
-frame when precision matters.
-
-### If the correction does not behave like a constant
-
-A mounting offset shifts every aim by the *same* angle. If the error instead
-grows the further you click from the centre of the picture, the problem is the
-angular scale, not the origin: the picture is probably not a full
-equirectangular panorama, even though it declares a 360 field of view.
-
-The plugin logs the geometry of every picture it displays - dimensions, ratio,
-degrees per pixel - in the QGIS log panel, under the `Panoramax` tab, and warns
-when a picture declared as 360 is not 2:1. That is the first thing to check
-when a correction cannot be made to hold.
-
-### One calibration per session
-
-A correction measures how a **rig** was mounted: a given camera, by a given
-operator, on a given day. All three matter:
-
-- two operators with the same camera mount it their own way;
-- the same operator with two cameras has two different offsets;
-- and a rig is taken apart and put back between outings, so the same operator
-  with the same camera can mount it differently from one day to the next.
-
-A calibration therefore identifies a **session**: camera model, author,
-shooting day. The model comes from `pers:interior_orientation.camera_model`
-(falling back on `Exif.Image.Model`), the author from `geovisio:producer`.
-
-Calibrations are kept in a library rather than in a single value, so each
-session keeps its own, and revisiting an old sequence restores the value that
-was measured on it.
-
-### What happens as you move between pictures
-
-| Situation | Behaviour |
-| :-- | :-- |
-| A picture of a session you calibrated | Its own value is applied, reported as verified. |
-| A new day, same camera and operator | The most recent value of that equipment is applied **as a starting point** and flagged in orange: take one aim and check the ray. |
-| Another camera, or another operator | Nothing is inherited. The correction goes to zero, or to that equipment's own calibration if it has one. |
-| Nothing known for this equipment | A neutral reminder that the correction can be adjusted if the ray misses. |
-
-The middle row is the interesting one. Starting from zero every morning would
-be needlessly punishing, since the mounting usually has *not* moved; carrying
-yesterday's value silently would be dishonest, since it might have. So the
-value is offered, clearly marked as unverified, and one aim is enough to
-confirm or correct it - after which it becomes that session's own calibration.
-
-The library is stored in the QGIS settings and survives restarts.
-
----
-
-## Reading the quality indicators
-
-| Indicator | Meaning |
-| :-- | :-- |
-| Intersection angle | Below 20° the position is poorly conditioned; below 12° it is refused. Move further between the two shots. |
-| Accuracy | Pointing uncertainty amplified by the intersection geometry, combined with the accuracy of the shooting positions. |
-| Red row | Hover it: the tooltip explains what looks wrong. |
-
-A useful check runs behind the scenes: the height of the camera above the base
-of the object is deduced from the aims. A Panoramax camera sits between 1 and 3
-metres above the ground, so a wildly different value almost always means the
-two aims did not target the same point.
-
-### Accuracy in practice
-
-The *relative* geometry is good: with careful aiming, the shape and dimensions
-of a captured object are accurate to a few decimetres. The *absolute* position
-inherits the GNSS accuracy of the shooting positions, usually 3 to 5 metres.
-This is fine for a street furniture inventory, and not enough for as-built
-surveying.
-
-Both assumptions can be adjusted in the Options; they only affect the reported
-figures, not the computed position.
-
-### When an object cannot be located
-
-Two sightings that are nearly parallel are refused rather than turned into a
-meaningless point. This happens when the object sits **in the axis of the
-trajectory** - straight ahead, or behind you after you have driven past it.
-Both rays then run along the same line and their intersection is undefined.
-
-The fix is geometric: aim from a position offset sideways, or pick two shots
-that **frame** the object rather than two shots on the same side of it.
-
-The same reasoning applies, less obviously, to an object far **ahead** down the
-road. Two shots taken a few metres apart, both looking forward at something
-30 m away, see it from almost the same direction: the intersection angle stays
-around 15°, and the residual uncertainty on each aim is amplified by
-`1 / sin(angle)`, close to a factor of four. The direction of the result is
-right, its distance is not - the point slides along the ray.
-
-Watch the **Angle** column. Below 20° the row turns red and the banner turns
-orange: the position should not be trusted, whatever the aims look like in the
-picture. Drive up to the object and take one shot before it and one after,
-looking sideways: the angle climbs above 60° and the accuracy improves several
-fold, for the same aiming effort.
-
----
-
-## Known limits
-
-Stated plainly, because they bound what the tool can be used for.
-
-**Absolute accuracy is capped by the GNSS of the pictures.** The position of an
-object is computed from the positions of the shots it was seen in. Those are
-accurate to 3-5 m on a typical bike or pedestrian capture, and no amount of
-careful aiming goes below that. Only a survey-grade rig (RTK) changes this.
-Relative geometry - the shape and dimensions of a captured object - is much
-better, a few decimetres.
-
-**The reference azimuth has to be calibrated, and may not be constant.**
-`view:azimuth` describes where the vehicle was heading, not where the image
-centre points. A rigidly mounted camera offsets every aim by a constant angle,
-which the heading correction fixes. A camera on a helmet, a backpack or a
-handlebar yaws between shots: no single correction applies, and only averaging
-several aims mitigates it.
-
-**Geometry beats effort.** Two shots a few metres apart, both looking at
-something far down the road, cannot locate it well however carefully you aim:
-the intersection angle stays low and the point slides along the ray. Watch the
-`Angle` column before trusting anything.
-
-**Two aims cannot contradict themselves.** A pair always intersects somewhere.
-Use `Add an aim to last vertex` whenever the result matters: three or more aims
-produce a residual, which is the only evidence available that one aim is wrong.
-
-**Heights are estimates.** They come from vertical angles and the computed
-horizontal distance, so they inherit its error. Without an elevation raster the
-Z is relative to the base of the object, not an absolute altitude.
-
-**Lens distortion is not modelled** for flat pictures. Aim near the centre of
-the frame when precision matters. Equirectangular panoramas are unaffected.
-
-**No bundle adjustment.** Shot positions and orientations are taken as
-published; the plugin never adjusts them. It is a monoplotting tool, not a
-photogrammetric suite.
-
----
-
-## Architecture of the digitizing feature
-
-| Module | Responsibility |
-| :-- | :-- |
-| `panoramax/logic/photogrammetry.py` | Pixel to angle conversion, two-ray intersection, heights, epipolar guide. No GUI. |
-| `panoramax/logic/digitizing.py` | Session state machine: pending sighting, vertices, undo. |
-| `panoramax/logic/calibration.py` | Scope of a heading calibration. |
-| `panoramax/gui/panoramax_widget.py` | Picture display, panning, aiming, overlays. |
-| `panoramax/gui/dlg_digitizing.py` | The digitizing pane. |
-| `panoramax/gui/dlg_second_view.py` | The pinned picture pane. |
-| `panoramax/gui/digitizing_controller.py` | Wires the panes, the map canvas and the target layer together. |
-| `panoramax/model/instance.py`, `panoramax/service/instance_registry.py` | Instance discovery, caching and validation. |
-
-The photogrammetric core is deliberately free of GUI code and covered by
-`tests/qgis/test_photogrammetry.py`, which checks that a synthetic target is
-recovered and that degenerate configurations are refused.
-
-## Development
-
-### Generated options
-
-#### Plugin source
-
-| Cookiecutter option | Picked value |
-| :-- | :--: |
-| Plugin name | Panoramax |
-| Plugin description short | Tools related to Panoramax project. |
-| Plugin description long | Extends QGIS with revolutionary features that every single GIS end-users was expected (or not)! |
-| Plugin tags | panoramax,mapillary,geovisio,street view,imme |
-| Plugin icon | default_icon.png |
-| Plugin with processing provider | yes |
-| Author name | Julien Moura |
-| Author organization | Oslandia |
-| Author email | <julien.moura@oslandia.com> |
-| Minimum QGIS version | 3.28 |
-| Maximum QGIS version | 3.99 |
-| Git repository URL | <https://gitlab.com/panoramax/clients/qgis-plugin/> |
-| Git default branch | main |
-| License | GPLv2+ |
-| Python linter | Flake8 |
-| CI/CD platform | GitLab |
-| IDE | VSCode |
-
-
-## License
-
-Distributed under the terms of the [`GPLv2+` license](LICENSE).
+[GPLv2+](LICENSE). Extension d'origine : Oslandia et la communauté Panoramax.

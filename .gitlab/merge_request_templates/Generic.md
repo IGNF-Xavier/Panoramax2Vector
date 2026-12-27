@@ -17,7 +17,7 @@ Related to #
 
 ## AI tool usage
 
- - [ ] AI tool(s) (Copilot, Claude, or something similar) supported my development of this PR.
+ - [ ] AI tool(s) (Copilot or something similar) supported my development of this PR.
 
 ---
 
