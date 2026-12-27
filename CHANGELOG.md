@@ -15,6 +15,23 @@ Unreleased
 ### Removed
 
 -->
+## 1.2.1-exp - 2026-12-27
+
+### Changed
+
+- Second-shot suggestions are searched in the background, once per picture: the interface no longer freezes, and changing the heading correction re-ranks them without a new request.
+- Suggestions prefer, at a comparable intersection angle, the closest shots, and keep at least 6 m between two markers.
+- The plugin is flagged experimental, and its homepage, repository and tracker point to this GitHub repository.
+- README rewritten in French and shortened.
+
+### Fixed
+
+- Suggestions only appeared at the refresh following the first aim.
+- The search was truncated to 30 pictures, far fewer than a dense area holds.
+- The trajectory bearing, also used as a heading fallback, was computed flat on longitude and latitude: off by more than 10 degrees at French latitudes.
+- A deprecation warning on the target layer selector under QGIS 3.
+- Tests under QGIS 4.
+
 ## 1.2.0-exp - 2026-08-12
 
 ### Added

@@ -10,16 +10,16 @@ tags=panoramax,mapillary,geovisio,street view,immersive,digitizing,photogrammetr
 # credits and contact
 author=Julien Moura, Florent Fougères, Quentin Gouhoury, Paul-Emmanuel Gautreau
 email=panoramax+qgis@panoramax.fr
-homepage=https://panoramax.gitlab.io/clients/qgis-plugin/
-repository=https://gitlab.com/panoramax/clients/qgis-plugin/
-tracker=https://gitlab.com/panoramax/clients/qgis-plugin/-/work_items
+homepage=https://github.com/IGNF-Xavier/qgis_panoramax#readme
+repository=https://github.com/IGNF-Xavier/qgis_panoramax
+tracker=https://github.com/IGNF-Xavier/qgis_panoramax/issues
 
 # experimental flag
 deprecated=False
-experimental=False
+experimental=True
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 
 # versioning
-version=1.2.0-exp
+version=1.2.1-exp
 changelog=
