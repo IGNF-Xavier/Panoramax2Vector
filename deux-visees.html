@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tutoriel 3 : saisir avec deux visées · Panoramax pour QGIS</title>
+<title>Tutoriel 3 : viser, puis dire ce que c'est · Panoramax pour QGIS</title>
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
@@ -14,16 +14,15 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html" class="current" aria-current="page">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html" class="current" aria-current="page">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
-<h1>Tutoriel 3 : saisir avec deux visées</h1>
-<figure><video controls preload="metadata" poster="assets/video/deux-visees.jpg"><source src="assets/video/deux-visees.mp4" type="video/mp4"><a href="assets/video/deux-visees.mp4">Télécharger la vidéo</a></video><figcaption>De l'ouverture de la visionneuse à l'enregistrement d'un point.</figcaption></figure>
+<h1>Tutoriel 3 : viser, puis dire ce que c'est</h1>
+<figure><video controls preload="metadata" poster="assets/video/deux-visees.jpg"><source src="assets/video/deux-visees.mp4" type="video/mp4"><a href="assets/video/deux-visees.mp4">Télécharger la vidéo</a></video><figcaption>Deux visées, puis le choix du type.</figcaption></figure>
 <p>Une photo seule ne donne pas la distance d'un objet. Vu depuis deux endroits, le même point est à
 l'intersection des deux directions.</p>
-<h2 id="preparer">Préparer</h2>
-<p>Choisissez la <strong>couche cible</strong> (elle passe en édition seule), puis <strong>Nouvel objet</strong>.
-La photo courante est à gauche, la suivante à droite.</p>
-<figure><a href="assets/img/deux-photos.jpg"><img src="assets/img/deux-photos.jpg" alt="Deux photos consécutives et le panneau de saisie, sous la carte." loading="lazy"></a><figcaption>Deux photos consécutives et le panneau de saisie, sous la carte.</figcaption></figure>
+<h2 id="preparer">Rien à choisir d'avance</h2>
+<p>La photo courante est à gauche, la suivante à droite. Il suffit de viser : la couche et le type se choisissent après.</p>
+<figure><a href="assets/img/deux-photos.jpg"><img src="assets/img/deux-photos.jpg" alt="Deux photos consécutives et le panneau, sous la carte." loading="lazy"></a><figcaption>Deux photos consécutives et le panneau, sous la carte.</figcaption></figure>
 <h2 id="premiere">Première visée</h2>
 <p>Cliquez sur l'objet. La photo de droite se tourne vers le même endroit : un repère jaune
 <em>attendu ici</em> et une bande orange graduée en mètres montrent où chercher.</p>
@@ -32,14 +31,19 @@ La photo courante est à gauche, la suivante à droite.</p>
 l'objet : c'est une aide, pas une reconnaissance d'image.</p>
 <h2 id="conseillee">Si la photo suivante ne convient pas</h2>
 <p><strong>Voir une vue conseillée</strong> affiche une prise de vue mieux placée ; des carrés verts les situent
-aussi sur la carte.</p>
-<figure><a href="assets/img/vue-conseillee.jpg"><img src="assets/img/vue-conseillee.jpg" alt="Une vue conseillée, avec le repère à l'endroit attendu." loading="lazy"></a><figcaption>Une vue conseillée, avec le repère à l'endroit attendu.</figcaption></figure>
+aussi sur la carte. Celles de la même campagne que la première visée sont proposées d'abord.</p>
+<figure><a href="assets/img/vue-conseillee.jpg"><img src="assets/img/vue-conseillee.jpg" alt="Une vue conseillée." loading="lazy"></a><figcaption>Une vue conseillée.</figcaption></figure>
 <h2 id="seconde">Deuxième visée</h2>
-<p>Visez le même point. La position et l'altitude sont calculées. Pour un point, la fiche de la couche s'ouvre
-dès que le résultat est fiable ; sans champ à remplir, l'objet est enregistré directement.</p>
-<figure><a href="assets/img/sommet.jpg"><img src="assets/img/sommet.jpg" alt="Le point saisi, reporté sur les photos et sur la carte." loading="lazy"></a><figcaption>Le point saisi, reporté sur les photos et sur la carte.</figcaption></figure>
+<p>Visez le même point : la position et l'altitude sont calculées.</p>
+<figure><a href="assets/img/sommet.jpg"><img src="assets/img/sommet.jpg" alt="L'objet positionné, reporté sur les photos et sur la carte." loading="lazy"></a><figcaption>L'objet positionné, reporté sur les photos et sur la carte.</figcaption></figure>
+<h2 id="nommer">Qu'est-ce que c'est ?</h2>
+<p>Le panneau liste <strong>tous les types de toutes les couches de saisie</strong>, rangés par couche. Les derniers
+choisis sont en tête ; la recherche ne fait que réduire la liste. Une ligne ou une surface est signalée : continuez
+de viser ses sommets, puis <strong>Terminer et remplir le formulaire</strong>. Un type absent se crée avec
+<a href="modeles.html#manque">Nouveau type…</a>.</p>
+<figure><a href="assets/img/liste.jpg"><img src="assets/img/liste.jpg" alt="Toute la liste des types." loading="lazy"></a><figcaption>Toute la liste des types.</figcaption></figure>
 <h2 id="controle">Contrôler avec une troisième visée</h2>
-<p>Deux visées se croisent toujours, même si l'une est fausse. Dans la fiche, <strong>Viser encore le même objet</strong>
+<p>Deux visées se croisent toujours, même si l'une est fausse. <strong>Viser encore le même objet</strong>
 ajoute une visée depuis une autre photo, autant de fois que voulu : la position est ajustée sur l'ensemble, et un
 désaccord est signalé. <strong>Retirer la dernière visée</strong> revient en arrière. L'option <strong>Trois visées par
 point (contrôle)</strong> demande la troisième d'office.</p>

@@ -14,16 +14,19 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html" class="current" aria-current="page">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html" class="current" aria-current="page">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Tutoriel 6 : la hauteur d'un objet</h1>
 <figure><video controls preload="metadata" poster="assets/video/hauteur.jpg"><source src="assets/video/hauteur.mp4" type="video/mp4"><a href="assets/video/hauteur.mp4">Télécharger la vidéo</a></video><figcaption>Un arceau vélos : son pied, sa fiche, puis son sommet.</figcaption></figure>
 <h2 id="fiche">Depuis la fiche</h2>
 <ol>
-<li>Saisissez l'objet en visant son <strong>pied</strong>.</li>
+<li>Saisissez l'objet en visant son <strong>pied</strong>, et dites ce que c'est.</li>
 <li>Dans la fiche, cliquez sur <strong>Mesurer la hauteur (viser le sommet)</strong>.</li>
 <li>Cliquez sur le sommet, dans la photo où vous avez visé le pied.</li>
 </ol>
+<p>Un <strong>repère d'aplomb</strong> s'affiche alors au-dessus du pied : une verticale en pointillés, graduée en mètres
+d'après la distance calculée. Le sommet d'un objet droit est sur cette ligne ; s'il s'en écarte, l'objet penche (la
+hauteur lue est alors sa hauteur vue de face) ou le détail visé n'est pas le bon.</p>
 <figure><a href="assets/img/hauteur.jpg"><img src="assets/img/hauteur.jpg" alt="Le repère 1 au pied, le repère de sommet avec la hauteur, et le champ rempli." loading="lazy"></a><figcaption>Le repère 1 au pied, le repère de sommet avec la hauteur, et le champ rempli.</figcaption></figure>
 <p>La valeur s'inscrit dans le champ <code>hauteur</code> (ou le <strong>Champ hauteur</strong> choisi), avec son
 incertitude affichée. Pour recommencer, cliquez de nouveau sur le bouton. La géométrie reste au pied.</p>

@@ -14,21 +14,27 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html" class="current" aria-current="page">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html" class="current" aria-current="page">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Saisir des objets depuis les photos de rue</h1>
 
 <p>Une extension QGIS pour consulter les vues immersives <a href="https://panoramax.fr">Panoramax</a>
-et <strong>saisir les objets qu'elles montrent</strong> : visez un objet, l'extension calcule sa position
-et son altitude, puis ouvre sa fiche à côté des photos.</p>
+et <strong>saisir les objets qu'elles montrent</strong> : visez un objet, dites ce que c'est dans la liste,
+l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté des photos.</p>
 <figure><video controls preload="metadata" poster="assets/video/demo.jpg"><source src="assets/video/demo.mp4" type="video/mp4"><a href="assets/video/demo.mp4">Télécharger la vidéo</a></video><figcaption>Démonstration complète, sous-titrée.</figcaption></figure>
+<ol>
+<li><strong>Cliquez sur la carte</strong> : la photo la plus récente s'ouvre, avec la suivante à côté.</li>
+<li><strong>Visez un objet</strong> dans deux photos, ou une seule fois à son pied.</li>
+<li><strong>Dites ce que c'est</strong>, vérifiez la fiche, enregistrez.</li>
+</ol>
 <div class="cartes">
-<a href="modeles.html"><strong>1. Couches prêtes</strong><span>Mobilier urbain et PCRS 2.0, ou votre modèle.</span></a>
+<a href="modeles.html"><strong>1. Dossier et couches</strong><span>Un dossier de saisie ; mobilier urbain, PCRS 2.0 ou votre modèle.</span></a>
 <a href="camera.html"><strong>2. Hauteur de caméra</strong><span>Sur un passage piéton ou un objet mesuré, une fois par campagne.</span></a>
-<a href="deux-visees.html"><strong>3. Deux visées</strong><span>Le même point vu de deux endroits : position et altitude.</span></a>
+<a href="deux-visees.html"><strong>3. Viser, puis nommer</strong><span>Deux visées, puis toute la liste des types.</span></a>
 <a href="visee-unique.html"><strong>4. Visée unique</strong><span>Un clic au pied de l'objet, croisé avec le terrain.</span></a>
-<a href="fiche.html"><strong>5. Fiche et adresse</strong><span>Type, état, statut ; adresse et code INSEE remplis seuls.</span></a>
+<a href="fiche.html"><strong>5. Fiche et photos</strong><span>Adresse remplie seule ; les photos visées, datées et cliquables.</span></a>
 <a href="hauteur.html"><strong>6. Hauteur d'un objet</strong><span>Un clic au sommet.</span></a>
+<a href="parcourir.html"><strong>7. Rues et campagnes</strong><span>Changer de date, continuer dans une autre rue.</span></a>
 <a href="methodes.html"><strong>Méthodes</strong><span>Calcul, budget d'erreur, champs et traitements.</span></a>
 <a href="limites.html"><strong>Limites connues</strong><span>Ce qui coince, et comment le contourner.</span></a>
 </div>

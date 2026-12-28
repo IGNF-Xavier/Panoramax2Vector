@@ -14,7 +14,7 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Méthodes</h1>
 
@@ -40,7 +40,48 @@ site   =     (H/2 - y) · fov / W</code></pre>
 <pre><code>f      = (W/2) / tan(fov/2)
 azimut = h + atan(dx / f)
 site   = atan(dy / √(f² + dx²))</code></pre>
-<p>Point principal au centre, pas de distorsion.</p>
+<p>Point principal au centre, pas de distorsion. Ce modèle n'est employé que si aucun modèle d'objectif ne convient.</p>
+<h3 id="objectif">Photo plane avec un modèle d'objectif</h3>
+<p>Un objectif grand angle ne dessine pas comme un sténopé : sur une HERO11 en champ Large (champ horizontal réel
+109°), le modèle précédent, avec le champ de 102° publié par la photo, se trompe jusqu'à 3°. Un <strong>modèle
+d'objectif</strong> est au format des caméras d'<a href="https://opensfm.org/docs/geometry.html">OpenSfM</a>
+(<code>cameras.json</code>), aussi écrit par OpenDroneMap. Projections lues : <code>perspective</code>,
+<code>brown</code>, <code>fisheye</code> et <code>fisheye_opencv</code>. Les panoramas 360° sont assemblés par
+l'appareil : ils n'ont pas besoin de modèle.</p>
+<p>Le modèle est pris, dans cet ordre :</p>
+<ol>
+<li>celui choisi à la ligne <strong>Objectif</strong> du panneau (ou <em>Sans correction</em>) ;</li>
+<li>celui <strong>envoyé avec la photo</strong>, dans son tag <code>camera:distortion</code> (ce que fait
+<a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a> depuis sa version 0.9) ;</li>
+<li>un modèle local (importé ou fourni) fait pour cet appareil et ces proportions d'image, <strong>après votre
+confirmation</strong>.</li>
+</ol>
+<p>La confirmation est demandée une fois par <strong>campagne</strong> (appareil, auteur, jour) : un même appareil a pu
+être réglé autrement un autre jour. L'encadré rappelle ce que disent les photos (appareil, taille, focale, zoom
+numérique) ; tant que vous n'avez pas répondu, aucun modèle n'est appliqué et aucune visée n'est prise sur ces photos.
+<strong>Sans modèle reconnu, rien n'est bloqué</strong> : continuez, ou importez un <code>cameras.json</code>. Chaque
+objet garde dans son champ <code>objectif</code> le modèle appliqué, « Sans correction » ou « Aucun modèle d'objectif
+reconnu ». Une image étirée (SuperView, HyperView) signalée par StreetCam2Panoramax porte un tag <code>camera:warp</code> au lieu d'un modèle d'objectif : le plugin défait l'étirement par le
+polynôme du tag, puis applique la caméra de l'image non étirée. Sans tag lisible, aucun modèle n'est appliqué et
+l'objet le dit.</p>
+<p>Pour des photos sans tag, <strong>Importer…</strong> ajoute un <code>cameras.json</code> à votre profil QGIS et
+l'associe à l'appareil affiché ; l'association ne remplace pas le modèle que d'autres photos portent. Les objectifs
+importés dans StreetCam2Panoramax sur le même ordinateur sont aussi proposés.</p>
+<p>Modèles fournis : GoPro HERO11 Black en vidéo 16:9, champ Large, HyperSmooth actif ; et, en photo 4:3, les GoPro HD2,
+HERO4 Silver et Black, HERO5 Black, HERO10 Black et la GitUp Git2, tirés de <a href="https://lensfun.github.io">Lensfun</a>
+(CC BY-SA 3.0), approximatifs surtout dans les coins. Les photos ne disent pas leur champ de vue réel : en mode Linéaire
+ou SuperView, choisissez <em>Sans correction</em> ou un autre modèle. Les tags SuperView et HyperView de
+StreetCam2Panoramax 0.9.0 sont ignorés : un modèle radial ne décrit pas ces images étirées.</p>
+<pre><code>{
+  "gopro hero11 black 1920 1080 fisheye_opencv": {
+    "projection_type": "fisheye_opencv", "width": 1920, "height": 1080,
+    "focal_x": 0.4985, "focal_y": 0.4985, "c_x": 0.0, "c_y": 0.0,
+    "k1": 0.0354, "k2": 0.0561, "k3": -0.0509, "k4": 0.016,
+    "make": "GoPro", "camera_model": "HERO11 Black"
+  }
+}</code></pre>
+<p>Focales et point principal sont des fractions du plus grand côté de l'image, l'axe y vers le bas. La clé
+<code>name</code>, facultative, donne le nom affiché.</p>
 <h2 id="inclinaison">Inclinaison de la caméra</h2>
 <p>Axes caméra : x à droite, y vers l'avant, z vers le haut. Tangage positif caméra vers le haut, roulis positif côté droit
 vers le bas. La direction lue dans l'image <b>c</b> devient, dans le repère horizontal :</p>
@@ -58,7 +99,16 @@ a × b = a<sub>e</sub>·b<sub>n</sub> − a<sub>n</sub>·b<sub>e</sub>.</p>
 d1 = (Δ × u2) / (u1 × u2)
 d2 = (Δ × u1) / (u1 × u2)
 σ  = √( (√((d1·σθ)² + (d2·σθ)²) / sin γ)² + σpos² )</code></pre>
-<p>γ est l'angle d'intersection ; σθ vaut 1,5° par défaut (pointé et cap), σpos 4 m (GNSS).</p>
+<p>γ est l'angle d'intersection ; σθ vaut 1,5° par défaut (pointé et cap). σpos est la précision publiée avec la photo
+(<code>quality:horizontal_accuracy</code>), la moins bonne des photos visées ; à défaut, la valeur du panneau, 4 m. La
+ligne <strong>Position du cliché</strong> du panneau la montre, et signale un RTK fixé, qui donne quelques centimètres.</p>
+<h3 id="contradiction">Deux visées qui se contredisent</h3>
+<p>Deux rayons se croisent toujours sur la carte. Mais chacun dit aussi à quelle altitude passe le détail visé :</p>
+<pre><code>z = altitude du terrain sous la prise de vue + H + d · tan α</code></pre>
+<p>La hauteur de caméra H est la même pour les deux photos d'un même appareil et disparaît de la différence. Au-delà de
+<strong>0,35 m</strong>, ou de deux écarts-types quand la géométrie est moins favorable, l'extension avertit que les deux
+visées ne portent sans doute pas sur le même détail. Ce contrôle ne voit pas tout : deux potelets voisins de même
+hauteur ne se distinguent pas.</p>
 <h3 id="trois">Trois rayons et plus</h3>
 <p>Moindres carrés des distances aux rayons :</p>
 <pre><code>Σ (I - ui·uiᵀ) p = Σ (I - ui·uiᵀ) oi
@@ -97,17 +147,30 @@ Alors d = 1,00 / (tan(−9,9°) − tan(−23,0°)) = 4,0 m et H = 4,0 × tan(23
 profondeur à 4 m, sous 2,3°. D'où la consigne : zoomer, prendre proche, multiplier les mesures.</p>
 <p>Plusieurs mesures, des deux sortes : la <strong>médiane</strong> est retenue et la demi-étendue donne la dispersion ;
 au-delà de 8 % de H, l'extension signale le désaccord.</p>
+<h2 id="adresse">Adresse</h2>
+<ol>
+<li>Les parcelles cadastrales à moins de 20 m de l'objet, de la plus proche à la plus lointaine (trois au plus).</li>
+<li>Les adresses que la BAN-PLUS rattache à la parcelle, de la <strong>même commune</strong> qu'elle (les liens sont tracés à la proximité et traversent la rue là où elle fait limite) ; la plus proche de l'objet, à moins de 50 m.</li>
+<li>À défaut, le géocodage inverse de la Géoplateforme ; hors de France, Nominatim, sans code INSEE.</li>
+</ol>
+<p>Les couches sont interrogées par emprise, en trois requêtes d'environ 0,2 s : les filtrer par identifiant prend
+plusieurs secondes.</p>
 <h2 id="hauteur">Hauteur d'un objet</h2>
 <pre><code>h = d · (tan α_sommet - tan α_pied)</code></pre>
 <p>Les deux angles viennent de la même photo : l'altitude de la caméra s'élimine. La distance <i>d</i> est celle calculée
-pour le pied ; en visée unique, elle dépend de H, et la hauteur de l'objet lui est donc proportionnelle.</p>
+pour le pied ; en visée unique, elle dépend de H, et la hauteur de l'objet lui est donc proportionnelle. Un avertissement
+s'affiche quand le sommet visé s'écarte de l'aplomb du pied de plus de 15 cm, ou de 8 % de la hauteur.</p>
 <table><thead><tr><th>Position obtenue par</th><th>Incertitude affichée sur la hauteur</th></tr></thead><tbody><tr><td>Visée unique</td><td>h · σ_radial / d + d · σθ (l'erreur GNSS déplace ensemble caméra et objet)</td></tr><tr><td>Deux visées ou plus</td><td>h · σ / d + 0,5 m</td></tr></tbody></table>
 <h2 id="controle">Contrôles</h2>
-<table><thead><tr><th>Paramètre</th><th>Seuil</th></tr></thead><tbody><tr><td>Base entre deux prises de vue</td><td>≥ 0,75 m</td></tr><tr><td>Angle d'intersection</td><td>refus sous 12°, alerte sous 20°</td></tr><tr><td>Distance à l'objet</td><td>alerte au-delà de 60 m, refus au-delà de 250 m</td></tr><tr><td>Hauteur de caméra déduite de deux visées</td><td>alerte hors de 0,8 à 4,5 m</td></tr><tr><td>Visée unique</td><td>site ≤ -2°, alerte au-delà de 15 m, refus au-delà de 40 m</td></tr></tbody></table>
+<table><thead><tr><th>Paramètre</th><th>Seuil</th></tr></thead><tbody><tr><td>Base entre deux prises de vue</td><td>≥ 0,75 m</td></tr><tr><td>Angle d'intersection</td><td>refus sous 12°, alerte sous 20°</td></tr><tr><td>Distance à l'objet</td><td>alerte au-delà de 60 m, refus au-delà de 250 m</td></tr><tr><td>Hauteur de caméra déduite de deux visées</td><td>alerte au-delà de 4,5 m : le point serait sous le sol</td></tr><tr><td>Visée unique</td><td>site ≤ -2°, alerte au-delà de 15 m, refus au-delà de 40 m</td></tr></tbody></table>
 <h2 id="vues">Vues conseillées</h2>
 <p>Après la première visée, les prises de vue voisines sont classées selon l'angle d'intersection qu'elles donneraient sur
 la plage où l'objet se trouve vraisemblablement (5 à 30 m de la trajectoire, resserrée autour de la distance au sol quand
 le terrain la donne). Au-delà de 45°, la plus proche l'emporte. Les photos à moins de 3 m de la première sont écartées.</p>
+<h2 id="campagnes">Quelle photo d'abord</h2>
+<p>Autour de la photo affichée (25 m), la liste des prises de vue retient la plus proche de chaque campagne, la plus
+récente en tête. <strong>Continuer tout droit</strong> cherche, entre 1,5 et 25 m et à 45° au plus du cap suivi, une
+photo d'une autre séquence.</p>
 <h2 id="donnees">Données produites</h2>
 <ul>
 <li>Géométries dans le système de la couche cible (reprojection depuis WGS 84). Les couches créées prennent le système du projet.</li>
@@ -116,10 +179,19 @@ le terrain la donne). Au-delà de 45°, la plus proche l'emporte. Les photos à 
 est demandée avant la saisie. Sans terrain, Z relatif au pied de l'objet.</li>
 </ul>
 <h2 id="champs">Champs des couches créées</h2>
-<table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code></td><td>Géocodage inverse</td></tr><tr><td><code>hauteur</code></td><td>Hauteur mesurée, en mètres</td></tr><tr><td><code>precision_m</code></td><td>Précision planimétrique estimée, en mètres</td></tr><tr><td><code>methode</code></td><td>Visée unique ou intersection, avec le nombre de visées</td></tr><tr><td><code>date_photo</code>, <code>url_photo</code>, <code>source</code></td><td>Traçabilité vers les photos</td></tr><tr><td><code>campagne</code>, <code>hauteur_camera_m</code></td><td><a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée</td></tr><tr><td>PCRS : <code>precisionPlanimetrique</code></td><td>Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)</td></tr><tr><td>PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code></td><td>Valeurs par défaut de la couche, date de la photo, UUID</td></tr></tbody></table>
-<p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom.</p>
+<table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code></td><td><a href='#adresse'>Adresse de la parcelle</a> ; OpenStreetMap hors de France</td></tr><tr><td><code>hauteur</code></td><td>Hauteur mesurée, en mètres</td></tr><tr><td><code>precision_m</code></td><td>Précision planimétrique estimée, en mètres</td></tr><tr><td><code>methode</code></td><td>Visée unique ou intersection, avec le nombre de visées</td></tr><tr><td><code>date_photo</code>, <code>url_photo</code>, <code>source</code></td><td>Traçabilité vers les photos</td></tr><tr><td><code>photos_sources</code></td><td><a href='fiche.html#photos'>Toutes les photos visées</a> : adresse, date et heure, direction, en JSON</td></tr><tr><td><code>campagne</code>, <code>hauteur_camera_m</code></td><td><a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée</td></tr><tr><td><code>objectif</code></td><td>Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence</td></tr><tr><td><code>visees</code></td><td><a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON</td></tr><tr><td>PCRS : <code>precisionPlanimetrique</code></td><td>Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)</td></tr><tr><td>PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code></td><td>Valeurs par défaut de la couche, date de la photo, UUID</td></tr></tbody></table>
+<p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom. Une couche d'un GeoPackage
+créé avec une version précédente reçoit les champs <code>objectif</code>, <code>visees</code> et
+<code>photos_sources</code> à la première saisie.</p>
+<h2 id="visees">Les visées conservées</h2>
+<p>Le champ <code>visees</code> garde, pour chaque sommet de la géométrie, les visées et le sommet mesuré : photo, position
+de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de caméra, la correction de cap et l'objectif.</p>
+<pre><code>{"version":1, "hauteur_camera_m":1.7, "correction_cap_deg":0.0,
+ "points":[{"visees":[{"photo":"…","lon":2.4245,"lat":48.8458,
+                       "azimut":71.35,"site":-16.2,"inclinaison_connue":true}]}]}</code></pre>
+<p>Le champ n'a pas de longueur limitée dans un GeoPackage. Un shapefile le tronquerait à 254 caractères.</p>
 <h2 id="services">Services</h2>
-<table><thead><tr><th>Service</th><th>Usage</th></tr></thead><tbody><tr><td>API Panoramax (STAC)</td><td>Photos, position, cap, inclinaison, champ de vue</td></tr><tr><td><code>data.geopf.fr/altimetrie</code></td><td>Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque</td></tr><tr><td><code>data.geopf.fr/geocodage/reverse</code></td><td>Index <code>address</code>, puis <code>parcel</code> au-delà de 50 m</td></tr></tbody></table>
+<table><thead><tr><th>Service</th><th>Usage</th></tr></thead><tbody><tr><td>API Panoramax (STAC)</td><td>Photos, position, cap, inclinaison, champ de vue</td></tr><tr><td><code>data.geopf.fr/altimetrie</code></td><td>Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque</td></tr><tr><td><code>data.geopf.fr/wfs/ows</code></td><td>Adresse : parcelles <code>PARCELLAIRE_EXPRESS</code>, liens <code>BAN-PLUS:lien_adresse_parcelle</code>, adresses <code>BAN.DATA.GOUV:ban</code></td></tr><tr><td><code>data.geopf.fr/geocodage/reverse</code></td><td>Index <code>address</code>, puis <code>parcel</code>, quand aucune parcelle adressée n'est trouvée</td></tr><tr><td><code>nominatim.openstreetmap.org</code></td><td>Hors de France. Une requête par seconde au plus ; données © les contributeurs d'OpenStreetMap, licence ODbL</td></tr></tbody></table>
 <p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
 <h2 id="traitements">Traitements Processing</h2>
 <p>La fenêtre de saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
@@ -144,6 +216,18 @@ resultat = processing.run("panoramax:locate_from_aims", {
 <h3 id="geocode">panoramax:geocode</h3>
 <p>Ajoute <code>adresse</code>, <code>code_postal</code>, <code>code_insee</code> et <code>commune</code> à une couche
 quelconque. <code>OVERWRITE</code> remplace les valeurs déjà présentes.</p>
+<h3 id="recompute">panoramax:recompute_from_aims</h3>
+<p>Recalcule la géométrie et la hauteur des objets à partir de leur champ <code>visees</code>, après un étalonnage ou un
+calage du cap. La couche en entrée n'est pas modifiée.</p>
+<pre><code>processing.run("panoramax:recompute_from_aims", {
+    "INPUT": "saisie.gpkg|layername=mobilier",
+    "CAMERA_HEIGHT": 1.72,      # absent : la hauteur gardée avec chaque objet
+    "HEADING_SHIFT": 0.0,       # degrés ajoutés aux azimuts
+    "USE_IGN": True,
+    "OUTPUT": "TEMPORARY_OUTPUT",
+})</code></pre>
+<h3 id="import-lens">panoramax:import_lens</h3>
+<p>Ajoute les caméras d'un <code>cameras.json</code> (<code>INPUT</code>) aux <a href='#objectif'>modèles d'objectif</a> du profil QGIS.</p>
 <h3 id="calibrate">panoramax:calibrate_camera_height</h3>
 <p>Entrée : des points avec <code>measure_id</code>, <code>azimuth</code> et <code>elevation</code>. Une largeur demande trois
 points par mesure (deux sur un bord, puis un sur l'autre) et le paramètre <code>WIDTH</code>. Un objet en demande deux

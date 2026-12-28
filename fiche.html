@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tutoriel 5 : la fiche et l'adresse · Panoramax pour QGIS</title>
+<title>Tutoriel 5 : la fiche, les photos et l'adresse · Panoramax pour QGIS</title>
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
@@ -14,17 +14,29 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html" class="current" aria-current="page">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html" class="current" aria-current="page">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
-<h1>Tutoriel 5 : la fiche et l'adresse</h1>
-<figure><video controls preload="metadata" poster="assets/video/fiche.jpg"><source src="assets/video/fiche.mp4" type="video/mp4"><a href="assets/video/fiche.mp4">Télécharger la vidéo</a></video><figcaption>Un arbre, puis son pied d'arbre.</figcaption></figure>
+<h1>Tutoriel 5 : la fiche, les photos et l'adresse</h1>
+<figure><video controls preload="metadata" poster="assets/video/fiche.jpg"><source src="assets/video/fiche.mp4" type="video/mp4"><a href="assets/video/fiche.mp4">Télécharger la vidéo</a></video><figcaption>La fiche, le tableau des photos et la réouverture d'une photo.</figcaption></figure>
 <p>Saisir une géométrie ne suffit pas : la fiche de la couche s'ouvre <strong>à côté des photos</strong>, qui
 restent orientables et zoomables pour lire un détail.</p>
-<figure><a href="assets/img/fiche-arbre.jpg"><img src="assets/img/fiche-arbre.jpg" alt="La fiche d'un arbre, préremplie." loading="lazy"></a><figcaption>La fiche d'un arbre, préremplie.</figcaption></figure>
+<figure><a href="assets/img/fiche.jpg"><img src="assets/img/fiche.jpg" alt="La fiche, préremplie." loading="lazy"></a><figcaption>La fiche, préremplie.</figcaption></figure>
 <h2 id="prerempli">Ce qui est rempli seul</h2>
-<table><thead><tr><th>Champ</th><th>Origine</th></tr></thead><tbody><tr><td>Adresse, code postal, code INSEE, commune</td><td>Géocodage inverse de la Géoplateforme</td></tr><tr><td>Précision, méthode</td><td>Calcul de la position</td></tr><tr><td>Date de la photo, lien vers la photo, source</td><td>Métadonnées Panoramax</td></tr><tr><td>Hauteur</td><td>Seulement si vous la <a href='hauteur.html'>mesurez</a></td></tr></tbody></table>
-<p>L'adresse est retenue à moins de 50 m ; au-delà, seuls la commune et son code sont indiqués, d'après la parcelle.
-Ces valeurs restent modifiables.</p>
+<table><thead><tr><th>Champ</th><th>Origine</th></tr></thead><tbody><tr><td>Adresse, code postal, code INSEE, commune</td><td>Parcelle cadastrale et Base Adresse Nationale (Géoplateforme) ; OpenStreetMap hors de France</td></tr><tr><td>Précision, méthode</td><td>Calcul de la position</td></tr><tr><td>Date de la photo, lien vers la photo, source, photos sources</td><td>Métadonnées Panoramax</td></tr><tr><td>Campagne, hauteur de caméra, objectif</td><td>Photo visée et réglages de sa campagne</td></tr><tr><td>Hauteur</td><td>Seulement si vous la <a href='hauteur.html'>mesurez</a></td></tr></tbody></table>
+<p>L'adresse est celle de la <strong>parcelle</strong> devant laquelle se trouve l'objet : un potelet reçoit ainsi
+l'adresse de son côté de la rue, et non celle d'en face. Sans parcelle adressée à moins de 20 m, l'adresse la plus proche
+est retenue à moins de 50 m ; au-delà, seuls la commune et son code sont indiqués. Ces valeurs restent modifiables.</p>
+<h2 id="photos">Les photos visées</h2>
+<p>Au bas de la fiche, un tableau donne chaque photo ayant servi à l'objet, avec la <strong>date et l'heure de prise de
+vue</strong> et deux liens :</p>
+<ul>
+<li><strong>Voir dans QGIS</strong> ouvre la photo dans la visionneuse, tournée vers l'objet ;</li>
+<li><strong>Sur le web</strong> l'ouvre sur Panoramax.</li>
+</ul>
+<figure><a href="assets/img/photos.jpg"><img src="assets/img/photos.jpg" alt="Les photos sources, datées et cliquables." loading="lazy"></a><figcaption>Les photos sources, datées et cliquables.</figcaption></figure>
+<p>Le tableau se retrouve dans le formulaire de l'objet ouvert depuis QGIS, et les mêmes liens sont des actions de la
+couche, utilisables depuis la table d'attributs. Le champ <code>photos_sources</code> les conserve sous forme de liste
+d'adresses.</p>
 <h2 id="enchainer">Enchaîner</h2>
 <ul>
 <li><strong>Enregistrer l'objet</strong> l'ajoute à la couche et prépare le suivant.</li>

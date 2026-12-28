@@ -14,27 +14,33 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html" class="current" aria-current="page">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html" class="current" aria-current="page">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Prise en main</h1>
 
-<p>À la première utilisation de la saisie, un écran dit ce que fait l'extension, ce qui est prêt et ce qui manque. Il se
-rouvre avec <strong>Prise en main et réglages</strong>, en haut du panneau, ou depuis le menu de l'extension.</p>
-<figure><a href="assets/img/accueil.jpg"><img src="assets/img/accueil.jpg" alt="L'écran de prise en main." loading="lazy"></a><figcaption>L'écran de prise en main.</figcaption></figure>
+<p>Rien ne s'ouvre tout seul : le panneau de saisie dit les trois gestes et demande de choisir un dossier. La fenêtre
+<strong>Prise en main et réglages</strong> se demande, depuis le panneau ou le menu de l'extension ; elle reprend le
+geste, dit ce qui est prêt et le complète.</p>
+<figure><a href="assets/img/accueil.jpg"><img src="assets/img/accueil.jpg" alt="La fenêtre de prise en main et réglages." loading="lazy"></a><figcaption>La fenêtre de prise en main et réglages.</figcaption></figure>
 <h2 id="installation">Votre installation</h2>
-<table><thead><tr><th>Ligne</th><th>Ce que fait le bouton</th></tr></thead><tbody><tr><td>Couches de saisie</td><td>Crée les couches d'un modèle : <strong>Mobilier urbain</strong>, <strong>PCRS 2.0</strong>, ou <a href='modeles.html#gerer'>un autre</a></td></tr><tr><td>Fond BD ORTHO (IGN)</td><td>Ajoute l'orthophotographie au projet, pour contrôler les positions</td></tr><tr><td>Services photos, altitude et adresse</td><td><strong>Vérifier</strong> interroge Panoramax et la Géoplateforme</td></tr><tr><td>Traitement QGIS</td><td>L'extension Traitement, livrée avec QGIS, doit être activée</td></tr></tbody></table>
-<p><strong>Rien d'autre à installer</strong> : ni bibliothèque Python, ni logiciel externe.</p>
+<p><strong>Fond de carte, services et réglages</strong>, replié, permet d'ajouter la BD ORTHO, de vérifier l'accès à
+Panoramax et à la Géoplateforme, et l'extension Traitement. <strong>Rien d'autre à installer</strong> : ni bibliothèque
+Python, ni logiciel externe.</p>
+<h2 id="cas">Selon ce que vous avez déjà</h2>
+<table><thead><tr><th>Vous avez</th><th>Ce qui se passe</th></tr></thead><tbody><tr><td>Un projet avec des couches de saisie</td><td>Elles sont utilisées telles quelles ; rien à réinstaller</td></tr><tr><td>Des couches, mais il en manque</td><td><strong>Ajouter des couches…</strong> ajoute celles d'un modèle : ce qui existe est conservé</td></tr><tr><td>Des GeoPackages, mais aucun projet</td><td>Choisissez leur dossier : ses couches sont chargées</td></tr><tr><td>Rien</td><td>Choisissez un dossier, puis créez-y les couches d'un <a href='modeles.html'>modèle</a></td></tr></tbody></table>
 <h2 id="ordre">Dans quel ordre</h2>
 <ol>
-<li><a href="modeles.html">Créer les couches de saisie</a>, une fois par projet.</li>
-<li><a href="camera.html">Étalonner la hauteur de caméra</a>, une fois par campagne de photos.</li>
-<li>Saisir : <a href="deux-visees.html">deux visées</a> ou <a href="visee-unique.html">visée unique</a>.</li>
+<li><a href="modeles.html">Choisir le dossier de saisie</a>, une fois : il est retenu.</li>
+<li><a href="deux-visees.html">Viser un objet, puis dire ce que c'est</a>.</li>
+<li>Quand une nouvelle campagne de photos apparaît, <a href="camera.html">étalonner la hauteur de caméra</a>, ou
+remettre à plus tard.</li>
 <li>Décrire l'objet dans sa <a href="fiche.html">fiche</a>, et au besoin mesurer sa <a href="hauteur.html">hauteur</a>.</li>
 </ol>
 <h2 id="reglages">Réglages principaux</h2>
-<p>Sous la couche cible : <strong>Visée unique</strong>, <strong>Photo suivante à côté</strong> et la
-<a href="camera.html"><strong>hauteur de caméra</strong></a>. Le reste (terrain IGN, adresse et commune, correction
-d'inclinaison et d'azimut, trois visées par point) est dans <strong>Options</strong>.</p>
+<p>Avec chaque photo, le panneau montre sa campagne, la <a href="camera.html"><strong>hauteur de caméra</strong></a> et,
+pour une photo plane, l'<a href="methodes.html#objectif"><strong>objectif</strong></a>. Le reste (visée unique, photo
+suivante à côté, terrain IGN, adresse et commune, correction d'inclinaison et d'azimut, trois visées par point) est dans
+<strong>Options</strong>.</p>
 
 <footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
 </main>
