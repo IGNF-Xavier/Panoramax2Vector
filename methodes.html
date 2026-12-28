@@ -14,7 +14,7 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Méthodes</h1>
 
@@ -52,7 +52,8 @@ l'appareil : ils n'ont pas besoin de modèle.</p>
 <ol>
 <li>celui choisi à la ligne <strong>Objectif</strong> du panneau (ou <em>Sans correction</em>) ;</li>
 <li>celui <strong>envoyé avec la photo</strong>, dans son tag <code>camera:distortion</code> (ce que fait
-<a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a> depuis sa version 0.9) ;</li>
+<a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a> depuis sa version 0.9) ;
+une photo étirée porte à la place un tag <code>camera:warp</code>, décrit ci-dessous ;</li>
 <li>un modèle local (importé ou fourni) fait pour cet appareil et ces proportions d'image, <strong>après votre
 confirmation</strong>.</li>
 </ol>
@@ -61,17 +62,21 @@ confirmation</strong>.</li>
 numérique) ; tant que vous n'avez pas répondu, aucun modèle n'est appliqué et aucune visée n'est prise sur ces photos.
 <strong>Sans modèle reconnu, rien n'est bloqué</strong> : continuez, ou importez un <code>cameras.json</code>. Chaque
 objet garde dans son champ <code>objectif</code> le modèle appliqué, « Sans correction » ou « Aucun modèle d'objectif
-reconnu ». Une image étirée (SuperView, HyperView) signalée par StreetCam2Panoramax porte un tag <code>camera:warp</code> au lieu d'un modèle d'objectif : le plugin défait l'étirement par le
-polynôme du tag, puis applique la caméra de l'image non étirée. Sans tag lisible, aucun modèle n'est appliqué et
-l'objet le dit.</p>
+reconnu ».</p>
+<h3 id="etirees">Photos étirées : SuperView, HyperView</h3>
+<p>Une image étirée ne suit aucune de ces projections. À partir de sa version 1.0.1, StreetCam2Panoramax lui joint un tag
+<code>camera:warp</code> : le plugin défait l'étirement par le polynôme du tag, puis applique la caméra de l'image non
+étirée. Rien n'est à choisir ; <em>Sans correction</em> reste possible à la ligne <strong>Objectif</strong>. Sans tag
+lisible, aucun modèle n'est appliqué et l'objet le dit.</p>
+<h3 id="importer">Importer un modèle, modèles fournis</h3>
 <p>Pour des photos sans tag, <strong>Importer…</strong> ajoute un <code>cameras.json</code> à votre profil QGIS et
 l'associe à l'appareil affiché ; l'association ne remplace pas le modèle que d'autres photos portent. Les objectifs
 importés dans StreetCam2Panoramax sur le même ordinateur sont aussi proposés.</p>
 <p>Modèles fournis : GoPro HERO11 Black en vidéo 16:9, champ Large, HyperSmooth actif ; et, en photo 4:3, les GoPro HD2,
 HERO4 Silver et Black, HERO5 Black, HERO10 Black et la GitUp Git2, tirés de <a href="https://lensfun.github.io">Lensfun</a>
-(CC BY-SA 3.0), approximatifs surtout dans les coins. Les photos ne disent pas leur champ de vue réel : en mode Linéaire
-ou SuperView, choisissez <em>Sans correction</em> ou un autre modèle. Les tags SuperView et HyperView de
-StreetCam2Panoramax 0.9.0 sont ignorés : un modèle radial ne décrit pas ces images étirées.</p>
+(CC BY-SA 3.0), approximatifs surtout dans les coins. Les photos ne disent pas leur champ de vue réel : en mode
+Linéaire, ou en SuperView sans tag <code>camera:warp</code>, choisissez <em>Sans correction</em> ou un autre modèle.
+StreetCam2Panoramax 0.9.0 joignait à ces images étirées un modèle radial, qui ne les décrit pas : il est ignoré.</p>
 <pre><code>{
   "gopro hero11 black 1920 1080 fisheye_opencv": {
     "projection_type": "fisheye_opencv", "width": 1920, "height": 1080,
@@ -178,6 +183,19 @@ photo d'une autre séquence.</p>
 <li><strong>Z</strong> : altitude du terrain au point (NGF avec les modèles IGN) ; plus la hauteur si la visée au sommet
 est demandée avant la saisie. Sans terrain, Z relatif au pied de l'objet.</li>
 </ul>
+<h2 id="cibles">Quelles couches reçoivent les objets</h2>
+<ul>
+<li>Une couche reçoit des objets quand elle est <strong>cochée</strong> ; sans choix de votre part, quand elle est faite
+pour la saisie (elle a un champ <code>url_photo</code>). Le choix est gardé dans le projet (propriété de couche
+<code>panoramax/target</code>).</li>
+<li>Son <strong>modèle</strong> se lit au nom de sa table dans le GeoPackage : renommer la couche dans QGIS ne change
+rien.</li>
+<li>Deux types sont des <strong>doublons</strong> quand ils ont le même libellé (accents et casse ignorés) et la même
+géométrie dans deux modèles différents : le modèle le plus haut l'emporte. Les couches d'aucun modèle ne sont jamais
+masquées.</li>
+<li>Les couches à créer vont dans le GeoPackage de celles déjà relevées ; à défaut dans <code>releve.gpkg</code>, à côté
+du projet, ou dans <code>Documents/Panoramax</code> si le projet n'est pas enregistré.</li>
+</ul>
 <h2 id="champs">Champs des couches créées</h2>
 <table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code></td><td><a href='#adresse'>Adresse de la parcelle</a> ; OpenStreetMap hors de France</td></tr><tr><td><code>hauteur</code></td><td>Hauteur mesurée, en mètres</td></tr><tr><td><code>precision_m</code></td><td>Précision planimétrique estimée, en mètres</td></tr><tr><td><code>methode</code></td><td>Visée unique ou intersection, avec le nombre de visées</td></tr><tr><td><code>date_photo</code>, <code>url_photo</code>, <code>source</code></td><td>Traçabilité vers les photos</td></tr><tr><td><code>photos_sources</code></td><td><a href='fiche.html#photos'>Toutes les photos visées</a> : adresse, date et heure, direction, en JSON</td></tr><tr><td><code>campagne</code>, <code>hauteur_camera_m</code></td><td><a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée</td></tr><tr><td><code>objectif</code></td><td>Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence</td></tr><tr><td><code>visees</code></td><td><a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON</td></tr><tr><td>PCRS : <code>precisionPlanimetrique</code></td><td>Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)</td></tr><tr><td>PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code></td><td>Valeurs par défaut de la couche, date de la photo, UUID</td></tr></tbody></table>
 <p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom. Une couche d'un GeoPackage
@@ -194,7 +212,7 @@ de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de camér
 <table><thead><tr><th>Service</th><th>Usage</th></tr></thead><tbody><tr><td>API Panoramax (STAC)</td><td>Photos, position, cap, inclinaison, champ de vue</td></tr><tr><td><code>data.geopf.fr/altimetrie</code></td><td>Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque</td></tr><tr><td><code>data.geopf.fr/wfs/ows</code></td><td>Adresse : parcelles <code>PARCELLAIRE_EXPRESS</code>, liens <code>BAN-PLUS:lien_adresse_parcelle</code>, adresses <code>BAN.DATA.GOUV:ban</code></td></tr><tr><td><code>data.geopf.fr/geocodage/reverse</code></td><td>Index <code>address</code>, puis <code>parcel</code>, quand aucune parcelle adressée n'est trouvée</td></tr><tr><td><code>nominatim.openstreetmap.org</code></td><td>Hors de France. Une requête par seconde au plus ; données © les contributeurs d'OpenStreetMap, licence ODbL</td></tr></tbody></table>
 <p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
 <h2 id="traitements">Traitements Processing</h2>
-<p>La fenêtre de saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
+<p>La saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
 <figure><a href="assets/img/traitement-visees.jpg"><img src="assets/img/traitement-visees.jpg" alt="Positionner des objets à partir de visées." loading="lazy"></a><figcaption>Positionner des objets à partir de visées.</figcaption></figure>
 <h3 id="create">panoramax:create_layers</h3>
 <table><thead><tr><th>Paramètre</th><th>Rôle</th></tr></thead><tbody><tr><td><code>MODEL</code></td><td>0 mobilier urbain, 1 PCRS 2.0</td></tr><tr><td><code>MODEL_FILE</code></td><td>Fichier JSON, qui remplace <code>MODEL</code></td></tr><tr><td><code>CRS</code></td><td>Système des couches</td></tr><tr><td><code>OUTPUT</code></td><td>GeoPackage, complété s'il existe</td></tr></tbody></table>

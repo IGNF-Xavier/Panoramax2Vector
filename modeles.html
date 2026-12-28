@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tutoriel 1 : le dossier de saisie et ses couches · Panoramax pour QGIS</title>
+<title>Tutoriel 1 : ce que je relève · Panoramax pour QGIS</title>
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
@@ -14,20 +14,33 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html" class="current" aria-current="page">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html" class="current" aria-current="page">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
-<h1>Tutoriel 1 : le dossier de saisie et ses couches</h1>
-<figure><video controls preload="metadata" poster="assets/video/dossier.jpg"><source src="assets/video/dossier.mp4" type="video/mp4"><a href="assets/video/dossier.mp4">Télécharger la vidéo</a></video><figcaption>Choisir le dossier, y créer les couches.</figcaption></figure>
-<h2 id="dossier">Le dossier de saisie</h2>
-<p><strong>Choisir mon dossier de saisie</strong> désigne le dossier dont les GeoPackages reçoivent les objets. Ses
-couches sont chargées dans le projet, et <strong>elles seules</strong> sont proposées à la saisie : les autres couches
-du projet ne risquent rien. Le dossier est retenu d'une session à l'autre.</p>
-<figure><a href="assets/img/dossier.jpg"><img src="assets/img/dossier.jpg" alt="Le dossier choisi et ses couches." loading="lazy"></a><figcaption>Le dossier choisi et ses couches.</figcaption></figure>
-<p>Sans dossier choisi, la saisie propose les couches du projet faites pour elle (celles qui ont un champ
-<code>url_photo</code>).</p>
-<h2 id="couches">Créer les couches</h2>
-<p><strong>Créer les couches dans ce dossier</strong>, ou <strong>Ajouter des couches…</strong>, écrit dans un
-GeoPackage les couches d'un modèle, avec leurs listes de choix, leurs symboles et leurs formulaires, dans le système de
+<h1>Tutoriel 1 : ce que je relève</h1>
+<figure><video controls preload="metadata" poster="assets/video/dossier.jpg"><source src="assets/video/dossier.mp4" type="video/mp4"><a href="assets/video/dossier.mp4">Télécharger la vidéo</a></video><figcaption>Cocher ce que l'on relève, puis commencer.</figcaption></figure>
+<h2 id="releve">L'onglet « Relevé »</h2>
+<p>Il vient de lui-même quand rien ne peut encore recevoir d'objet ; ensuite, on y va quand on veut. On y coche des <strong>modèles</strong> et, s'il y en a, des <strong>couches du
+projet</strong>. Rien ne change avant <strong>Commencer</strong> ; <strong>Annuler</strong> laisse tout en l'état.</p>
+<figure><a href="assets/img/dossier.jpg"><img src="assets/img/dossier.jpg" alt="L'onglet Relevé : les modèles cochés, leur couleur, et le fichier des nouvelles couches." loading="lazy"></a><figcaption>L'onglet Relevé : les modèles cochés, leur couleur, et le fichier des nouvelles couches.</figcaption></figure>
+<ul>
+<li>Le <strong>fichier</strong> des nouvelles couches est proposé (<code>releve.gpkg</code>) : <strong>Changer le
+fichier…</strong> en choisit un autre.</li>
+<li><strong>Ouvrir des couches existantes…</strong> charge vos GeoPackages et les coche.</li>
+<li><strong>Décocher</strong> un modèle ne supprime rien : ses couches restent dans le projet et ne reçoivent plus
+d'objets.</li>
+<li>Seules les couches cochées reçoivent des objets : les autres couches du projet ne risquent rien. Le choix est retenu
+d'une session à l'autre.</li>
+</ul>
+<h2 id="plusieurs">Plusieurs modèles à la fois</h2>
+<p>Des modèles qui se complètent se cochent ensemble. Chacun a sa <strong>couleur</strong>, son groupe de couches dans
+QGIS, et son nom en tête de ses couches dans la liste des types. Au-dessus de la liste, une pastille par modèle n'affiche
+que les siens ; <strong>Tout</strong> les réunit.</p>
+<p>Le mobilier urbain et le PCRS 2.0 connaissent tous deux certains objets (tampon, avaloir, mur, arbre…). Ils ne sont
+proposés qu'<strong>une fois</strong>, dans le modèle le plus haut de l'onglet (le PCRS d'office, ▲ change l'ordre), avec
+une pastille <strong>bicolore</strong>. Pour le ranger dans l'autre, filtrez sur l'autre modèle.</p>
+<figure><a href="assets/img/liste-modeles.jpg"><img src="assets/img/liste-modeles.jpg" alt="La liste avec deux modèles : couleurs, filtre et doublons." loading="lazy"></a><figcaption>La liste avec deux modèles : couleurs, filtre et doublons.</figcaption></figure>
+<h2 id="couches">Ce qui est créé</h2>
+<p>Les couches d'un modèle, avec leurs listes de choix, leurs symboles et leurs formulaires, dans le système de
 coordonnées du projet. Si ce système est en degrés ou en Web Mercator : Lambert-93 en métropole, le système officiel
 outre-mer, sinon la zone UTM.</p>
 <h2 id="mobilier">Mobilier urbain</h2>
@@ -55,13 +68,13 @@ liste, sans fenêtre ; <kbd>Échap</kbd> ou <strong>Annuler</strong> y revient.<
 <ul>
 <li><strong>Nouveau type…</strong> ajoute une valeur à la liste d'une couche, et l'attribue à l'objet visé.</li>
 <li><strong>Nouvelle couche…</strong> crée à côté des autres une couche de points, de lignes ou de surfaces, avec un
-type, un état et une observation.</li>
+type, un état et une observation. Elle n'est d'aucun modèle : elle apparaît sous <strong>Mes couches</strong>.</li>
 </ul>
 <figure><a href="assets/img/nouveau-type.jpg"><img src="assets/img/nouveau-type.jpg" alt="Le nouveau type se saisit dans le panneau, à la place de la liste." loading="lazy"></a><figcaption>Le nouveau type se saisit dans le panneau, à la place de la liste.</figcaption></figure><figure><a href="assets/img/nouvelle-couche.jpg"><img src="assets/img/nouvelle-couche.jpg" alt="Une couche que le modèle n'avait pas." loading="lazy"></a><figcaption>Une couche que le modèle n'avait pas.</figcaption></figure>
 <h2 id="gerer">Importer ou modifier un modèle</h2>
-<p><strong>Ajouter des couches… → Importer ou modifier des modèles</strong> liste les modèles fournis et les
-vôtres.</p>
-<figure><a href="assets/img/gestionnaire.jpg"><img src="assets/img/gestionnaire.jpg" alt="Le gestionnaire de modèles." loading="lazy"></a><figcaption>Le gestionnaire de modèles.</figcaption></figure>
+<p>L'onglet <strong>Modèles</strong> liste les modèles fournis et les vôtres ;
+<strong>Relever avec ce modèle</strong> le coche. L'éditeur s'ouvre dans le même onglet, que le panneau élargit.</p>
+<figure><video controls preload="metadata" poster="assets/video/modeles.jpg"><source src="assets/video/modeles.mp4" type="video/mp4"><a href="assets/video/modeles.mp4">Télécharger la vidéo</a></video><figcaption>L'onglet Modèles : dupliquer un modèle et ouvrir l'éditeur.</figcaption></figure><figure><a href="assets/img/gestionnaire.jpg"><img src="assets/img/gestionnaire.jpg" alt="L'onglet Modèles." loading="lazy"></a><figcaption>L'onglet Modèles.</figcaption></figure>
 <ul>
 <li><strong>Importer un fichier</strong> ajoute un modèle JSON reçu d'un collègue ; <strong>Exporter</strong> le partage.</li>
 <li>Les modèles fournis ne se modifient pas : <strong>Dupliquer et modifier</strong> en fait une copie à vous.</li>

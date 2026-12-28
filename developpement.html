@@ -14,12 +14,12 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Dossier et couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html" class="current" aria-current="page">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html" class="current" aria-current="page">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Développement</h1>
 
 <h2 id="organisation">Organisation</h2>
-<table><thead><tr><th>Dossier</th><th>Contenu</th></tr></thead><tbody><tr><td><code>panoramax/logic/</code></td><td>Géométrie, terrain, déroulé de la saisie, modèles de données, calage du cap</td></tr><tr><td><code>panoramax/processing/</code></td><td>Traitements, appelés aussi par la fenêtre</td></tr><tr><td><code>panoramax/service/</code></td><td>API Panoramax, altimétrie, géocodage</td></tr><tr><td><code>panoramax/gui/</code></td><td>Visionneuse, panneau, affichage sur la carte</td></tr><tr><td><code>panoramax/resources/models/</code></td><td>Modèles de données JSON</td></tr><tr><td><code>tests/</code></td><td>Tests unitaires et tests avec QGIS</td></tr><tr><td><code>site/</code></td><td>Cette documentation (<code>build.py</code>)</td></tr></tbody></table>
+<table><thead><tr><th>Dossier</th><th>Contenu</th></tr></thead><tbody><tr><td><code>panoramax/logic/</code></td><td>Géométrie, terrain, déroulé de la saisie, modèles de données, calage du cap</td></tr><tr><td><code>panoramax/processing/</code></td><td>Traitements, appelés aussi par le panneau</td></tr><tr><td><code>panoramax/service/</code></td><td>API Panoramax, altimétrie, géocodage</td></tr><tr><td><code>panoramax/gui/</code></td><td>Visionneuse, panneau, affichage sur la carte</td></tr><tr><td><code>panoramax/resources/models/</code></td><td>Modèles de données JSON</td></tr><tr><td><code>tests/</code></td><td>Tests unitaires et tests avec QGIS</td></tr><tr><td><code>site/</code></td><td>Cette documentation (<code>build.py</code>)</td></tr></tbody></table>
 <h2 id="tests">Tests</h2>
 <pre><code>&amp; "C:\Program Files\QGIS 4.4.0\bin\python-qgis.bat" -m pytest tests -o addopts=""</code></pre>
 <p>Ils ne touchent pas au réseau.</p>
@@ -27,7 +27,7 @@
 <p>Les messages sont en anglais dans le code ; <code>panoramax_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.4.0-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.5.0-exp</code></pre>
 <p>Retours et corrections : <a href="https://github.com/IGNF-Xavier/qgis_panoramax/issues">tickets</a>. Code : <a href="https://github.com/IGNF-Xavier/qgis_panoramax">dépôt</a>.</p>
 
 <footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
