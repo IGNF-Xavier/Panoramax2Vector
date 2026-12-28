@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test sur le terrain · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="essai-terrain.html" class="current" aria-current="page">Test sur le terrain</a></li><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Test sur le terrain</h1>
+
+<p>Les hauteurs calculées par l'extension depuis les photos, comparées à un mètre sur place : <strong>boulevard Rouget
+de Lisle à Montreuil (93)</strong>, sur du mobilier urbain.</p>
+<blockquote><p><strong>2 cm d'écart médian</strong> avec le mètre, et les 15 objets à moins de 8 cm.</p></blockquote>
+<h2 id="protocole">Comment</h2>
+<ul>
+<li>Photos 360° du 11/08/2026, déjà publiées sur Panoramax.</li>
+<li>Pour chaque objet, le <strong>pied</strong> et le <strong>sommet</strong> sont pointés sur une seule photo ;
+l'extension en déduit la hauteur avec le terrain LiDAR HD.</li>
+<li>Hauteur de caméra : <strong>1,70 m</strong>, déduite d'un passage piéton, sans mesure sur les objets contrôlés.</li>
+<li>Objets à une distance de 2 à 6 m de la caméra, puis mesurés au mètre sur place.</li>
+</ul>
+<h2 id="mesures">Les mesures</h2>
+<table><thead><tr><th>N°</th><th>Pointé</th><th>Objet</th><th>Extension</th><th>Au mètre</th><th>Écart</th></tr></thead><tbody><tr><td>1</td><td><a href="terrain/montreuil/o_mtr01.jpg"><img src="terrain/montreuil/o_mtr01.jpg" alt="Conteneur à déchets enterré n° 1, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Conteneur à déchets enterré</td><td>1,29&nbsp;m</td><td>1,35&nbsp;m</td><td>−6&nbsp;cm</td></tr><tr><td>2</td><td><a href="terrain/montreuil/o_mtr02.jpg"><img src="terrain/montreuil/o_mtr02.jpg" alt="Conteneur à déchets enterré n° 2, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Conteneur à déchets enterré</td><td>0,99&nbsp;m</td><td>1,01&nbsp;m</td><td>−2&nbsp;cm</td></tr><tr><td>3</td><td><a href="terrain/montreuil/o_mtr03.jpg"><img src="terrain/montreuil/o_mtr03.jpg" alt="Conteneur à déchets enterré n° 3, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Conteneur à déchets enterré</td><td>1,03&nbsp;m</td><td>1,01&nbsp;m</td><td>+2&nbsp;cm</td></tr><tr><td>4</td><td><a href="terrain/montreuil/o_mtr04.jpg"><img src="terrain/montreuil/o_mtr04.jpg" alt="Potelet n° 4, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Potelet</td><td>1,11&nbsp;m</td><td>1,18&nbsp;m</td><td>−7&nbsp;cm</td></tr><tr><td>6</td><td><a href="terrain/montreuil/o_mtr06.jpg"><img src="terrain/montreuil/o_mtr06.jpg" alt="Panneau d'information n° 6, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Panneau d'information</td><td>3,27&nbsp;m</td><td>3,30&nbsp;m</td><td>−3&nbsp;cm</td></tr><tr><td>7</td><td><a href="terrain/montreuil/o_mtr07.jpg"><img src="terrain/montreuil/o_mtr07.jpg" alt="Corbeille n° 7, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Corbeille</td><td>0,91&nbsp;m</td><td>0,91&nbsp;m</td><td>0&nbsp;cm</td></tr><tr><td>8</td><td><a href="terrain/montreuil/o_mtr08.jpg"><img src="terrain/montreuil/o_mtr08.jpg" alt="Panneau de signalisation n° 8, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Panneau de signalisation</td><td>2,89&nbsp;m</td><td>2,89&nbsp;m</td><td>0&nbsp;cm</td></tr><tr><td>10</td><td><a href="terrain/montreuil/o_mtr10.jpg"><img src="terrain/montreuil/o_mtr10.jpg" alt="Corbeille n° 10, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Corbeille</td><td>0,97&nbsp;m</td><td>0,91&nbsp;m</td><td>+6&nbsp;cm</td></tr><tr><td>13</td><td><a href="terrain/montreuil/o_mtr13.jpg"><img src="terrain/montreuil/o_mtr13.jpg" alt="Corbeille n° 13, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Corbeille</td><td>0,94&nbsp;m</td><td>0,91&nbsp;m</td><td>+3&nbsp;cm</td></tr><tr><td>15</td><td><a href="terrain/montreuil/o_mtr15.jpg"><img src="terrain/montreuil/o_mtr15.jpg" alt="Potelet n° 15, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Potelet</td><td>1,11&nbsp;m</td><td>1,185&nbsp;m</td><td>−7,5&nbsp;cm</td></tr><tr><td>16</td><td><a href="terrain/montreuil/o_mtr16.jpg"><img src="terrain/montreuil/o_mtr16.jpg" alt="Potelet n° 16, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Potelet</td><td>0,83&nbsp;m</td><td>0,835&nbsp;m</td><td>−0,5&nbsp;cm</td></tr><tr><td>17</td><td><a href="terrain/montreuil/o_mtr17.jpg"><img src="terrain/montreuil/o_mtr17.jpg" alt="Potelet n° 17, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Potelet</td><td>0,85&nbsp;m</td><td>0,835&nbsp;m</td><td>+1,5&nbsp;cm</td></tr><tr><td>18</td><td><a href="terrain/montreuil/o_mtr18.jpg"><img src="terrain/montreuil/o_mtr18.jpg" alt="Banc n° 18, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Banc</td><td>0,77&nbsp;m</td><td>0,77&nbsp;m</td><td>0&nbsp;cm</td></tr><tr><td>19</td><td><a href="terrain/montreuil/o_mtr19.jpg"><img src="terrain/montreuil/o_mtr19.jpg" alt="Potelet n° 19, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Potelet</td><td>0,84&nbsp;m</td><td>0,835&nbsp;m</td><td>+0,5&nbsp;cm</td></tr><tr><td>20</td><td><a href="terrain/montreuil/o_mtr20.jpg"><img src="terrain/montreuil/o_mtr20.jpg" alt="Corbeille n° 20, pied et sommet pointés" loading="lazy" style="width:72px;height:auto;margin:0"></a></td><td>Corbeille</td><td>0,93&nbsp;m</td><td>0,91&nbsp;m</td><td>+2&nbsp;cm</td></tr></tbody></table>
+<p>Les numéros sont ceux de la <a href="terrain/montreuil/">fiche de terrain</a>. Les autres objets de la campagne ne
+sont pas retenus : trois n'ont pas pu être observés sur place, un abribus avait ses repères mal placés, et un panneau de
+plus de 3 m ne pouvait pas être mesuré de façon fiable au mètre.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p><strong>La mesure dans les photos est fiable.</strong> Depuis une seule photo, l'extension donne la hauteur du
+mobilier urbain à quelques centimètres près :</p>
+<table><thead><tr><th>Sur les 15 objets</th><th>Écart avec le mètre</th></tr></thead><tbody><tr><td>Écart médian</td><td><strong>2 cm</strong> (2 %)</td></tr><tr><td>À 5 cm ou moins</td><td>11 objets sur 15</td></tr><tr><td>Plus grand écart</td><td>7,5 cm (moins de 7 %)</td></tr><tr><td>Tendance à surestimer ou sous-estimer</td><td>aucune (moins de 1 cm en moyenne)</td></tr></tbody></table>
+<p>C'est largement suffisant pour <strong>inventorier du mobilier, dresser un état des lieux ou préparer une
+visite</strong>. Un simple passage piéton suffit à régler la hauteur de caméra, et la prise en compte du relief avec le
+LiDAR HD ramène l'écart médian de 5 cm (sol supposé plat) à 2 cm.</p>
+<p><small>Photos : Panoramax, nassigny, licence etalab-2.0. Terrain : IGN, Géoplateforme.</small></p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>
