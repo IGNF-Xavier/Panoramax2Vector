@@ -172,6 +172,72 @@ class ApiClient:
         features = (pictures or {}).get("features") or []
         return [Picture(feature) for feature in features]
 
+    def request_picture(
+        self, picture_id: str, collection_id: str, callback, cached=None
+    ) -> None:
+        """Fetch a picture and its image without blocking the interface.
+
+        :param callback: called with (picture, pixmap), or (None, None) when the
+            request failed
+        :param cached: callable returning the pixmap already held for a URL
+        """
+        self._request_picture(
+            f"{self.base_url}/api/collections/{collection_id}/items/{picture_id}",
+            Picture,
+            callback,
+            cached,
+        )
+
+    def request_picture_by_id(self, picture_id: str, callback, cached=None) -> None:
+        """Same as :meth:`request_picture` when the sequence is not known."""
+        self._request_picture(
+            f"{self.base_url}/api/search?ids={picture_id}",
+            lambda found: Picture(found["features"][0]),
+            callback,
+            cached,
+        )
+
+    def _request_picture(self, url: str, read, callback, cached) -> None:
+        def on_item(data) -> None:
+            try:
+                picture = read(json.loads(data))
+            except (TypeError, ValueError, KeyError, AttributeError, IndexError):
+                callback(None, None)
+                return
+            pixmap = cached(picture.get_url()) if cached else None
+            if pixmap is not None:
+                callback(picture, pixmap)
+                return
+
+            def on_image(image) -> None:
+                pixmap = QPixmap()
+                if image is None or not pixmap.loadFromData(QByteArray(image)):
+                    callback(None, None)
+                    return
+                callback(picture, pixmap)
+
+            self._request(picture.get_url(), on_image)
+
+        self._request(url, on_item)
+
+    def _request(self, url: str, done) -> None:
+        """GET without blocking; ``done`` receives the bytes, or ``None``."""
+        request = QNetworkRequest(QUrl(url))
+        request.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+        )
+        reply = QgsNetworkAccessManager.instance().get(request)
+
+        def on_finished() -> None:
+            data = None
+            if reply.error() == QNetworkReply.NetworkError.NoError:
+                data = bytes(reply.readAll())
+            reply.deleteLater()
+            done(data)
+
+        reply.finished.connect(on_finished)
+
     def request_candidates(self, bbox: str, limit: int, callback):
         """List the shots of an area without blocking the interface.
 

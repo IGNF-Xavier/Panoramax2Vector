@@ -1,0 +1,324 @@
+{
+  "name": "PCRS 2.0",
+  "version": "1.0",
+  "standards": [
+    {
+      "name": "PCRS",
+      "version": "2.0",
+      "source": "https://github.com/cnigfr/PCRS",
+      "note": "Classes, attributs et codes du standard ; pas un échange GML conforme."
+    }
+  ],
+  "lists": {
+    "pcrs_nature_affleurant": [
+      ["Avaloir", "01"],
+      ["Boîte, coffret, armoire", "02"],
+      ["Tampon, plaque, chambre", "03"],
+      ["Branchement, vanne, bouche à clé", "04"],
+      ["Bouche incendie, poteau incendie", "05"],
+      ["Poteau", "06"],
+      ["Poteau d'éclairage", "07"]
+    ],
+    "pcrs_nature_reseau": [
+      ["Non défini", "00"],
+      ["Électricité", "ELEC"],
+      ["Éclairage public", "ELECECL"],
+      ["Signalisation lumineuse tricolore", "ELECSLT"],
+      ["Électricité basse tension", "ELECBT"],
+      ["Électricité haute tension", "ELECHT"],
+      ["Gaz", "GAZ"],
+      ["Eau potable", "AEP"],
+      ["Assainissement et pluvial", "ASSA"],
+      ["Eaux usées", "ASSAEU"],
+      ["Eaux pluviales", "ASSAEP"],
+      ["Réseau unitaire", "ASSARU"],
+      ["Télécom", "COM"],
+      ["Incendie", "INCE"],
+      ["Chauffage et climatisation", "CHAU"],
+      ["Déchets", "DECH"],
+      ["Produits chimiques", "CHIM"],
+      ["Multi-réseaux", "MULT"]
+    ],
+    "pcrs_categorie_mur": [
+      ["Mur", "01"],
+      ["Mur de soutènement", "02"],
+      ["Mur bahut", "03"],
+      ["Mur bahut avec clôture", "04"],
+      ["Parapet", "05"],
+      ["Enrochement", "06"]
+    ],
+    "pcrs_thematique": [
+      ["À déterminer", "00"],
+      ["Topographie", "01"],
+      ["Bâti", "02"],
+      ["Voirie", "03"],
+      ["Ferroviaire", "04"],
+      ["Clôture", "05"],
+      ["Végétal", "06"],
+      ["Ouvrage d'art", "07"],
+      ["Hydrographie", "08"],
+      ["Orographie", "09"],
+      ["Affleurant", "10"],
+      ["Raster", "11"],
+      ["Non définie", "99"]
+    ],
+    "pcrs_categorie_precision": [
+      ["moins de 2 cm", "002"],
+      ["de 2 à 5 cm", "005"],
+      ["de 5 à 10 cm", "010"],
+      ["de 10 à 40 cm", "040"],
+      ["de 40 à 150 cm", "150"],
+      ["au-delà de 150 cm", "999"]
+    ],
+    "pcrs_qualite_categorisation": [["Très fiable, conforme PCRS", "01"], ["Moyennement fiable", "02"], ["Peu fiable", "03"]],
+    "pcrs_section_pilier": [
+      ["Pilier carré", "01"],
+      ["Pilier circulaire", "02"],
+      ["Pilier rectangulaire", "03"],
+      ["Pilier autre", "00"]
+    ],
+    "pcrs_categorie_placement": [
+      ["Sans repositionnement", "01"],
+      ["Axe de voirie", "02"],
+      ["Limite de voirie", "03"],
+      ["Hors voirie", "04"],
+      ["Parcelle", "05"]
+    ]
+  },
+  "common": [
+    {
+      "name": "thematique",
+      "type": "string",
+      "label": "Thématique",
+      "values": "pcrs_thematique",
+      "required": true
+    },
+    {
+      "name": "qualiteCategorisation",
+      "type": "string",
+      "label": "Qualité de catégorisation",
+      "values": "pcrs_qualite_categorisation",
+      "default": "02"
+    },
+    {
+      "name": "precisionPlanimetrique",
+      "type": "string",
+      "label": "Précision planimétrique",
+      "values": "pcrs_categorie_precision"
+    },
+    {
+      "name": "precisionAltimetrique",
+      "type": "string",
+      "label": "Précision altimétrique",
+      "values": "pcrs_categorie_precision"
+    },
+    {"name": "producteur", "type": "string", "label": "Producteur"},
+    {"name": "dateLeve", "type": "date", "label": "Date du levé"},
+    {
+      "name": "idObjet",
+      "type": "string",
+      "label": "Identifiant de l'objet",
+      "expression": "uuid('WithoutBraces')"
+    }
+  ],
+  "layers": [
+    {
+      "table": "affleurant",
+      "title": "Affleurants",
+      "geometry": "PointZ",
+      "colour": "#6d4c41",
+      "symbology": "nature",
+      "defaults": {"thematique": "10"},
+      "fields": [
+        {
+          "name": "nature",
+          "type": "string",
+          "label": "Nature",
+          "values": "pcrs_nature_affleurant",
+          "required": true
+        },
+        {
+          "name": "reseau",
+          "type": "string",
+          "label": "Réseau",
+          "values": "pcrs_nature_reseau",
+          "default": "00"
+        },
+        {"name": "gestionnaire", "type": "string", "label": "Gestionnaire"},
+        {"name": "idSource", "type": "string", "label": "Identifiant à la source"}
+      ]
+    },
+    {
+      "table": "arbre",
+      "title": "Arbres",
+      "geometry": "PointZ",
+      "colour": "#2e7d32",
+      "defaults": {"thematique": "06"},
+      "fields": [{"name": "reference", "type": "string", "label": "Symbole ou essence"}]
+    },
+    {
+      "table": "pilier_regulier",
+      "title": "Piliers réguliers",
+      "geometry": "PointZ",
+      "colour": "#5d4037",
+      "defaults": {"thematique": "05"},
+      "fields": [
+        {
+          "name": "section",
+          "type": "string",
+          "label": "Section",
+          "values": "pcrs_section_pilier",
+          "required": true
+        },
+        {"name": "longueur", "type": "number", "label": "Longueur (m)"},
+        {"name": "largeur", "type": "number", "label": "Largeur (m)"},
+        {"name": "angleRotation", "type": "number", "label": "Angle de rotation"}
+      ]
+    },
+    {
+      "table": "pilier_particulier",
+      "title": "Piliers particuliers",
+      "geometry": "LineStringZ",
+      "colour": "#795548",
+      "defaults": {"thematique": "05"},
+      "fields": []
+    },
+    {
+      "table": "facade",
+      "title": "Façades",
+      "geometry": "LineStringZ",
+      "colour": "#c62828",
+      "defaults": {"thematique": "02"},
+      "fields": []
+    },
+    {
+      "table": "seuil",
+      "title": "Seuils",
+      "geometry": "LineStringZ",
+      "colour": "#ef6c00",
+      "defaults": {"thematique": "02"},
+      "fields": []
+    },
+    {
+      "table": "marche_escalier",
+      "title": "Marches d'escalier",
+      "geometry": "LineStringZ",
+      "colour": "#ff8f00",
+      "defaults": {"thematique": "02"},
+      "fields": []
+    },
+    {
+      "table": "proeminence_bati",
+      "title": "Proéminences du bâti",
+      "geometry": "LineStringZ",
+      "colour": "#ad1457",
+      "defaults": {"thematique": "02"},
+      "fields": []
+    },
+    {
+      "table": "mur",
+      "title": "Murs",
+      "geometry": "LineStringZ",
+      "colour": "#8d6e63",
+      "defaults": {"thematique": "05"},
+      "fields": [
+        {
+          "name": "typeMur",
+          "type": "string",
+          "label": "Type de mur",
+          "values": "pcrs_categorie_mur",
+          "required": true
+        }
+      ]
+    },
+    {
+      "table": "limite_voirie",
+      "title": "Limites de voirie",
+      "geometry": "LineStringZ",
+      "colour": "#1565c0",
+      "defaults": {"thematique": "03"},
+      "fields": []
+    },
+    {
+      "table": "rail",
+      "title": "Rails",
+      "geometry": "LineStringZ",
+      "colour": "#37474f",
+      "defaults": {"thematique": "04"},
+      "fields": []
+    },
+    {
+      "table": "quai_rail",
+      "title": "Quais ferroviaires",
+      "geometry": "LineStringZ",
+      "colour": "#546e7a",
+      "defaults": {"thematique": "04"},
+      "fields": []
+    },
+    {
+      "table": "quai_fluvio_maritime",
+      "title": "Quais fluviaux et maritimes",
+      "geometry": "LineStringZ",
+      "colour": "#00838f",
+      "defaults": {"thematique": "08"},
+      "fields": []
+    },
+    {
+      "table": "pile_pont",
+      "title": "Piles de pont",
+      "geometry": "PolygonZ",
+      "colour": "#455a64",
+      "defaults": {"thematique": "07"},
+      "fields": []
+    },
+    {
+      "table": "objet_generique",
+      "title": "Objets génériques",
+      "geometry": "PointZ",
+      "colour": "#7b1fa2",
+      "defaults": {"thematique": "00"},
+      "fields": [
+        {
+          "name": "identification",
+          "type": "string",
+          "label": "Identification",
+          "required": true
+        }
+      ]
+    },
+    {
+      "table": "numero_voirie",
+      "title": "Numéros de voirie",
+      "geometry": "PointZ",
+      "colour": "#0277bd",
+      "defaults": {"thematique": "03"},
+      "fields": [
+        {"name": "libelle", "type": "string", "label": "Numéro", "required": true},
+        {
+          "name": "positionnement",
+          "type": "string",
+          "label": "Positionnement",
+          "values": "pcrs_categorie_placement"
+        },
+        {"name": "idNumeroVoirie", "type": "string", "label": "Identifiant du numéro"}
+      ]
+    },
+    {
+      "table": "nom_voirie",
+      "title": "Noms de voirie",
+      "geometry": "PointZ",
+      "colour": "#01579b",
+      "defaults": {"thematique": "03"},
+      "fields": [
+        {"name": "libelle", "type": "string", "label": "Nom", "required": true},
+        {
+          "name": "positionnement",
+          "type": "string",
+          "label": "Positionnement",
+          "values": "pcrs_categorie_placement"
+        },
+        {"name": "idNomVoirie", "type": "string", "label": "Identifiant du nom"}
+      ]
+    }
+  ]
+}

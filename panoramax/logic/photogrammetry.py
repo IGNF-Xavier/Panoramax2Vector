@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsDistanceArea,
@@ -116,6 +117,8 @@ class Sighting:
     azimuth: float
     elevation: float
     picture_date: str = ""
+    #: whether the picture declares how the camera was tilted
+    tilt_known: bool = True
 
     @property
     def direction(self) -> tuple[float, float]:
@@ -129,8 +132,9 @@ class TriangulationResult:
     """Outcome of the intersection of two sightings."""
 
     point: QgsPointXY
-    distances: tuple[float, float]
-    intersection_angle: float
+    distances: tuple[float, ...]
+    #: ``None`` for a point located from a single aim on the ground
+    intersection_angle: float | None
     horizontal_accuracy: float
     warnings: list[str] = field(default_factory=list)
 
@@ -255,6 +259,38 @@ def elevation_to_pano_y(
     return image_height / 2.0 - radius * math.tan(math.radians(elevation))
 
 
+def expected_direction(
+    sighting: Sighting,
+    viewpoint: QgsPointXY,
+    camera_height: float,
+    default_distance: float = 10.0,
+) -> tuple[float, float | None]:
+    """Where another shot is likely to see what a sighting aimed at.
+
+    An aim below the horizon is assumed to point at the ground, which fixes a
+    likely distance; otherwise only the azimuth can be guessed.
+
+    :param viewpoint: position of the other shot, in WGS84
+    :return: (azimuth, elevation) from that shot, elevation ``None`` when unknown
+    """
+    on_ground = sighting.elevation < -2.0
+    distance = default_distance
+    if on_ground:
+        slope = math.tan(math.radians(-sighting.elevation))
+        distance = min(camera_height / slope, 30.0)
+
+    frame = LocalFrame(sighting.origin)
+    east, north = sighting.direction
+    view_east, view_north = frame.to_enu(viewpoint)
+    delta_east = distance * east - view_east
+    delta_north = distance * north - view_north
+    azimuth = math.degrees(math.atan2(delta_east, delta_north)) % 360.0
+    if not on_ground:
+        return azimuth, None
+    ground = max(math.hypot(delta_east, delta_north), 0.5)
+    return azimuth, -math.degrees(math.atan2(camera_height, ground))
+
+
 # ############################################################################
 # ########## Local frame ###########
 # ##################################
@@ -342,8 +378,10 @@ def triangulate(
     """
     if first.picture_id == second.picture_id:
         raise TriangulationError(
-            "Les deux visées doivent être faites depuis deux prises de vue "
-            "différentes."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The two aims must come from two different pictures.",
+            )
         )
 
     frame = LocalFrame(first.origin)
@@ -351,8 +389,10 @@ def triangulate(
     baseline = math.hypot(*origin_second)
     if baseline < MIN_BASELINE_M:
         raise TriangulationError(
-            "Les deux prises de vue sont trop proches l'une de l'autre "
-            f"({baseline:.1f} m) pour permettre une intersection."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The two shots are too close to each other ({:.1f} m) to intersect.",
+            ).format(baseline)
         )
 
     direction_first = first.direction
@@ -363,11 +403,12 @@ def triangulate(
     denominator = _cross(direction_first, direction_second)
     if intersection_angle < MIN_INTERSECTION_ANGLE_DEG or denominator == 0:
         raise TriangulationError(
-            f"Visées trop parallèles ({intersection_angle:.1f}°). C'est le cas "
-            "typique d'un objet situé dans l'axe de la trajectoire, devant ou "
-            "derrière : les deux rayons se confondent. Visez-le depuis une "
-            "prise de vue décalée latéralement, ou choisissez deux clichés "
-            "encadrant l'objet plutôt que tous deux du même côté."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Aims too parallel ({:.1f}°). Typical of an object in line with the track, "
+                "ahead or behind: the two rays merge. Aim at it from a shot offset to the "
+                "side, or pick two pictures on either side of the object.",
+            ).format(intersection_angle)
         )
 
     delta = (origin_second[0], origin_second[1])
@@ -376,17 +417,20 @@ def triangulate(
 
     if distance_first <= 0 or distance_second <= 0:
         raise TriangulationError(
-            "Les deux visées divergent : leur intersection tombe derrière l'une "
-            "des prises de vue. Vérifiez que les deux visées portent bien sur "
-            "le même objet, et que le rayon orange affiché sur la carte pointe "
-            "vers lui."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The two aims diverge: they cross behind one of the shots. Check that both "
+                "are on the same object, and that the orange ray on the map points at it.",
+            )
         )
 
     if max(distance_first, distance_second) > MAX_DISTANCE_M:
         raise TriangulationError(
-            "Le point calculé est à plus de "
-            f"{MAX_DISTANCE_M:.0f} m d'une des prises de vue : le résultat "
-            "n'est pas exploitable."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The computed point is more than {:.0f} m from one of the shots: the result "
+                "cannot be used.",
+            ).format(MAX_DISTANCE_M)
         )
 
     east = distance_first * direction_first[0]
@@ -407,14 +451,17 @@ def triangulate(
     warnings: list[str] = []
     if intersection_angle < WEAK_INTERSECTION_ANGLE_DEG:
         warnings.append(
-            f"Angle d'intersection faible ({intersection_angle:.0f}°) : "
-            "la position est mal conditionnée."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Weak intersection angle ({:.0f}°): the position is poorly conditioned.",
+            ).format(intersection_angle)
         )
     if max(distance_first, distance_second) > WARNING_DISTANCE_M:
         warnings.append(
-            "Objet éloigné "
-            f"({max(distance_first, distance_second):.0f} m) : la précision se "
-            "dégrade rapidement avec la distance."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Far object ({:.0f} m): accuracy drops quickly with distance.",
+            ).format(max(distance_first, distance_second))
         )
 
     return TriangulationResult(
@@ -591,6 +638,8 @@ def suggest_second_shots(
     trajectory_bearing: float,
     candidates: list[tuple[str, QgsPointXY]],
     offset_range: tuple[float, float] = PLAUSIBLE_OFFSET_FROM_TRAJECTORY_M,
+    distance_range: tuple[float, float] | None = None,
+    reach: float = MAX_DISTANCE_M,
 ) -> list[SecondShotSuggestion]:
     """Rank nearby shots by how good a counterpart they would make.
 
@@ -604,10 +653,15 @@ def suggest_second_shots(
     :param trajectory_bearing: local heading of the capture trajectory at the
         pending sighting's shooting position
     :param candidates: ``(picture_id, origin)`` pairs of nearby shots
+    :param distance_range: (near, far) distance along the ray when known, from
+        the terrain for instance; it then replaces the guess from the trajectory
+    :param reach: furthest a shot may stand from the object and still show it
     :param offset_range: plausible (near, far) distance to the trajectory
     :return: suggestions sorted best first, reliable ones before weak ones
     """
-    plausible = plausible_offset_range(sighting, trajectory_bearing, offset_range)
+    plausible = distance_range or plausible_offset_range(
+        sighting, trajectory_bearing, offset_range
+    )
     if plausible is None:
         return []
 
@@ -651,17 +705,25 @@ def suggest_second_shots(
 
         min_angle = min(angles)
         max_distance = max(distances)
-        if min_angle < MIN_INTERSECTION_ANGLE_DEG or max_distance > MAX_DISTANCE_M:
+        if min_angle < MIN_INTERSECTION_ANGLE_DEG or max_distance > reach:
             # unusable whatever the real target distance turns out to be
             continue
 
         warnings: list[str] = []
         if min_angle < WEAK_INTERSECTION_ANGLE_DEG:
             warnings.append(
-                f"Angle d'intersection incertain (jusqu'à {min_angle:.0f}°)."
+                QCoreApplication.translate(
+                    "Photogrammetry",
+                    "Uncertain intersection angle (down to {:.0f}°).",
+                ).format(min_angle)
             )
         if max_distance > WARNING_DISTANCE_M:
-            warnings.append(f"Distance importante (jusqu'à {max_distance:.0f} m).")
+            warnings.append(
+                QCoreApplication.translate(
+                    "Photogrammetry",
+                    "Long distance (up to {:.0f} m).",
+                ).format(max_distance)
+            )
 
         suggestions.append(
             SecondShotSuggestion(
@@ -733,10 +795,18 @@ def triangulate_many(
     :return: the adjusted position and its quality indicators
     """
     if len(sightings) < 2:
-        raise TriangulationError("Il faut au moins deux visées.")
+        raise TriangulationError(
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "At least two aims are needed.",
+            )
+        )
     if len({sighting.picture_id for sighting in sightings}) < 2:
         raise TriangulationError(
-            "Les visées doivent provenir d'au moins deux prises de vue " "différentes."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The aims must come from at least two different pictures.",
+            )
         )
     if len(sightings) == 2:
         return triangulate(
@@ -760,7 +830,10 @@ def triangulate_many(
     determinant = a11 * a22 - a12 * a12
     if abs(determinant) < 1e-9:
         raise TriangulationError(
-            "Visées trop parallèles : elles ne définissent pas de point."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Aims too parallel: they do not define a point.",
+            )
         )
     solution = (
         (a22 * b1 - a12 * b2) / determinant,
@@ -778,13 +851,19 @@ def triangulate_many(
 
     if min(distances) <= 0:
         raise TriangulationError(
-            "Certaines visées pointent à l'opposé du point calculé : "
-            "vérifiez qu'elles portent toutes sur le même objet."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Some aims point away from the computed point: check that they are all on "
+                "the same object.",
+            )
         )
     if max(distances) > MAX_DISTANCE_M:
         raise TriangulationError(
-            f"Le point calculé est à plus de {MAX_DISTANCE_M:.0f} m d'une des "
-            "prises de vue : le résultat n'est pas exploitable."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The computed point is more than {:.0f} m from one of the shots: the result "
+                "cannot be used.",
+            ).format(MAX_DISTANCE_M)
         )
 
     # the best conditioned pair drives the reported geometry
@@ -808,18 +887,25 @@ def triangulate_many(
     warnings: list[str] = []
     if best_angle < WEAK_INTERSECTION_ANGLE_DEG:
         warnings.append(
-            f"Angle d'intersection faible ({best_angle:.0f}°) : la position "
-            "est mal conditionnée."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Weak intersection angle ({:.0f}°): the position is poorly conditioned.",
+            ).format(best_angle)
         )
     if rms > 1.0 + 0.02 * mean_distance:
         warnings.append(
-            f"Les visées ne concordent pas (écart moyen {rms:.1f} m) : l'une "
-            "d'elles ne porte probablement pas sur le même point."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "The aims disagree (mean gap {:.1f} m): one of them is probably not on the "
+                "same point.",
+            ).format(rms)
         )
     if max(distances) > WARNING_DISTANCE_M:
         warnings.append(
-            f"Objet éloigné ({max(distances):.0f} m) : la précision se dégrade "
-            "rapidement avec la distance."
+            QCoreApplication.translate(
+                "Photogrammetry",
+                "Far object ({:.0f} m): accuracy drops quickly with distance.",
+            ).format(max(distances))
         )
 
     return TriangulationResult(

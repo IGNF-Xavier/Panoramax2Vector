@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import typing
+from collections import OrderedDict
 
 from qgis.core import (
     Qgis,
@@ -68,6 +69,17 @@ API_URL = "https://explore.panoramax.fr"
 # Custom layer property tagging the layers created by the plugin
 LAYER_PROPERTY_INSTANCE = "panoramax/instance_url"
 
+#: Where the viewer may be docked, as stored in the settings.
+DOCK_AREAS = {
+    "bottom": Qt.DockWidgetArea.BottomDockWidgetArea,
+    "right": Qt.DockWidgetArea.RightDockWidgetArea,
+    "left": Qt.DockWidgetArea.LeftDockWidgetArea,
+    "top": Qt.DockWidgetArea.TopDockWidgetArea,
+}
+
+#: Decoded pictures kept in memory: the two on screen and their neighbours.
+PIXMAPS_KEPT = 4
+
 
 class PanoramaxMapTool(QgsMapToolPan):
 
@@ -94,7 +106,13 @@ class PanoramaxMapTool(QgsMapToolPan):
         self.current_picture = None
         self.current_heading: float | None = None
         self.dlg_image_viewer = DlgImageViewer()
-        self.imageViewerDockArea = Qt.DockWidgetArea.RightDockWidgetArea
+        # under the map unless the user moved it elsewhere
+        self.imageViewerDockArea = DOCK_AREAS.get(
+            PlgOptionsManager().get_plg_settings().viewer_dock_area,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+        )
+        #: decoded pictures, so sliding through a sequence downloads each once
+        self.pixmaps: OrderedDict = OrderedDict()
 
         self.dlg_image_viewer.dockLocationChanged.connect(
             self.on_image_dock_location_changed
@@ -187,6 +205,7 @@ class PanoramaxMapTool(QgsMapToolPan):
         """
         if hasattr(self, "_api_client"):
             del self._api_client
+        self.pixmaps.clear()
         self.current_picture = None
         self.current_sequence = None
         self.current_heading = None
@@ -220,7 +239,51 @@ class PanoramaxMapTool(QgsMapToolPan):
         return "Panoramax"
 
     def on_image_dock_location_changed(self, area):
-        self.imageViewerDockArea = area
+        for name, known in DOCK_AREAS.items():
+            if area == known:
+                self.imageViewerDockArea = area
+                PlgOptionsManager.set_value_from_key("viewer_dock_area", name)
+
+    def remember_pixmap(self, url: str, pixmap) -> None:
+        """Keep the last few decoded pictures."""
+        self.pixmaps[url] = pixmap
+        self.pixmaps.move_to_end(url)
+        while len(self.pixmaps) > PIXMAPS_KEPT:
+            self.pixmaps.popitem(last=False)
+
+    def heading_of(self, picture) -> float:
+        """Azimuth of the centre of a picture, from its metadata or the track."""
+        heading = picture.get_heading()
+        if heading is not None:
+            return float(heading)
+        bearing = self.compute_bearing(picture.get_geom(), picture.get_next_geom())
+        if bearing is None:
+            bearing = self.compute_bearing(
+                picture.get_previous_geom(), picture.get_geom()
+            )
+        return 0.0 if bearing is None else float(bearing)
+
+    def request_neighbour(self, picture_id: str, sequence_id: str, callback) -> None:
+        """Fetch another picture of the sequence without blocking."""
+
+        def done(picture, pixmap) -> None:
+            if picture is not None:
+                self.remember_pixmap(picture.get_url(), pixmap)
+            callback(picture, pixmap)
+
+        self.api_client.request_picture(
+            picture_id, sequence_id, done, cached=self.pixmaps.get
+        )
+
+    def request_picture_by_id(self, picture_id: str, callback) -> None:
+        """Fetch any picture of the instance without blocking."""
+
+        def done(picture, pixmap) -> None:
+            if picture is not None:
+                self.remember_pixmap(picture.get_url(), pixmap)
+            callback(picture, pixmap)
+
+        self.api_client.request_picture_by_id(picture_id, done, cached=self.pixmaps.get)
 
     def on_image_viewer_visibility_changed(self, visible):
         """Hide picture markers when the image viewer is closed."""
@@ -433,9 +496,12 @@ class PanoramaxMapTool(QgsMapToolPan):
                 ),
                 log_level=Qgis.MessageLevel.Info,
             )
-            image_pixmap = self.api_client.get_image_by_url(
-                self.current_picture.get_url()
-            )
+            image_pixmap = self.pixmaps.get(self.current_picture.get_url())
+            if image_pixmap is None:
+                image_pixmap = self.api_client.get_image_by_url(
+                    self.current_picture.get_url()
+                )
+            self.remember_pixmap(self.current_picture.get_url(), image_pixmap)
         except Exception as e:
             self.log(
                 message=self.tr(f"Error while getting image from API: {str(e)}"),
@@ -665,6 +731,13 @@ class PanoramaxMapTool(QgsMapToolPan):
             == Qt.DockWidgetArea.NoDockWidgetArea
         ):
             self.iface.addDockWidget(self.imageViewerDockArea, self.dlg_image_viewer)
+            if self.imageViewerDockArea == Qt.DockWidgetArea.BottomDockWidgetArea:
+                window = self.iface.mainWindow()
+                window.resizeDocks(
+                    [self.dlg_image_viewer],
+                    [int(window.height() * 0.5)],
+                    Qt.Orientation.Vertical,
+                )
 
         self.dlg_image_viewer.show()
 

@@ -1,0 +1,415 @@
+{
+  "name": "Mobilier urbain",
+  "version": "1.1",
+  "standards": [
+    {
+      "name": "PCRS",
+      "version": "2.0",
+      "source": "https://github.com/cnigfr/PCRS",
+      "used_for": ["affleurants", "murs"]
+    },
+    {
+      "name": "CNIG Accessibilité du cheminement en voirie",
+      "version": "v2021-10 rev. 2025-03",
+      "used_for": ["obstacles", "passages_pietons", "stationnement", "etat"]
+    }
+  ],
+  "lists": {
+    "etat": [
+      "bon état",
+      "dégradation sans gravité",
+      "dégradation entraînant une difficulté d'usage ou d'inconfort",
+      "dégradation entraînant un problème de sécurité immédiat",
+      "absence"
+    ],
+    "statut": ["En place", "À réparer", "À remplacer", "À déposer", "À créer"],
+    "materiau": [
+      "Acier",
+      "Fonte",
+      "Aluminium",
+      "Inox",
+      "Bois",
+      "Béton",
+      "Pierre",
+      "Plastique",
+      "Composite",
+      "Autre"
+    ],
+    "pcrs_nature_affleurant": [
+      ["Avaloir", "01"],
+      ["Boîte, coffret, armoire", "02"],
+      ["Tampon, plaque, chambre", "03"],
+      ["Branchement, vanne, bouche à clé", "04"],
+      ["Bouche incendie, poteau incendie", "05"],
+      ["Poteau", "06"],
+      ["Poteau d'éclairage", "07"]
+    ],
+    "pcrs_nature_reseau": [
+      ["Non défini", "00"],
+      ["Électricité", "ELEC"],
+      ["Éclairage public", "ELECECL"],
+      ["Signalisation lumineuse tricolore", "ELECSLT"],
+      ["Électricité basse tension", "ELECBT"],
+      ["Électricité haute tension", "ELECHT"],
+      ["Gaz", "GAZ"],
+      ["Eau potable", "AEP"],
+      ["Assainissement et pluvial", "ASSA"],
+      ["Eaux usées", "ASSAEU"],
+      ["Eaux pluviales", "ASSAEP"],
+      ["Réseau unitaire", "ASSARU"],
+      ["Télécom", "COM"],
+      ["Incendie", "INCE"],
+      ["Chauffage et climatisation", "CHAU"],
+      ["Déchets", "DECH"],
+      ["Produits chimiques", "CHIM"],
+      ["Multi-réseaux", "MULT"]
+    ],
+    "pcrs_categorie_mur": [
+      ["Mur", "01"],
+      ["Mur de soutènement", "02"],
+      ["Mur bahut", "03"],
+      ["Mur bahut avec clôture", "04"],
+      ["Parapet", "05"],
+      ["Enrochement", "06"]
+    ]
+  },
+  "layers": [
+    {
+      "table": "mobilier",
+      "title": "Mobilier",
+      "geometry": "PointZ",
+      "colour": "#1e88e5",
+      "symbology": "type",
+      "fields": [
+        {
+          "name": "type",
+          "type": "string",
+          "label": "Type",
+          "values": [
+            "Banc",
+            "Corbeille",
+            "Table",
+            "Potelet",
+            "Poteau",
+            "Borne",
+            "Plot anti-stationnement",
+            "Arceau vélos",
+            "Panneau de signalisation",
+            "Panneau d'information",
+            "Abri voyageurs",
+            "Horodateur",
+            "Boîte aux lettres",
+            "Fontaine",
+            "Jardinière",
+            "Kiosque",
+            "Sanisette",
+            "Conteneur à déchets enterré",
+            "Jeux",
+            "Autre"
+          ],
+          "required": true
+        },
+        {"name": "materiau", "type": "string", "label": "Matériau", "values": "materiau"},
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "gene_passage", "type": "boolean", "label": "Gêne le passage"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "affleurants",
+      "title": "Affleurants et poteaux (PCRS)",
+      "geometry": "PointZ",
+      "colour": "#6d4c41",
+      "symbology": "nature",
+      "fields": [
+        {
+          "name": "nature",
+          "type": "string",
+          "label": "Nature",
+          "values": "pcrs_nature_affleurant",
+          "required": true
+        },
+        {"name": "reseau", "type": "string", "label": "Réseau", "values": "pcrs_nature_reseau"},
+        {"name": "gestionnaire", "type": "string", "label": "Gestionnaire"},
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "eclairage",
+      "title": "Éclairage",
+      "geometry": "PointZ",
+      "colour": "#fdd835",
+      "fields": [
+        {
+          "name": "type",
+          "type": "string",
+          "label": "Type",
+          "values": ["Candélabre", "Mât", "Console", "Applique", "Borne lumineuse", "Projecteur", "Autre"],
+          "required": true
+        },
+        {"name": "materiau", "type": "string", "label": "Matériau", "values": "materiau"},
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "gene_passage", "type": "boolean", "label": "Gêne le passage"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "arbres",
+      "title": "Arbres",
+      "geometry": "PointZ",
+      "colour": "#2e7d32",
+      "fields": [
+        {
+          "name": "essence",
+          "type": "string",
+          "label": "Essence",
+          "values": [
+            "Platane",
+            "Marronnier",
+            "Tilleul",
+            "Érable",
+            "Sophora",
+            "Frêne",
+            "Chêne",
+            "Cerisier",
+            "Autre",
+            "Non identifiée"
+          ]
+        },
+        {
+          "name": "stade",
+          "type": "string",
+          "label": "Stade",
+          "values": ["Jeune", "Jeune adulte", "Adulte", "Mature"]
+        },
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "gene_passage", "type": "boolean", "label": "Gêne le passage"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "obstacles",
+      "title": "Obstacles (accessibilité)",
+      "geometry": "PointZ",
+      "colour": "#d81b60",
+      "symbology": "typeObstacle",
+      "fields": [
+        {
+          "name": "typeObstacle",
+          "type": "string",
+          "label": "Type d'obstacle",
+          "values": [
+            "ressaut",
+            "pente ponctuelle forte",
+            "dévers ponctuel fort",
+            "surface irrégulière",
+            "grille",
+            "avaloir",
+            "potelet",
+            "poteau électrifié",
+            "poteau non électrifié",
+            "boîte aux lettres",
+            "mobilier urbain",
+            "végétation",
+            "traversée de piste cyclable",
+            "débord de façade, mur, paroi",
+            "autre"
+          ],
+          "required": true
+        },
+        {
+          "name": "positionObstacle",
+          "type": "string",
+          "label": "Position",
+          "values": ["obstacle posé au sol", "obstacle en saillie", "obstacle en surface"]
+        },
+        {
+          "name": "rappelObstacle",
+          "type": "string",
+          "label": "Rappel au sol",
+          "values": [
+            "sans objet",
+            "absence de rappel au sol",
+            "surépaisseur (hauteur inférieure à 3 cm)",
+            "élément bas (hauteur supérieure à 3 cm)"
+          ]
+        },
+        {"name": "reperabiliteVisuelle", "type": "boolean", "label": "Repérable visuellement"},
+        {"name": "largeurUtile", "type": "number", "label": "Largeur de passage utile (m)"},
+        {"name": "longueurObstacle", "type": "number", "label": "Longueur (m)"},
+        {"name": "hauteurSousObs", "type": "number", "label": "Hauteur sous l'obstacle (m)"},
+        {"name": "hauteurObsPoseSol", "type": "number", "label": "Hauteur de l'obstacle (m)"},
+        {"name": "urlMedia", "type": "string", "label": "Cliché"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "barrieres",
+      "title": "Barrières et clôtures",
+      "geometry": "LineStringZ",
+      "colour": "#8e24aa",
+      "symbology": "type",
+      "fields": [
+        {
+          "name": "type",
+          "type": "string",
+          "label": "Type",
+          "values": [
+            "Barrière",
+            "Garde-corps",
+            "Clôture",
+            "Grille",
+            "Séparateur de stationnement",
+            "Séparateur de circulation",
+            "Autre"
+          ],
+          "required": true
+        },
+        {"name": "materiau", "type": "string", "label": "Matériau", "values": "materiau"},
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "gene_passage", "type": "boolean", "label": "Gêne le passage"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "murs",
+      "title": "Murs (PCRS)",
+      "geometry": "LineStringZ",
+      "colour": "#8d6e63",
+      "fields": [
+        {
+          "name": "typeMur",
+          "type": "string",
+          "label": "Type de mur",
+          "values": "pcrs_categorie_mur",
+          "required": true
+        },
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "passages_pietons",
+      "title": "Passages piétons",
+      "geometry": "PolygonZ",
+      "colour": "#eceff1",
+      "fields": [
+        {
+          "name": "typeMarquage",
+          "type": "string",
+          "label": "Marquage",
+          "values": [
+            "bandes blanches",
+            "clous métalliques",
+            "marques d'animation",
+            "revêtement différencié",
+            "autre",
+            "aucun"
+          ]
+        },
+        {
+          "name": "etatMarquage",
+          "type": "string",
+          "label": "État du marquage",
+          "values": "etat"
+        },
+        {
+          "name": "etatRevetement",
+          "type": "string",
+          "label": "État du revêtement",
+          "values": "etat"
+        },
+        {
+          "name": "eclairage",
+          "type": "string",
+          "label": "Éclairage",
+          "values": ["bon éclairage", "éclairage insuffisant", "absence d'éclairage"]
+        },
+        {"name": "feuPietons", "type": "boolean", "label": "Feu piéton"},
+        {"name": "aideSonore", "type": "string", "label": "Aide sonore", "values": "etat"},
+        {"name": "bandeEveil", "type": "boolean", "label": "Bande d'éveil de vigilance"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "stationnement",
+      "title": "Stationnement",
+      "geometry": "PolygonZ",
+      "colour": "#3949ab",
+      "fields": [
+        {
+          "name": "usage",
+          "type": "string",
+          "label": "Usage",
+          "values": [
+            "Payant",
+            "Gratuit",
+            "Livraison",
+            "PMR",
+            "Deux-roues motorisés",
+            "Vélos",
+            "Recharge électrique",
+            "Taxi",
+            "Autocar",
+            "Autre"
+          ]
+        },
+        {
+          "name": "typeStationnement",
+          "type": "string",
+          "label": "Disposition",
+          "values": ["longitudinal (créneau)", "bataille", "épi"]
+        },
+        {"name": "places", "type": "integer", "label": "Nombre de places"},
+        {
+          "name": "etatRevetement",
+          "type": "string",
+          "label": "État du revêtement",
+          "values": "etat"
+        },
+        {"name": "largeurStat", "type": "number", "label": "PMR : largeur (m)"},
+        {"name": "longueurStat", "type": "number", "label": "PMR : longueur (m)"},
+        {
+          "name": "bandLatSecurite",
+          "type": "boolean",
+          "label": "PMR : bande latérale sécurisée"
+        },
+        {"name": "signalPMR", "type": "boolean", "label": "PMR : signalisation"},
+        {"name": "marquageSol", "type": "boolean", "label": "PMR : marquage au sol"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    },
+    {
+      "table": "espaces_verts",
+      "title": "Parterres et espaces verts",
+      "geometry": "PolygonZ",
+      "colour": "#7cb342",
+      "fields": [
+        {
+          "name": "type",
+          "type": "string",
+          "label": "Type",
+          "values": [
+            "Parterre",
+            "Massif planté",
+            "Pelouse",
+            "Pied d'arbre",
+            "Jardinière maçonnée",
+            "Autre"
+          ],
+          "required": true
+        },
+        {"name": "etat", "type": "string", "label": "État", "values": "etat"},
+        {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
+        {"name": "commentaire", "type": "string", "label": "Commentaire"}
+      ]
+    }
+  ]
+}

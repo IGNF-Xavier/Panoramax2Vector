@@ -11,6 +11,13 @@ from qgis.PyQt.QtGui import QIcon
 
 # project
 from panoramax.__about__ import __icon_path__, __version__
+from panoramax.processing.register_campaign import RegisterCampaignAlgorithm
+from panoramax.processing.calibrate_camera_height import (
+    CalibrateCameraHeightAlgorithm,
+)
+from panoramax.processing.create_layers import CreateLayersAlgorithm
+from panoramax.processing.geocode import GeocodeAlgorithm
+from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
 
 # ############################################################################
 # ########## Classes ###############
@@ -24,7 +31,11 @@ class PluginPanoramaxProvider(QgsProcessingProvider):
 
     def loadAlgorithms(self):
         """Loads all algorithms belonging to this provider."""
-        pass
+        self.addAlgorithm(CreateLayersAlgorithm())
+        self.addAlgorithm(LocateFromAimsAlgorithm())
+        self.addAlgorithm(GeocodeAlgorithm())
+        self.addAlgorithm(CalibrateCameraHeightAlgorithm())
+        self.addAlgorithm(RegisterCampaignAlgorithm())
 
     def id(self) -> str:
         """Unique provider id, used for identifying it. This string should be unique, \

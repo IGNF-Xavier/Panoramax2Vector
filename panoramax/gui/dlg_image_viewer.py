@@ -9,7 +9,9 @@ from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
     QDockWidget,
+    QFrame,
     QLabel,
+    QScrollArea,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -55,6 +57,13 @@ class DlgImageViewer(QDockWidget):
         self.digitizing_hint.setVisible(False)
         self.verticalLayout.insertWidget(0, self.digitizing_hint)
 
+        #: docked above or below the map: everything is laid out in width
+        self.wide = False
+        self._infos = None
+        self._margins = self.verticalLayout.contentsMargins()
+        self.image_frame.setMinimumSize(200, 180)
+        self.dockLocationChanged.connect(self.apply_dock_area)
+
     def embed_digitizing(self, panel, second_view) -> None:
         """Fold the digitizing workflow into this single panel.
 
@@ -92,34 +101,69 @@ class DlgImageViewer(QDockWidget):
         self.main_splitter = QSplitter(Qt.Orientation.Vertical)
         self.main_splitter.setChildrenCollapsible(False)
         self.main_splitter.addWidget(top)
-        self.main_splitter.addWidget(panel)
+        # the panel scrolls rather than forcing the window to grow
+        self.digitizing_scroll = QScrollArea()
+        self.digitizing_scroll.setWidgetResizable(True)
+        self.digitizing_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.digitizing_scroll.setWidget(panel)
+        self.main_splitter.addWidget(self.digitizing_scroll)
         self.main_splitter.setStretchFactor(0, 3)
         self.main_splitter.setStretchFactor(1, 2)
-        panel.setVisible(False)
+        self.digitizing_scroll.setVisible(False)
 
         self.verticalLayout.addWidget(self.main_splitter)
+
+    def apply_dock_area(self, area) -> None:
+        """Lay the panel out to suit where it is docked."""
+        if area == Qt.DockWidgetArea.NoDockWidgetArea:
+            return
+        self.wide = area in (
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            Qt.DockWidgetArea.TopDockWidgetArea,
+        )
+        if self.wide:
+            self.verticalLayout.setContentsMargins(6, 6, 6, 6)
+        else:
+            self.verticalLayout.setContentsMargins(self._margins)
+        if getattr(self, "main_splitter", None) is not None:
+            self.main_splitter.setOrientation(
+                Qt.Orientation.Horizontal if self.wide else Qt.Orientation.Vertical
+            )
+            self._share_space()
+        if self._infos:
+            self.set_content_infos(*self._infos)
+
+    def _share_space(self) -> None:
+        """Split the room between the pictures and the digitizing panel."""
+        if self.wide:
+            width = max(self.main_splitter.width(), 1200)
+            panel = max(420, int(width * 0.26))
+            self.main_splitter.setSizes([width - panel, panel])
+        else:
+            height = max(self.main_splitter.height(), 700)
+            self.main_splitter.setSizes([int(height * 0.6), int(height * 0.4)])
 
     def set_second_view_visible(self, visible: bool) -> None:
         """Show or hide the pinned picture beside the main one.
 
-        When shown, the main picture keeps two thirds of the width; the user
-        is free to drag the handle afterwards.
+        When it appears, both pictures get the same width; the user is free to
+        drag the handle afterwards.
         """
         if getattr(self, "second_view", None) is None:
             return
+        appearing = visible and not self.second_view.isVisibleTo(self)
         self.second_view.setVisible(visible)
-        if visible:
+        if appearing:
             width = max(self.view_splitter.width(), 600)
-            self.view_splitter.setSizes([int(width * 2 / 3), int(width / 3)])
+            self.view_splitter.setSizes([width // 2, width // 2])
 
     def set_digitizing_panel_visible(self, visible: bool) -> None:
         """Show or hide the lower digitizing pane."""
         if getattr(self, "digitizing_panel", None) is None:
             return
-        self.digitizing_panel.setVisible(visible)
+        self.digitizing_scroll.setVisible(visible)
         if visible:
-            height = max(self.main_splitter.height(), 700)
-            self.main_splitter.setSizes([int(height * 0.6), int(height * 0.4)])
+            self._share_space()
 
     def set_digitizing_hint(self, message):
         """Display (or hide) the digitizing instruction above the picture.
@@ -158,8 +202,27 @@ class DlgImageViewer(QDockWidget):
         :rtype: None
         """
 
+        self._infos = (picture_infos, pictures_count)
         item_rank = picture_infos.get_rank_in_sequence()
+        self.pano_widget.set_title(
+            self.tr("Photo {} / {}").format(item_rank, pictures_count)
+            if item_rank
+            else ""
+        )
         rank_str = f"({item_rank} / {pictures_count})" if item_rank else ""
+        if self.wide:
+            # one line: every pixel of height goes to the pictures
+            link = f"https://explore.panoramax.fr?pic={picture_infos.get_id()}"
+            parts = [
+                f"<a href='{link}'>{picture_infos.get_id()[:8]}</a> {rank_str}",
+                picture_infos.get_author(),
+                picture_infos.get_date(),
+                picture_infos.get_license(),
+                picture_infos.get_instance(),
+            ]
+            self.header_label.setText(" &middot; ".join(str(p) for p in parts if p))
+            self.header_label.setOpenExternalLinks(True)
+            return
 
         # HTML table with aligned columns: left-aligned labels, values aligned on longest label, centered block
         header_template = self.tr(

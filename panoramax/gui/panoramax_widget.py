@@ -1,5 +1,13 @@
-from qgis.PyQt.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from qgis.PyQt.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap
+from qgis.PyQt.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
+from qgis.PyQt.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QPainter,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from qgis.PyQt.QtWidgets import QApplication, QWidget
 
 from panoramax.logic.image_viewer import compute_center_x_for_heading
@@ -8,11 +16,31 @@ from panoramax.logic.photogrammetry import (
     elevation_to_pano_y,
     pixel_to_angles,
 )
+from panoramax.logic.tilt import camera_to_level, level_to_camera
 
 #: Floor for the click/drag threshold, in pixels. The real threshold follows
 #: the Qt setting, which is what every other application uses, so a click that
 #: drifts a little - trackpad, high DPI screen, hand-held mouse - stays a click.
 MIN_DRAG_THRESHOLD_PX = 10
+
+#: Elevations sampled to draw the epipolar guide: on a tilted picture a
+#: vertical line of the scene shows up as a curve.
+GUIDE_ELEVATIONS = tuple(range(-60, 61, 5))
+
+#: Horizontal field a view opens on, when its size allows it, and zoom limit.
+DEFAULT_VIEW_FIELD_DEG = 70.0
+MAX_ZOOM = 3.0
+ZOOM_STEP = 1.25
+
+#: Keys a picture answers to, once it has been clicked.
+KEY_COMMANDS = {
+    Qt.Key.Key_Left: "previous",
+    Qt.Key.Key_Right: "next",
+    Qt.Key.Key_Escape: "cancel",
+    Qt.Key.Key_Return: "finish",
+    Qt.Key.Key_Enter: "finish",
+    Qt.Key.Key_Backspace: "delete",
+}
 
 #: Colors used to draw the aims already performed.
 MARKER_COLORS = {
@@ -20,6 +48,7 @@ MARKER_COLORS = {
     "second": QColor(56, 142, 60),
     "apex": QColor(156, 39, 176),
     "vertex": QColor(30, 136, 229),
+    "expected": QColor(255, 214, 0),
 }
 
 
@@ -32,11 +61,20 @@ class PanoramaxWidget(QWidget):
     # signal emitted when the user aims at a point: (azimuth, elevation)
     aimed = pyqtSignal(float, float)
 
+    #: a key of ``KEY_COMMANDS`` was pressed on the picture
+    command = pyqtSignal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(250)
-        self.setMinimumWidth(400)
+        # two of these sit side by side in a panel docked under the map
+        self.setMinimumHeight(180)
+        self.setMinimumWidth(260)
         self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        #: horizontal field chosen with the wheel, ``None`` until then
+        self.view_field = None
+        #: what the picture is, written in its corner
+        self.title = ""
         self.source = None
         self.pano = None
         self.center = None
@@ -49,6 +87,8 @@ class PanoramaxWidget(QWidget):
         self.heading_offset = 0.0
         self.field_of_view = None
         self.is_360 = True
+        #: (pitch, roll) of the camera, in degrees
+        self.tilt = (0.0, 0.0)
 
         # digitizing overlay
         self.aiming_enabled = False
@@ -75,9 +115,126 @@ class PanoramaxWidget(QWidget):
             qp.drawPixmap(w, 0, self.source)
         qp.end()
         self.center = QPointF(self.pano.rect().center())
-        self.sourceRect = QRect(0, 0, self.width(), self.height())
+        self.sourceRect = QRect()
+        self._apply_zoom()
+        self.update()
+
+    def set_title(self, title: str) -> None:
+        """Say which picture this is, in the corner of the view."""
+        self.title = title or ""
+        self.update()
+
+    # ------------------------------------------------------------------
+    # Zoom
+    # ------------------------------------------------------------------
+
+    @property
+    def zoom(self) -> float:
+        """Widget pixels per picture pixel."""
+        if self.source is None:
+            return 1.0
+        width = self.source.width()
+        height = self.source.height()
+        field = self.view_field or DEFAULT_VIEW_FIELD_DEG
+        zoom = self.width() / (width * field / self.field_of_view)
+        if self.view_field is None:
+            zoom = min(zoom, 1.0)  # never enlarge a small picture on opening
+        # the view never shows more than one picture, in either direction
+        lowest = max(self.width() / width, self.height() / height)
+        return max(lowest, min(zoom, max(MAX_ZOOM, lowest)))
+
+    def _apply_zoom(self) -> None:
+        """Size the part of the picture on screen, and keep it inside."""
+        if self.center is None:
+            return
+        zoom = self.zoom
+        self.sourceRect.setSize(
+            QSize(round(self.width() / zoom), round(self.height() / zoom))
+        )
         self.sourceRect.moveCenter(self.center.toPoint())
         self.update()
+
+    def zoom_by(self, factor: float, anchor: QPointF | None = None) -> None:
+        """Zoom in (factor > 1) or out, keeping the anchored point in place."""
+        if self.source is None or self.center is None:
+            return
+        anchor = anchor or QPointF(self.width() / 2, self.height() / 2)
+        before = self.widget_to_pano(anchor)
+        field = self.sourceRect.width() / self.source.width() * self.field_of_view
+        self.view_field = field / factor
+        self._apply_zoom()
+        # remember what is really shown: the limits may have stopped the zoom
+        self.view_field = (
+            self.sourceRect.width() / self.source.width() * self.field_of_view
+        )
+        after = self.widget_to_pano(anchor)
+        if before is not None and after is not None:
+            self.moveCenter(before.x() - after.x(), before.y() - after.y())
+
+    def wheelEvent(self, event) -> None:
+        steps = event.angleDelta().y() / 120.0
+        if steps and self.source is not None:
+            self.zoom_by(ZOOM_STEP**steps, event.position())
+            event.accept()
+
+    # ------------------------------------------------------------------
+    # Keyboard
+    # ------------------------------------------------------------------
+
+    def event(self, event) -> bool:
+        # claim the keys before the shortcuts of the main window take them
+        if event.type() == QEvent.Type.ShortcutOverride and event.key() in KEY_COMMANDS:
+            event.accept()
+            return True
+        return super().event(event)
+
+    def keyPressEvent(self, event) -> None:
+        command = KEY_COMMANDS.get(event.key())
+        if command:
+            self.command.emit(command)
+            return
+        if event.text() in ("+", "-"):
+            self.zoom_by(ZOOM_STEP if event.text() == "+" else 1 / ZOOM_STEP)
+            return
+        super().keyPressEvent(event)
+
+    def clear_picture(self) -> None:
+        """Show nothing until the next picture is set."""
+        self.source = None
+        self.pano = None
+        self.center = None
+        self.clear_overlay()
+
+    def centre_azimuth(self) -> float | None:
+        """Azimuth at the centre of the view, as ``center_on_heading`` takes it."""
+        if self.source is None or self.center is None:
+            return None
+        width = self.source.width()
+        angle = (self.center.x() - width * 1.5) / width * self.field_of_view
+        return (self.initial_heading + angle) % 360.0
+
+    def center_on_direction(self, azimuth: float, elevation: float | None) -> None:
+        """Turn the view towards a direction of the world.
+
+        :param elevation: ``None`` keeps the current height of the view
+        """
+        if self.source is None or self.center is None:
+            return
+        seen_azimuth, seen_elevation = self._as_seen(azimuth, elevation or 0.0)
+        width = self.source.width()
+        pano_x = azimuth_to_pano_x(
+            seen_azimuth, width, self.field_of_view, self.aiming_heading
+        )
+        pano_y = self.center.y()
+        if elevation is not None:
+            pano_y = elevation_to_pano_y(
+                seen_elevation,
+                width,
+                self.source.height(),
+                self.field_of_view,
+                pano_x,
+            )
+        self.moveCenter(pano_x - self.center.x(), pano_y - self.center.y())
 
     def moveCenter(self, dx, dy):
         """
@@ -94,7 +251,7 @@ class PanoramaxWidget(QWidget):
         self.center += QPointF(dx, dy)
 
         min_y = self.sourceRect.height() * 0.5
-        max_y = self.source.height() - self.height() * 0.5
+        max_y = self.source.height() - self.sourceRect.height() * 0.5
         if self.center.y() < min_y:
             self.center.setY(int(min_y))
         elif self.center.y() > max_y:
@@ -139,6 +296,12 @@ class PanoramaxWidget(QWidget):
         """Set the correction applied to the picture azimuth."""
         self.heading_offset = float(offset or 0.0)
         self.update()
+
+    def set_tilt(self, pitch: float, roll: float) -> None:
+        """Set the attitude of the camera that took the picture."""
+        if (pitch, roll) != self.tilt:
+            self.tilt = (pitch, roll)
+            self.update()
 
     def set_aiming_enabled(self, enabled: bool) -> None:
         """Turn the aiming mode on or off.
@@ -209,7 +372,7 @@ class PanoramaxWidget(QWidget):
         pano_pos = self.widget_to_pano(pos)
         if pano_pos is None or self.source is None:
             return None
-        return pixel_to_angles(
+        azimuth, elevation = pixel_to_angles(
             pano_pos.x(),
             pano_pos.y(),
             self.source.width(),
@@ -217,6 +380,17 @@ class PanoramaxWidget(QWidget):
             self.field_of_view,
             self.aiming_heading,
         )
+        offset, elevation = camera_to_level(
+            azimuth - self.aiming_heading, elevation, *self.tilt
+        )
+        return (self.aiming_heading + offset) % 360.0, elevation
+
+    def _as_seen(self, azimuth: float, elevation: float) -> tuple[float, float]:
+        """Where a direction of the world shows up in the picture."""
+        offset, elevation = level_to_camera(
+            azimuth - self.aiming_heading, elevation, *self.tilt
+        )
+        return (self.aiming_heading + offset) % 360.0, elevation
 
     def _pano_x_candidates(self, azimuth: float):
         """Every horizontal position matching an azimuth in the tripled pixmap."""
@@ -244,6 +418,7 @@ class PanoramaxWidget(QWidget):
         return max(QApplication.startDragDistance(), MIN_DRAG_THRESHOLD_PX)
 
     def mousePressEvent(self, event):
+        self.setFocus()
         if event.button() == Qt.MouseButton.LeftButton:
             self.mousePos = event.pos()
             self._press_pos = event.pos()
@@ -271,7 +446,8 @@ class PanoramaxWidget(QWidget):
 
         delta = event.pos() - self.mousePos
 
-        self.moveCenter(-delta.x(), -delta.y())
+        ratio = self.sourceRect.width() / max(1, self.width())
+        self.moveCenter(-delta.x() * ratio, -delta.y() * ratio)
         self.mousePos = event.pos()
 
     def mouseReleaseEvent(self, event):
@@ -307,6 +483,52 @@ class PanoramaxWidget(QWidget):
             self._paint_epipolar_guide(qp)
         if self._aim_markers:
             self._paint_markers(qp)
+        if self.title:
+            self._paint_title(qp)
+
+    def _paint_title(self, qp: QPainter) -> None:
+        """Label of the picture, bottom left, out of the way of the guide."""
+        metrics = qp.fontMetrics()
+        box = QRectF(
+            6,
+            self.height() - metrics.height() - 12,
+            metrics.horizontalAdvance(self.title) + 14,
+            metrics.height() + 6,
+        )
+        qp.setPen(Qt.PenStyle.NoPen)
+        qp.setBrush(QBrush(QColor(20, 32, 46, 200)))
+        qp.drawRoundedRect(box, 4, 4)
+        qp.setPen(QColor(255, 255, 255))
+        qp.drawText(box, Qt.AlignmentFlag.AlignCenter, self.title)
+
+    def _guide_line(self, azimuth: float, shift: float, reference: float) -> list:
+        """Widget positions of a vertical line of the scene, bottom to top.
+
+        :param azimuth: azimuth of the line, in degrees
+        :param shift: which copy of the tripled picture to draw on
+        :param reference: horizontal position the line is unwrapped against
+        """
+        width = self.source.width()
+        line = []
+        for elevation in GUIDE_ELEVATIONS:
+            seen_azimuth, seen_elevation = self._as_seen(azimuth, elevation)
+            pano_x = azimuth_to_pano_x(
+                seen_azimuth, width, self.field_of_view, self.aiming_heading
+            )
+            if self.is_360:
+                pano_x += round((reference - pano_x) / width) * width
+            pano_y = elevation_to_pano_y(
+                seen_elevation,
+                width,
+                self.source.height(),
+                self.field_of_view,
+                pano_x,
+            )
+            position = self.pano_to_widget(pano_x + shift, pano_y)
+            if position is None:
+                return []
+            line.append(position)
+        return line
 
     def _paint_epipolar_guide(self, qp: QPainter) -> None:
         """Shade the area where the aimed object must lie, graduated by distance.
@@ -319,54 +541,46 @@ class PanoramaxWidget(QWidget):
         if self.source is None or len(self._epipolar_samples) < 2:
             return
         width = self.source.width()
-        scale = self.field_of_view / float(width)
-        reference = self._epipolar_samples[0][1]
-        base = azimuth_to_pano_x(
-            reference, width, self.field_of_view, self.aiming_heading
+        reference = azimuth_to_pano_x(
+            self._as_seen(self._epipolar_samples[0][1], 0.0)[0],
+            width,
+            self.field_of_view,
+            self.aiming_heading,
         )
-        positions = []
-        for distance, azimuth in self._epipolar_samples:
-            offset = (azimuth - reference + 180.0) % 360.0 - 180.0
-            positions.append((distance, base + offset / scale))
-
-        left = min(position for _, position in positions)
-        right = max(position for _, position in positions)
-        if right - left > width:
-            return
 
         qp.save()
+        qp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         font = QFont(qp.font())
         font.setPointSizeF(max(7.0, font.pointSizeF() - 1))
         qp.setFont(font)
         shifts = [-width, 0, width] if self.is_360 else [0]
+        #: width of a full turn, in widget pixels
+        turn = width * self.width() / max(1, self.sourceRect.width())
         for shift in shifts:
-            top_left = self.pano_to_widget(left + shift, self.sourceRect.top())
-            bottom_right = self.pano_to_widget(right + shift, self.sourceRect.bottom())
-            if top_left is None or bottom_right is None:
+            lines = [
+                (distance, self._guide_line(azimuth, shift, reference))
+                for distance, azimuth in self._epipolar_samples
+            ]
+            if any(not line for _, line in lines):
                 continue
-            rect = QRectF(
-                top_left.x(),
-                0.0,
-                max(2.0, bottom_right.x() - top_left.x()),
-                float(self.height()),
-            )
-            if rect.right() < 0 or rect.left() > self.width():
+            middle = len(GUIDE_ELEVATIONS) // 2
+            left = min((line for _, line in lines), key=lambda line: line[middle].x())
+            right = max((line for _, line in lines), key=lambda line: line[middle].x())
+            if right[middle].x() - left[middle].x() > turn:
+                continue
+            if right[middle].x() < -40 or left[middle].x() > self.width() + 40:
                 continue
             qp.setPen(QPen(QColor(245, 124, 0, 170), 1, Qt.PenStyle.DashLine))
             qp.setBrush(QBrush(QColor(245, 124, 0, 35)))
-            qp.drawRect(rect)
+            qp.drawPolygon(QPolygonF(left + right[::-1]))
 
             # distance graduations
-            for distance, position in positions:
-                point = self.pano_to_widget(position + shift, 0)
-                if point is None or not (-20 < point.x() < self.width() + 20):
+            for distance, line in lines:
+                qp.setPen(QPen(QColor(245, 124, 0, 110), 1))
+                qp.drawPolyline(QPolygonF(line))
+                point = line[middle]
+                if not -20 < point.x() < self.width() + 20:
                     continue
-                qp.setPen(QPen(QColor(245, 124, 0, 200), 1))
-                qp.drawLine(QPointF(point.x(), 0.0), QPointF(point.x(), 10.0))
-                qp.drawLine(
-                    QPointF(point.x(), self.height() - 10.0),
-                    QPointF(point.x(), float(self.height())),
-                )
                 label = f"{distance:g}m"
                 qp.setPen(QPen(QColor(255, 255, 255), 3))
                 qp.drawText(QPointF(point.x() + 2, 22), label)
@@ -385,7 +599,8 @@ class PanoramaxWidget(QWidget):
         qp.setFont(font)
 
         for marker in self._aim_markers:
-            azimuth, elevation, role = marker[0], marker[1], marker[2]
+            role = marker[2]
+            azimuth, elevation = self._as_seen(marker[0], marker[1])
             label = marker[3] if len(marker) > 3 else ""
             color = MARKER_COLORS.get(role, MARKER_COLORS["vertex"])
             for pano_x in self._pano_x_candidates(azimuth):
@@ -401,12 +616,30 @@ class PanoramaxWidget(QWidget):
                     continue
                 if not (-40 < position.x() < self.width() + 40):
                     continue
-                self._draw_crosshair(qp, position, color, label)
+                self._draw_crosshair(qp, position, color, label, role == "expected")
         qp.restore()
 
     @staticmethod
-    def _draw_crosshair(qp: QPainter, position: QPointF, color: QColor, label: str):
-        """Draw a single aim marker."""
+    def _draw_crosshair(
+        qp: QPainter,
+        position: QPointF,
+        color: QColor,
+        label: str,
+        proposal: bool = False,
+    ):
+        """Draw a single aim marker, or a wider dashed one for a proposal."""
+        if proposal:
+            radius = 15.0
+            qp.setPen(QPen(QColor(0, 0, 0, 170), 4))
+            qp.drawEllipse(position, radius, radius)
+            qp.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
+            qp.drawEllipse(position, radius, radius)
+            qp.drawPoint(position)
+            qp.setPen(QPen(QColor(0, 0, 0), 3))
+            qp.drawText(QPointF(position.x() + radius + 4, position.y() + 4), label)
+            qp.setPen(QPen(color, 1))
+            qp.drawText(QPointF(position.x() + radius + 4, position.y() + 4), label)
+            return
         radius = 9.0
         qp.setPen(QPen(QColor(255, 255, 255, 200), 3))
         qp.drawEllipse(position, radius, radius)
@@ -437,8 +670,7 @@ class PanoramaxWidget(QWidget):
     def resizeEvent(self, event):
         if self.center is None or self.pano is None:
             return
-        self.sourceRect.setSize(self.size())
-        self.sourceRect.moveCenter(self.center.toPoint())
+        self._apply_zoom()
 
     def center_on_heading(self, heading):
         """Center the panoramic image on a given heading."""

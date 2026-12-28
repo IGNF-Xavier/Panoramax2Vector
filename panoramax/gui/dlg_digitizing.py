@@ -19,11 +19,14 @@ from qgis.PyQt.QtGui import QBrush, QColor
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QGridLayout,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMenu,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -31,9 +34,18 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax.logic.data_model import user_models
 from panoramax.logic.digitizing import DigitizingSession, SessionState
+from panoramax.logic.photogrammetry import is_camera_height_plausible
 
 WGS84 = "EPSG:4326"
+
+#: The one action that moves the capture forward stands out.
+PRIMARY_STYLE = (
+    "QPushButton:enabled {background-color: #1f4e8c; color: white; border: none; "
+    "border-radius: 4px; padding: 3px; font-weight: bold;}"
+    "QPushButton:enabled:hover {background-color: #2a62ab;}"
+)
 
 BANNER_STYLE_INFO = (
     "QLabel {background-color: #e3f2fd; color: #0d47a1; border: 1px solid "
@@ -64,7 +76,24 @@ class DlgDigitizing(QWidget):
     unpinRequested = pyqtSignal()
     refineRequested = pyqtSignal()
     cancelRequested = pyqtSignal()
+    useHeightRequested = pyqtSignal()
+    restoreHeightRequested = pyqtSignal()
+    referenceChanged = pyqtSignal()
+    objectMeasureRequested = pyqtSignal()
+    calibrateRequested = pyqtSignal()
+    calibrationApplied = pyqtSignal()
+    calibrationCancelled = pyqtSignal()
+    helpRequested = pyqtSignal()
+    calibrationPostponed = pyqtSignal()
+    modelsRequested = pyqtSignal()
     settingsChanged = pyqtSignal()
+    modelRequested = pyqtSignal(str)  # bundled key, empty for a file
+    suggestedViewRequested = pyqtSignal()
+    saveFormRequested = pyqtSignal()
+    topRequested = pyqtSignal()
+    checkRequested = pyqtSignal()
+    uncheckRequested = pyqtSignal()
+    closeFormRequested = pyqtSignal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -76,9 +105,45 @@ class DlgDigitizing(QWidget):
     # ------------------------------------------------------------------
 
     def _build_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        # the panel shows either the capture controls or the form of the object
+        self.capture_box = QWidget()
+        outer.addWidget(self.capture_box)
+        layout = QVBoxLayout(self.capture_box)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
+
+        # -- asked when the pictures of a new campaign come on screen
+        self.campaign_box = QWidget()
+        self.campaign_box.setObjectName("campaign")
+        self.campaign_box.setStyleSheet(
+            "QWidget#campaign {background: #fff3e0; border: 1px solid #fb8c00;"
+            " border-radius: 4px;}"
+        )
+        self.campaign_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        question = QVBoxLayout(self.campaign_box)
+        self.lbl_campaign = QLabel()
+        self.lbl_campaign.setWordWrap(True)
+        self.lbl_campaign.setStyleSheet("QLabel {color: #6d3200;}")
+        question.addWidget(self.lbl_campaign)
+        answers = QHBoxLayout()
+        self.btn_campaign_calibrate = QPushButton(self.tr("Calibrate now"))
+        self.btn_campaign_calibrate.clicked.connect(self.calibrateRequested)
+        self.btn_campaign_later = QPushButton(self.tr("Later"))
+        self.btn_campaign_later.clicked.connect(self.calibrationPostponed)
+        answers.addWidget(self.btn_campaign_calibrate, 1)
+        answers.addWidget(self.btn_campaign_later)
+        question.addLayout(answers)
+        self.campaign_box.setVisible(False)
+        layout.addWidget(self.campaign_box)
+
+        self.btn_help = QPushButton(self.tr("Getting started and settings"))
+        self.btn_help.setFlat(True)
+        self.btn_help.setStyleSheet("QPushButton {color: #1f4e8c; text-align: left;}")
+        self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self.btn_help)
 
         # -- target layer
         form = QFormLayout()
@@ -113,6 +178,72 @@ class DlgDigitizing(QWidget):
         self.lbl_layer_info = QLabel()
         self.lbl_layer_info.setWordWrap(True)
         form.addRow("", self.lbl_layer_info)
+
+        self.btn_model = QPushButton(self.tr("Create capture layers"))
+        self.btn_model.setToolTip(
+            self.tr(
+                "Create a GeoPackage with ready-to-use layers, from a data model. "
+                "On an existing file, what is missing is added and nothing removed."
+            )
+        )
+        self.model_menu = QMenu(self.btn_model)
+        self.model_menu.aboutToShow.connect(self._fill_model_menu)
+        self.btn_model.setMenu(self.model_menu)
+        self._fill_model_menu()
+        form.addRow(self.btn_model)
+
+        self.chk_single = QCheckBox(self.tr("Single aim (object foot on the ground)"))
+        self.chk_single.setToolTip(
+            self.tr(
+                "Locate a point from one aim at the foot of the object, using "
+                "the camera height and the terrain model. Reliable for close "
+                "objects only."
+            )
+        )
+        form.addRow(self.chk_single)
+        self.chk_pair = QCheckBox(self.tr("Next picture alongside"))
+        self.chk_pair.setChecked(True)
+        self.chk_pair.setToolTip(
+            self.tr(
+                "Show two consecutive pictures of the sequence. The arrows move "
+                "both by one, and each keeps the aims taken in it."
+            )
+        )
+        form.addRow(self.chk_pair)
+
+        # the height is a proposal: always in sight, and free to be replaced
+        height_row = QHBoxLayout()
+        self.spin_camera_height = QDoubleSpinBox()
+        self.spin_camera_height.setRange(0.5, 5.0)
+        self.spin_camera_height.setDecimals(2)
+        self.spin_camera_height.setSingleStep(0.05)
+        self.spin_camera_height.setValue(2.0)
+        self.spin_camera_height.setSuffix(" m")
+        self.spin_camera_height.setKeyboardTracking(False)  # not at every digit
+        self.spin_camera_height.setToolTip(
+            self.tr(
+                "Height of the camera above the ground, used by single aims. Type "
+                "your own value to replace the calibrated or proposed one. "
+                "Remembered for each camera, author and day."
+            )
+        )
+        self.btn_calibrate = QPushButton(self.tr("Calibrate..."))
+        self.btn_calibrate.setToolTip(
+            self.tr(
+                "Deduce the camera height from the width of crossing stripes, "
+                "painted 0.50 m wide, or from the height of an object you measured."
+            )
+        )
+        height_row.addWidget(self.spin_camera_height, 1)
+        height_row.addWidget(self.btn_calibrate)
+        form.addRow(self.tr("Camera height"), height_row)
+        self.lbl_height = QLabel()
+        self.lbl_height.setWordWrap(True)
+        form.addRow("", self.lbl_height)
+        self.btn_restore_height = QPushButton()
+        self.btn_restore_height.setVisible(False)
+        self.btn_restore_height.clicked.connect(self.restoreHeightRequested)
+        form.addRow("", self.btn_restore_height)
         layout.addLayout(form)
 
         # -- everything below is optional: keep it folded away by default
@@ -129,6 +260,15 @@ class DlgDigitizing(QWidget):
             )
         )
         form.addRow(self.chk_height)
+
+        self.chk_third = QCheckBox(self.tr("Three aims per point (check)"))
+        self.chk_third.setToolTip(
+            self.tr(
+                "Two aims always cross somewhere: only a third one shows that one of "
+                "them is wrong. After the second aim, a third one is asked for."
+            )
+        )
+        form.addRow(self.chk_third)
 
         self.cbo_height_field = QgsFieldComboBox()
         self.cbo_height_field.setFilters(QgsFieldProxyModel.Filter.Numeric)
@@ -162,6 +302,61 @@ class DlgDigitizing(QWidget):
             )
         )
         form.addRow(self.tr("Elevation model"), self.cbo_dem)
+
+        self.chk_terrain = QCheckBox(
+            self.tr("IGN terrain altitude (LiDAR HD, RGE ALTI)")
+        )
+        self.chk_terrain.setChecked(True)
+        self.chk_terrain.setToolTip(
+            self.tr(
+                "When no elevation raster is selected above, ask the French "
+                "Géoplateforme for the ground altitude. The positions of the "
+                "objects and shots are sent to data.geopf.fr."
+            )
+        )
+        form.addRow(self.chk_terrain)
+
+        self.chk_tilt = QCheckBox(self.tr("Correct camera tilt"))
+        self.chk_tilt.setChecked(True)
+        self.chk_tilt.setToolTip(
+            self.tr(
+                "Use the pitch and roll declared by the picture. Untick if a "
+                "camera declares a tilt its pictures no longer have."
+            )
+        )
+        form.addRow(self.chk_tilt)
+
+        self.chk_autosave = QCheckBox(
+            self.tr("Open the form as soon as a point is reliable")
+        )
+        self.chk_autosave.setChecked(True)
+        self.chk_autosave.setToolTip(
+            self.tr(
+                "On a point layer, go straight to the form of the object. An "
+                "unreliable point always waits for you."
+            )
+        )
+        form.addRow(self.chk_autosave)
+
+        self.chk_geocode = QCheckBox(self.tr("Address and municipality (IGN)"))
+        self.chk_geocode.setChecked(True)
+        self.chk_geocode.setToolTip(
+            self.tr(
+                "Fill the address, postcode, INSEE code and municipality fields of "
+                "the layer from the Géoplateforme reverse geocoder. The position of "
+                "the object is sent to data.geopf.fr."
+            )
+        )
+        form.addRow(self.chk_geocode)
+
+        self.btn_use_height = QPushButton(self.tr("Use last vertex"))
+        self.btn_use_height.setToolTip(
+            self.tr(
+                "Take the height deduced from the last vertex located with two "
+                "aims. Only if both aims were on the object foot."
+            )
+        )
+        form.addRow(self.tr("Camera height"), self.btn_use_height)
 
         self.spin_heading = QDoubleSpinBox()
         self.spin_heading.setRange(-180.0, 180.0)
@@ -232,7 +427,7 @@ class DlgDigitizing(QWidget):
             QHeaderView.ResizeMode.ResizeToContents
         )
         self.tbl_vertices.setMaximumHeight(90)
-        layout.addWidget(self.tbl_vertices, 1)
+        layout.addWidget(self.tbl_vertices)
 
         # -- buttons
         buttons = QGridLayout()
@@ -241,8 +436,8 @@ class DlgDigitizing(QWidget):
         self.btn_remove = QPushButton(self.tr("Delete vertex"))
         self.btn_finish = QPushButton(self.tr("Finish and fill the form"))
         self.btn_cancel = QPushButton(self.tr("Abort"))
-        self.btn_pin = QPushButton(self.tr("Pin 2nd view"))
-        self.btn_refine = QPushButton(self.tr("Add an aim to last vertex"))
+        self.btn_pin = QPushButton(self.tr("Pin this picture"))
+        self.btn_refine = QPushButton(self.tr("Aim again at the last point"))
         self.btn_refine.setToolTip(
             self.tr(
                 "Aim at the same vertex from one more picture. Three or more "
@@ -250,8 +445,8 @@ class DlgDigitizing(QWidget):
                 "does not agree with the others."
             )
         )
-        self.btn_unpin = QPushButton(self.tr("Close 2nd view"))
-        self.btn_unpin.setToolTip(self.tr("Hide the pinned picture."))
+        self.btn_unpin = QPushButton(self.tr("Unpin"))
+        self.btn_unpin.setToolTip(self.tr("Forget the pinned picture."))
         self.btn_pin.setToolTip(
             self.tr(
                 "Freeze the picture on screen in a separate panel. The main "
@@ -259,17 +454,169 @@ class DlgDigitizing(QWidget):
                 "that are far apart or in different sequences."
             )
         )
-        buttons.addWidget(self.btn_start, 0, 0)
-        buttons.addWidget(self.btn_undo, 0, 1)
-        buttons.addWidget(self.btn_remove, 1, 0)
-        buttons.addWidget(self.btn_cancel, 1, 1)
-        buttons.addWidget(self.btn_refine, 2, 0, 1, 2)
-        buttons.addWidget(self.btn_pin, 3, 0)
-        buttons.addWidget(self.btn_unpin, 3, 1)
-        buttons.addWidget(self.btn_finish, 4, 0, 1, 2)
+        # only the buttons that apply are shown, the main one first
+        self.btn_start.setStyleSheet(PRIMARY_STYLE)
+        self.btn_finish.setStyleSheet(PRIMARY_STYLE)
+        self.btn_start.setMinimumHeight(30)
+        self.btn_finish.setMinimumHeight(30)
+        self.btn_suggested = QPushButton()
+        self.btn_suggested.setStyleSheet(PRIMARY_STYLE)
+        self.btn_suggested.setMinimumHeight(30)
+        self.btn_suggested.setToolTip(
+            self.tr(
+                "Show, beside the picture of the first aim, a shot well placed for "
+                "the second one. The green squares on the map locate them."
+            )
+        )
+        self.btn_suggested.setVisible(False)
+        buttons.addWidget(self.btn_suggested, 6, 0, 1, 2)
+        buttons.addWidget(self.btn_start, 0, 0, 1, 2)
+        buttons.addWidget(self.btn_finish, 1, 0, 1, 2)
+        buttons.addWidget(self.btn_undo, 2, 0, 1, 2)
+        buttons.addWidget(self.btn_refine, 3, 0, 1, 2)
+        # side by side, or the whole width for whichever is shown alone
+        row = QHBoxLayout()
+        row.addWidget(self.btn_remove)
+        row.addWidget(self.btn_cancel)
+        buttons.addLayout(row, 4, 0, 1, 2)
+        buttons.addWidget(self.btn_pin, 5, 0, 1, 2)
+        buttons.addWidget(self.btn_unpin, 5, 0, 1, 2)
+        self.btn_unpin.setVisible(False)
         layout.addLayout(buttons)
 
+        self.lbl_keys = QLabel(
+            self.tr(
+                "In a picture: wheel to zoom, \u2190 \u2192 to move along, Esc "
+                "cancels the aim, Enter finishes, Backspace deletes a vertex."
+            )
+        )
+        self.lbl_keys.setWordWrap(True)
+        self.lbl_keys.setStyleSheet("QLabel {color: #757575;}")
+        layout.addWidget(self.lbl_keys)
+        layout.addStretch(1)
+
+        # -- form of the captured object, in place of the controls
+        self.form_box = QWidget()
+        self.form_box.setVisible(False)
+        outer.addWidget(self.form_box)
+        form_layout = QVBoxLayout(self.form_box)
+        form_layout.setContentsMargins(6, 6, 6, 6)
+        self.lbl_form = QLabel()
+        self.lbl_form.setStyleSheet("QLabel {font-weight: bold;}")
+        form_layout.addWidget(self.lbl_form)
+        self.lbl_form_error = QLabel()
+        self.lbl_form_error.setWordWrap(True)
+        self.lbl_form_error.setStyleSheet(BANNER_STYLE_ERROR)
+        self.lbl_form_error.setVisible(False)
+        form_layout.addWidget(self.lbl_form_error)
+        row = QHBoxLayout()
+        self.btn_save = QPushButton(self.tr("Save the object"))
+        self.btn_save.setStyleSheet(PRIMARY_STYLE)
+        self.btn_save.setMinimumHeight(30)
+        self.btn_back = QPushButton(self.tr("Back to the capture"))
+        row.addWidget(self.btn_save, 2)
+        row.addWidget(self.btn_back, 1)
+        form_layout.addLayout(row)
+        self.btn_top = QPushButton(self.tr("Measure the height (aim at the top)"))
+        self.btn_top.setToolTip(
+            self.tr(
+                "Then aim at the top of the object, in the picture where you aimed "
+                "at its foot: the height is written in the form."
+            )
+        )
+        self.btn_top.setVisible(False)
+        form_layout.addWidget(self.btn_top)
+        checks = QHBoxLayout()
+        self.btn_check = QPushButton(self.tr("Aim again at the same object"))
+        self.btn_check.setToolTip(
+            self.tr(
+                "Aim once more from another picture, as many times as wanted: the "
+                "position is adjusted on every aim, and a wrong one shows."
+            )
+        )
+        self.btn_uncheck = QPushButton(self.tr("Remove the last aim"))
+        checks.addWidget(self.btn_check, 1)
+        checks.addWidget(self.btn_uncheck)
+        form_layout.addLayout(checks)
+        self.lbl_aims = QLabel()
+        self.lbl_aims.setWordWrap(True)
+        form_layout.addWidget(self.lbl_aims)
+        self.form_holder = QVBoxLayout()
+        form_layout.addLayout(self.form_holder, 1)
+        self._form = None
+
+        # -- camera height calibration, in place of the controls while it runs
+        self.calibration_box = QWidget()
+        self.calibration_box.setVisible(False)
+        box = QVBoxLayout(self.calibration_box)
+        box.setContentsMargins(6, 6, 6, 6)
+        self.lbl_steps = QLabel()
+        self.lbl_steps.setWordWrap(True)
+        self.lbl_steps.setStyleSheet(BANNER_STYLE_WARNING)
+        box.addWidget(self.lbl_steps)
+        self.cbo_reference = QComboBox()
+        self.cbo_reference.addItem(self.tr("Pedestrian crossing stripe (width)"))
+        self.cbo_reference.addItem(self.tr("Object of known height"))
+        box.addWidget(self.cbo_reference)
+        self.width_box = QWidget()
+        width_row = QHBoxLayout(self.width_box)
+        width_row.setContentsMargins(0, 0, 0, 0)
+        width_row.addWidget(QLabel(self.tr("Real width")))
+        self.spin_width = QDoubleSpinBox()
+        self.spin_width.setRange(0.05, 50.0)
+        self.spin_width.setSingleStep(0.05)
+        self.spin_width.setValue(0.5)
+        self.spin_width.setSuffix(" m")
+        width_row.addWidget(self.spin_width, 1)
+        box.addWidget(self.width_box)
+        self.object_box = QWidget()
+        object_row = QHBoxLayout(self.object_box)
+        object_row.setContentsMargins(0, 0, 0, 0)
+        object_row.addWidget(QLabel(self.tr("Real height")))
+        self.spin_object_height = QDoubleSpinBox()
+        self.spin_object_height.setRange(0.1, 15.0)
+        self.spin_object_height.setDecimals(2)
+        self.spin_object_height.setSingleStep(0.05)
+        self.spin_object_height.setValue(1.0)
+        self.spin_object_height.setSuffix(" m")
+        object_row.addWidget(self.spin_object_height, 1)
+        self.btn_add_object = QPushButton(self.tr("Add the measure"))
+        object_row.addWidget(self.btn_add_object)
+        self.object_box.setVisible(False)
+        box.addWidget(self.object_box)
+        self.lbl_advice = QLabel()
+        self.lbl_advice.setWordWrap(True)
+        self.lbl_advice.setStyleSheet("QLabel {color: #757575;}")
+        box.addWidget(self.lbl_advice)
+        self._show_reference()
+        self.cbo_reference.currentIndexChanged.connect(self._show_reference)
+        self.cbo_reference.currentIndexChanged.connect(
+            lambda _: self.referenceChanged.emit()
+        )
+        self.btn_add_object.clicked.connect(self.objectMeasureRequested)
+        self.lbl_measures = QLabel()
+        self.lbl_measures.setWordWrap(True)
+        box.addWidget(self.lbl_measures)
+        row = QHBoxLayout()
+        self.btn_apply_height = QPushButton(self.tr("Use this height"))
+        self.btn_apply_height.setStyleSheet(PRIMARY_STYLE)
+        self.btn_apply_height.setMinimumHeight(30)
+        self.btn_stop_calibration = QPushButton(self.tr("Cancel"))
+        row.addWidget(self.btn_apply_height, 2)
+        row.addWidget(self.btn_stop_calibration, 1)
+        box.addLayout(row)
+        box.addStretch(1)
+        outer.addWidget(self.calibration_box)
+
         # -- wiring
+        self.btn_save.clicked.connect(self.saveFormRequested)
+        self.btn_back.clicked.connect(self.closeFormRequested)
+        self.btn_top.clicked.connect(self.topRequested)
+        self.btn_check.clicked.connect(self.checkRequested)
+        self.btn_uncheck.clicked.connect(self.uncheckRequested)
+        self.chk_third.toggled.connect(self.settingsChanged)
+        self.chk_autosave.toggled.connect(self.settingsChanged)
+        self.chk_geocode.toggled.connect(self.settingsChanged)
         self.btn_start.clicked.connect(self.startRequested)
         self.btn_undo.clicked.connect(self.undoRequested)
         self.btn_remove.clicked.connect(self.removeVertexRequested)
@@ -277,7 +624,18 @@ class DlgDigitizing(QWidget):
         self.btn_cancel.clicked.connect(self.cancelRequested)
         self.btn_pin.clicked.connect(self.pinRequested)
         self.btn_unpin.clicked.connect(self.unpinRequested)
+        self.btn_suggested.clicked.connect(self.suggestedViewRequested)
         self.btn_refine.clicked.connect(self.refineRequested)
+        self.chk_single.toggled.connect(self.settingsChanged)
+        self.chk_pair.toggled.connect(self.settingsChanged)
+        self.chk_terrain.toggled.connect(self.settingsChanged)
+        self.chk_tilt.toggled.connect(self.settingsChanged)
+        self.spin_camera_height.valueChanged.connect(self.settingsChanged)
+        self.btn_use_height.clicked.connect(self.useHeightRequested)
+        self.btn_calibrate.clicked.connect(self.calibrateRequested)
+        self.btn_apply_height.clicked.connect(self.calibrationApplied)
+        self.btn_stop_calibration.clicked.connect(self.calibrationCancelled)
+        self.btn_help.clicked.connect(self.helpRequested)
         self.chk_height.toggled.connect(self.cbo_height_field.setEnabled)
         self.chk_height.toggled.connect(self.settingsChanged)
         self.spin_angular.valueChanged.connect(self.settingsChanged)
@@ -309,22 +667,116 @@ class DlgDigitizing(QWidget):
     def measure_height(self) -> bool:
         return self.chk_height.isChecked()
 
+    def single_aim(self) -> bool:
+        return self.chk_single.isChecked()
+
+    def pair_view(self) -> bool:
+        return self.chk_pair.isChecked()
+
+    def use_terrain(self) -> bool:
+        return self.chk_terrain.isChecked()
+
+    def correct_tilt(self) -> bool:
+        return self.chk_tilt.isChecked()
+
+    def camera_height(self) -> float:
+        return self.spin_camera_height.value()
+
+    def set_camera_height(self, value: float) -> None:
+        """Restore a remembered camera height without firing a refresh."""
+        self.spin_camera_height.blockSignals(True)
+        self.spin_camera_height.setValue(float(value))
+        self.spin_camera_height.blockSignals(False)
+
+    def _fill_model_menu(self) -> None:
+        """Bundled models, then the user's own, then their management."""
+        self.model_menu.clear()
+
+        def add(label: str, key: str) -> None:
+            action = self.model_menu.addAction(label)
+            action.triggered.connect(
+                lambda _=False, key=key: self.modelRequested.emit(key)
+            )
+
+        add(self.tr("Street furniture..."), "mobilier")
+        add(self.tr("PCRS 2.0 (street base map)..."), "pcrs")
+        for name, path in user_models():
+            add(f"{name}...", str(path))
+        self.model_menu.addSeparator()
+        add(self.tr("From a model file..."), "")
+        manage = self.model_menu.addAction(self.tr("Import or edit models..."))
+        manage.triggered.connect(lambda _=False: self.modelsRequested.emit())
+
+    def ask_calibration(self, question: str) -> None:
+        """Ask to calibrate for new pictures; an empty question hides the box."""
+        self.lbl_campaign.setText(question)
+        self.campaign_box.setVisible(bool(question))
+
+    def set_height_status(self, text: str, level: str = "info") -> None:
+        """Say where the camera height comes from."""
+        self.lbl_height.setStyleSheet(self._status_style(level))
+        self.lbl_height.setText(text)
+
+    def offer_calibrated_height(self, value: float | None) -> None:
+        """Offer to go back to the calibrated height, when it was replaced."""
+        self.btn_restore_height.setVisible(value is not None)
+        if value is not None:
+            self.btn_restore_height.setText(
+                self.tr("Back to the calibrated {0:.2f} m").format(value)
+            )
+
+    def on_object(self) -> bool:
+        """Whether the calibration is made on an object of known height."""
+        return self.cbo_reference.currentIndex() == 1
+
+    def _show_reference(self, *_) -> None:
+        on_object = self.on_object()
+        self.width_box.setVisible(not on_object)
+        self.object_box.setVisible(on_object)
+        self.lbl_advice.setText(
+            self.tr(
+                "Take an upright object you measured with a tape: a standard only "
+                "gives a range, models differ. Its foot must be visible."
+            )
+            if on_object
+            else self.tr(
+                "Zoom in with the wheel and take stripes close to the vehicle. "
+                "Three stripes or more make the value trustworthy."
+            )
+        )
+
+    def show_calibration(
+        self, steps: str, measures: str, can_apply: bool, can_add: bool = False
+    ) -> None:
+        self.capture_box.setVisible(False)
+        self.calibration_box.setVisible(True)
+        self.lbl_steps.setText(steps)
+        self.lbl_measures.setText(measures)
+        self.btn_apply_height.setEnabled(can_apply)
+        self.btn_add_object.setEnabled(can_add)
+
+    def hide_calibration(self) -> None:
+        self.calibration_box.setVisible(False)
+        self.capture_box.setVisible(not self.form_box.isVisibleTo(self))
+
+    def calibration_width(self) -> float:
+        return self.spin_width.value()
+
+    @staticmethod
+    def _status_style(level: str) -> str:
+        colors = {"info": "#2e7d32", "warning": "#e65100", "muted": "#757575"}
+        weight = "bold" if level == "warning" else "normal"
+        return (
+            f"QLabel {{color: {colors.get(level, '#757575')}; font-weight: {weight};}}"
+        )
+
     def set_calibration_status(self, text: str, level: str = "info") -> None:
         """Show how far the current heading calibration can be trusted.
 
         :param text: message to display under the correction spin box
         :param level: ``info``, ``warning`` or ``muted``
         """
-        colors = {
-            "info": "#2e7d32",
-            "warning": "#e65100",
-            "muted": "#757575",
-        }
-        weight = "bold" if level == "warning" else "normal"
-        self.lbl_calibration.setStyleSheet(
-            f"QLabel {{color: {colors.get(level, '#757575')}; "
-            f"font-weight: {weight};}}"
-        )
+        self.lbl_calibration.setStyleSheet(self._status_style(level))
         self.lbl_calibration.setText(text)
 
     def heading_offset(self) -> float:
@@ -343,13 +795,73 @@ class DlgDigitizing(QWidget):
     def position_accuracy(self) -> float:
         return self.spin_position.value()
 
+    def show_form(self, form: QWidget, title: str, height: bool = False) -> None:
+        """Replace the capture controls with the form of the object."""
+        self.close_form()
+        self._form = form
+        self.lbl_form.setText(title)
+        self.btn_top.setVisible(height)
+        self.lbl_form_error.setVisible(False)
+        self.form_holder.addWidget(form)
+        self.capture_box.setVisible(False)
+        self.form_box.setVisible(True)
+
+    def show_aims(self, text: str, level: str, removable: bool) -> None:
+        """How many aims locate the object in the form, and how well."""
+        self.lbl_aims.setStyleSheet(self._status_style(level))
+        self.lbl_aims.setText(text)
+        self.btn_uncheck.setVisible(removable)
+
+    def show_form_error(self, text: str) -> None:
+        self.lbl_form_error.setText(text)
+        self.lbl_form_error.setVisible(True)
+
+    def close_form(self) -> None:
+        """Back to the capture controls."""
+        if self._form is not None:
+            self.form_holder.removeWidget(self._form)
+            self._form.setParent(None)
+            self._form.deleteLater()
+            self._form = None
+        self.form_box.setVisible(False)
+        self.capture_box.setVisible(True)
+
     # ------------------------------------------------------------------
     # Refresh
     # ------------------------------------------------------------------
 
+    def set_suggestions(self, count: int, shown: int = -1) -> None:
+        """Offer the suggested shots.
+
+        :param count: how many there are
+        :param shown: index of the one on screen, -1 when none is
+        """
+        # nothing left to offer once the only one is on screen
+        self.btn_suggested.setVisible(count > 1 or (count == 1 and shown < 0))
+        if count <= 0:
+            return
+        if shown < 0:
+            text = self.tr("Show a suggested view ({})").format(count)
+        else:
+            text = self.tr("Next suggested view ({}/{})").format(shown + 1, count)
+        self.btn_suggested.setText(text)
+
+    def select_layer(self, layer) -> None:
+        """Make a layer the target."""
+        self.cbo_layer.setLayer(layer)
+        # the combo stays silent when it had picked the layer by itself
+        self._on_layer_changed(layer)
+
     def _on_layer_changed(self, layer) -> None:
         self.cbo_height_field.setLayer(layer)
         self.cbo_source_field.setLayer(layer)
+        # a layer made by the plugin knows where the measures go
+        if layer is not None and layer.fields().lookupField("url_photo") >= 0:
+            self.cbo_height_field.setField("hauteur")
+            self.cbo_source_field.setField("source")
+        self._describe_layer(layer)
+
+    def _describe_layer(self, layer) -> None:
         if layer is None:
             self.lbl_layer_info.setText(
                 self.tr("Select the layer that will receive the objects.")
@@ -364,7 +876,7 @@ class DlgDigitizing(QWidget):
         self.lbl_layer_info.setText(f"{geometry_label} - {editable}")
 
     def set_message(self, text: str, level: str = "info") -> None:
-        """Display an instruction or an error in the banner.
+        """Display an instruction or an error in the banner, hidden when empty.
 
         :param text: message to display
         :param level: ``info``, ``warning`` or ``error``
@@ -376,11 +888,13 @@ class DlgDigitizing(QWidget):
         }
         self.lbl_state.setStyleSheet(styles.get(level, BANNER_STYLE_INFO))
         self.lbl_state.setText(text)
+        self.lbl_state.setVisible(bool(text))
 
     def refresh(self, session: DigitizingSession) -> None:
         """Synchronise buttons and table with the session state."""
         active = session.is_active
         layer = self.target_layer()
+        self._describe_layer(layer)
         self.btn_start.setEnabled(not active and layer is not None)
         self.btn_undo.setEnabled(
             active
@@ -395,8 +909,22 @@ class DlgDigitizing(QWidget):
             and session.state is not SessionState.AWAIT_SECOND
         )
         self.btn_cancel.setEnabled(active)
-        self.cbo_layer.setEnabled(not active)
-        self.chk_height.setEnabled(not active)
+        # between two objects the target can still be changed
+        busy = bool(session.vertices) or session.pending is not None
+        self.cbo_layer.setEnabled(not busy)
+        self.chk_height.setEnabled(not busy)
+        self.chk_third.setEnabled(not busy)
+        self.btn_model.setVisible(not busy)
+        self.btn_cancel.setText(
+            self.tr("Abort") if busy else self.tr("Stop capturing")
+        )
+        last = session.last_vertex
+        self.btn_use_height.setEnabled(
+            last is not None
+            and len(last.sightings) > 1
+            and last.camera_height is not None
+            and is_camera_height_plausible(last.camera_height)
+        )
 
         required = self._required_vertices(layer)
         self.btn_finish.setEnabled(
@@ -405,6 +933,13 @@ class DlgDigitizing(QWidget):
             and session.state is not SessionState.AWAIT_SECOND
         )
         self._fill_table(session, layer)
+
+        self.btn_start.setVisible(not active)
+        for button in (self.btn_finish, self.btn_cancel):
+            button.setVisible(active)
+        for button in (self.btn_undo, self.btn_refine, self.btn_remove):
+            button.setVisible(button.isEnabled())
+        self.tbl_vertices.setVisible(bool(session.vertices))
 
     @staticmethod
     def _required_vertices(layer) -> int:
@@ -439,8 +974,16 @@ class DlgDigitizing(QWidget):
                 str(row + 1),
                 f"{point.x():.{precision}f}",
                 f"{point.y():.{precision}f}",
-                "-" if vertex.height is None else f"{vertex.z:.2f}",
-                f"{vertex.result.intersection_angle:.0f}°",
+                (
+                    "-"
+                    if vertex.height is None and vertex.ground_elevation is None
+                    else f"{vertex.z:.2f}"
+                ),
+                (
+                    self.tr("ground")
+                    if vertex.result.intersection_angle is None
+                    else f"{vertex.result.intersection_angle:.0f}°"
+                ),
                 f"± {vertex.result.horizontal_accuracy:.1f} m",
             ]
             tooltip = self._vertex_tooltip(vertex)
@@ -452,19 +995,26 @@ class DlgDigitizing(QWidget):
                 self.tbl_vertices.setItem(row, column, item)
         self.tbl_vertices.scrollToBottom()
 
-    @staticmethod
-    def _vertex_tooltip(vertex) -> str:
+    def _vertex_tooltip(self, vertex) -> str:
         """Detail of the two sightings, to tell which one is off."""
         lines = []
         for index, sighting in enumerate(vertex.sightings, start=1):
             distance = vertex.result.distances[index - 1]
+            detail = self.tr("Aim {}: azimuth {:.1f}°, elevation {:+.1f}°, {:.1f} m")
             lines.append(
-                f"Aim {index}: azimuth {sighting.azimuth:.1f}°, "
-                f"elevation {sighting.elevation:+.1f}°, "
-                f"{distance:.1f} m  [{sighting.picture_id[:8]}]"
+                detail.format(index, sighting.azimuth, sighting.elevation, distance)
+                + f"  [{sighting.picture_id[:8]}]"
             )
         if vertex.camera_height is not None:
-            lines.append(f"Deduced camera height: {vertex.camera_height:.1f} m")
+            lines.append(
+                self.tr("Camera height: {:.1f} m").format(vertex.camera_height)
+            )
+        if vertex.ground_elevation is not None:
+            lines.append(
+                self.tr("Ground: {:.2f} m ({})").format(
+                    vertex.ground_elevation, vertex.ground_source
+                )
+            )
         lines.extend(vertex.notes)
         return "\n".join(lines)
 

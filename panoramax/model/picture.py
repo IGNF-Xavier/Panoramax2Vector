@@ -1,7 +1,27 @@
+from __future__ import annotations
+
 from qgis.core import Qgis, QgsApplication, QgsPointXY
 from qgis.PyQt.QtCore import QDateTime, QLocale, Qt
 
 from panoramax.toolbelt.log_handler import PlgLogger
+
+
+#: EXIF/XMP keys giving the height of the camera above the ground, in meters
+CAMERA_HEIGHT_TAGS = ("Xmp.Camera.AboveGroundAltitude",)
+
+
+def _camera_height(exif: dict) -> float | None:
+    """Height above the ground recorded at acquisition, when plausible."""
+    for tag in CAMERA_HEIGHT_TAGS:
+        text = str(exif.get(tag) or "")
+        top, _, bottom = text.partition("/")
+        try:
+            value = float(top) / float(bottom or 1)
+        except (ValueError, ZeroDivisionError):
+            continue
+        if 0.5 <= value <= 5.0:  # a drone above a street is not concerned
+            return value
+    return None
 
 
 class Picture:
@@ -54,6 +74,13 @@ class Picture:
         self.camera_model = interior_orientation.get("camera_model") or properties.get(
             "exif", {}
         ).get("Exif.Image.Model")
+
+        # height above the ground, written by a few acquisition systems only
+        self.camera_height = _camera_height(properties.get("exif") or {})
+
+        # camera attitude, only declared by some cameras
+        self.pitch = properties.get("pers:pitch")
+        self.roll = properties.get("pers:roll")
 
         # attribute not always present:
         self.rank_in_sequence = properties.get("geovisio:rank_in_collection")
@@ -111,6 +138,10 @@ class Picture:
 
     def get_field_of_view(self):
         return self.field_of_view
+
+    def has_tilt(self) -> bool:
+        """Whether the picture declares how the camera was tilted."""
+        return self.pitch is not None or self.roll is not None
 
     def get_camera_model(self) -> str:
         """Model of the camera that took the picture, may be empty."""

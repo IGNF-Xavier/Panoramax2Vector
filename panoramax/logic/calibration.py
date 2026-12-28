@@ -39,6 +39,14 @@ class CalibrationContext:
     offset: float = 0.0
     picture_id: str = ""
     camera_model: str = ""
+    #: how a camera height was obtained: "calibrated", or empty when typed
+    method: str = ""
+    measures: int = 0
+    spread: float = 0.0
+    #: the calibrated camera height, kept when somebody types another one
+    measured: float = 0.0
+    #: what the camera height was calibrated on, in words
+    reference: str = ""
 
     @property
     def is_defined(self) -> bool:
@@ -107,6 +115,11 @@ class CalibrationContext:
             offset=float(data.get("offset") or 0.0),
             picture_id=str(data.get("picture_id") or ""),
             camera_model=str(data.get("camera_model") or ""),
+            method=str(data.get("method") or ""),
+            measures=int(data.get("measures") or 0),
+            spread=float(data.get("spread") or 0.0),
+            measured=float(data.get("measured") or 0.0),
+            reference=str(data.get("reference") or ""),
         )
 
 

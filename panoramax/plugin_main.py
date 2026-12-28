@@ -32,6 +32,7 @@ from panoramax.gui.panoramax_map_tool import PanoramaxMapTool
 from panoramax.processing import PluginPanoramaxProvider
 from panoramax.service.instance_registry import InstanceRegistry
 from panoramax.toolbelt import PlgLogger, PlgOptionsManager
+from panoramax.toolbelt.translation import TsTranslator
 
 # ############################################################################
 # ########## Classes ###############
@@ -62,9 +63,14 @@ class PluginPanoramaxPlugin:
             message=f"Translation: {self.locale}, {locale_path}",
             log_level=Qgis.MessageLevel.NoLevel,
         )
+        # a package built without lrelease only carries the .ts file
+        self.translator = None
         if locale_path.exists():
             self.translator = QTranslator()
             self.translator.load(str(locale_path.resolve()))
+        elif locale_path.with_suffix(".ts").exists():
+            self.translator = TsTranslator(locale_path.with_suffix(".ts"))
+        if self.translator:
             QCoreApplication.installTranslator(self.translator)
 
         # dialogs placeholders
@@ -178,6 +184,13 @@ class PluginPanoramaxPlugin:
         # -- Menu
         self.iface.addPluginToMenu(__title__, self.action_viewer)
         self.iface.addPluginToMenu(__title__, self.action_digitize)
+        self.action_welcome = QAction(
+            self.tr("Getting started..."), self.iface.mainWindow()
+        )
+        self.action_welcome.triggered.connect(
+            lambda: self.digitizing_controller.show_welcome()
+        )
+        self.iface.addPluginToMenu(__title__, self.action_welcome)
         self.iface.addPluginToMenu(__title__, self.action_instances)
         self.iface.addPluginToMenu(__title__, self.action_help)
         # If authentication needed in future :
@@ -255,12 +268,19 @@ class PluginPanoramaxPlugin:
         self.digitizing_controller.set_enabled(checked)
         # refresh with whatever picture is already on screen
         self.digitizing_controller.on_picture_displayed()
+        if checked and not PlgOptionsManager().get_plg_settings().welcome_seen:
+            # the first time, say what this is and what it needs
+            PlgOptionsManager.set_value_from_key("welcome_seen", True)
+            self.digitizing_controller.show_welcome()
 
     def unload(self):
         """Cleans up when plugin is disabled/uninstalled."""
+        if self.translator:
+            QCoreApplication.removeTranslator(self.translator)
         # -- Clean up menu
         self.iface.removePluginMenu(__title__, self.action_viewer)
         self.iface.removePluginMenu(__title__, self.action_digitize)
+        self.iface.removePluginMenu(__title__, self.action_welcome)
         self.iface.removePluginMenu(__title__, self.action_instances)
         self.iface.removePluginMenu(__title__, self.action_help)
         # If authentication needed in future :

@@ -2,31 +2,32 @@
 
 """State machine driving the digitizing of objects seen in Panoramax pictures.
 
-A vertex is obtained from two sightings taken in two different pictures. An
-optional third sighting, aimed at the top of the object in one of those two
+A vertex is obtained from two sightings taken in two different pictures, or,
+for a point lying on the ground, from a single sighting and a terrain model. An
+optional further sighting, aimed at the top of the object in one of those two
 pictures, yields its height and therefore its Z.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
 from qgis.core import QgsPointXY
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 
+from panoramax.logic.locate import locate
 from panoramax.logic.photogrammetry import (
     DEFAULT_ANGULAR_ACCURACY_DEG,
     DEFAULT_POSITION_ACCURACY_M,
     Sighting,
-    TriangulationError,
     TriangulationResult,
-    camera_height_above_base,
     compute_height,
-    triangulate_many,
-    is_camera_height_plausible,
-    triangulate,
 )
+
+#: Camera height assumed until the operator measures or sets it.
+DEFAULT_CAMERA_HEIGHT_M: float = 2.0
 
 
 class SessionState(Enum):
@@ -49,13 +50,22 @@ class Vertex:
     height: float | None = None
     camera_height: float | None = None
     ground_elevation: float | None = None
+    ground_source: str = ""
     notes: list[str] = field(default_factory=list)
+    #: the aim at the top, when the height was measured
+    top: Sighting | None = None
+    #: a height measured from the form is an attribute: Z stays at the foot
+    height_in_z: bool = True
+    #: uncertainty along the ray of a single aim, in meters
+    radial: float | None = None
+    #: aims added to check the position, which can be taken back
+    checks: int = 0
 
     @property
     def z(self) -> float:
         """Z of the vertex: ground elevation when known, plus object height."""
         base = self.ground_elevation if self.ground_elevation is not None else 0.0
-        return base + (self.height or 0.0)
+        return base + ((self.height or 0.0) if self.height_in_z else 0.0)
 
 
 class DigitizingSession(QObject):
@@ -73,6 +83,16 @@ class DigitizingSession(QObject):
         self.measure_height: bool = False
         self.angular_accuracy: float = DEFAULT_ANGULAR_ACCURACY_DEG
         self.position_accuracy: float = DEFAULT_POSITION_ACCURACY_M
+        #: the target takes a single point: no further aim once it is located
+        self.single_point: bool = False
+        #: locate ground points from one aim instead of two
+        self.single_aim: bool = False
+        #: height of the camera above the ground, used by single aims
+        self.camera_height: float = DEFAULT_CAMERA_HEIGHT_M
+        #: callable returning (altitudes, source name) for a list of points
+        self.terrain = None
+        #: computes a position from aims; the plugin runs it through Processing
+        self.solver = locate
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -109,6 +129,17 @@ class DigitizingSession(QObject):
         if self.state is SessionState.IDLE:
             return False
         if self.state is SessionState.AWAIT_FIRST:
+            if self.single_point and self.vertices:
+                self.message.emit(
+                    self.tr(
+                        "The point is already located: fill in its form, add an aim "
+                        "to check it, or delete it to start over."
+                    ),
+                    True,
+                )
+                return False
+            if self.single_aim:
+                return self._store_single(sighting)
             return self._store_first(sighting)
         if self.state is SessionState.AWAIT_SECOND:
             return self._store_second(sighting)
@@ -116,13 +147,61 @@ class DigitizingSession(QObject):
             return self._store_refinement(sighting)
         return self._store_apex(sighting)
 
+    # -- computation -------------------------------------------------------
+
+    def _solve(self, sightings: list):
+        return self.solver(
+            sightings,
+            angular_accuracy=self.angular_accuracy,
+            position_accuracy=self.position_accuracy,
+            camera_height=self.camera_height,
+            terrain=self.terrain,
+        )
+
+    @staticmethod
+    def _vertex(located, sightings: list) -> Vertex:
+        return Vertex(
+            point=located.result.point,
+            result=located.result,
+            sightings=sightings,
+            camera_height=located.camera_height,
+            ground_elevation=located.ground_elevation,
+            ground_source=located.ground_source,
+            notes=list(located.notes),
+            radial=located.radial,
+        )
+
+    def _store_single(self, sighting: Sighting) -> bool:
+        """Locate the foot of an object where the aim meets the terrain."""
+        located = self._solve([sighting])
+        if located.result is None:
+            self.message.emit(located.error, True)
+            return False
+
+        vertex = self._vertex(located, [sighting])
+        warnings = located.result.warnings
+        self.vertices.append(vertex)
+        self.state = (
+            SessionState.AWAIT_APEX if self.measure_height else SessionState.AWAIT_FIRST
+        )
+        text = self.tr(
+            "Vertex {} on the ground, {:.1f} m away (± {:.1f} m along the aim)."
+        ).format(len(self.vertices), located.result.distances[0], located.radial)
+        if self.measure_height:
+            text += " " + self.tr("Now aim at the top of the object.")
+        self.message.emit(" ".join([text] + warnings), bool(warnings))
+        self.vertexAdded.emit(vertex)
+        self.changed.emit()
+        return True
+
     def _store_first(self, sighting: Sighting) -> bool:
         self.pending = sighting
         self.state = SessionState.AWAIT_SECOND
         self.message.emit(
-            "Visée 1 : azimut %.0f°, site %+.1f°. Vérifiez sur la carte que le "
-            "rayon orange pointe bien vers l'objet, puis visez-le depuis une "
-            "autre prise de vue." % (sighting.azimuth, sighting.elevation),
+            self.tr(
+                "Aim 1: azimuth {:.0f}°, elevation {:+.1f}°. Check on the map that the "
+                "orange ray points at the object, then aim at it from another picture."
+            ).format(sighting.azimuth, sighting.elevation),
             False,
         )
         self.changed.emit()
@@ -135,42 +214,19 @@ class DigitizingSession(QObject):
             return False
         if sighting.picture_id == self.pending.picture_id:
             self.message.emit(
-                "La seconde visée doit être faite depuis une autre prise de "
-                "vue : utilisez les flèches de navigation.",
+                self.tr(
+                    "The second aim must come from another picture: move with the arrows."
+                ),
                 True,
             )
             return False
 
-        try:
-            result = triangulate(
-                self.pending,
-                sighting,
-                angular_accuracy=self.angular_accuracy,
-                position_accuracy=self.position_accuracy,
-            )
-        except TriangulationError as error:
-            self.message.emit(str(error), True)
+        located = self._solve([self.pending, sighting])
+        if located.result is None:
+            self.message.emit(located.error, True)
             return False
-
-        vertex = Vertex(
-            point=result.point,
-            result=result,
-            sightings=[self.pending, sighting],
-            notes=list(result.warnings),
-        )
-
-        # free plausibility check on the camera mounting height
-        closest = 0 if result.distances[0] <= result.distances[1] else 1
-        camera_height = camera_height_above_base(
-            result.distances[closest], vertex.sightings[closest].elevation
-        )
-        vertex.camera_height = camera_height
-        if not is_camera_height_plausible(camera_height):
-            vertex.notes.append(
-                "Hauteur de caméra déduite inhabituelle "
-                f"({camera_height:.1f} m) : les deux visées ne portent "
-                "peut-être pas sur le même point."
-            )
+        result = located.result
+        vertex = self._vertex(located, [self.pending, sighting])
 
         self.vertices.append(vertex)
         self.pending = None
@@ -179,15 +235,15 @@ class DigitizingSession(QObject):
         )
         if self.measure_height:
             self.message.emit(
-                "Sommet n°%d positionné. Visez maintenant le haut de l'objet "
-                "pour en déduire la hauteur." % len(self.vertices),
+                self.tr(
+                    "Vertex {} located. Now aim at the top of the object to get its height."
+                ).format(len(self.vertices)),
                 False,
             )
         elif vertex.notes:
             # a weak intersection deserves better than a neutral banner
             self.message.emit(
-                "Sommet n°%d positionné, mais peu fiable (± %.1f m) : %s"
-                % (
+                self.tr("Vertex {} located, but not reliable (± {:.1f} m): {}").format(
                     len(self.vertices),
                     result.horizontal_accuracy,
                     " ".join(vertex.notes),
@@ -196,8 +252,9 @@ class DigitizingSession(QObject):
             )
         else:
             self.message.emit(
-                "Sommet n°%d positionné (± %.1f m)."
-                % (len(self.vertices), result.horizontal_accuracy),
+                self.tr("Vertex {} located (± {:.1f} m).").format(
+                    len(self.vertices), result.horizontal_accuracy
+                ),
                 False,
             )
         self.vertexAdded.emit(vertex)
@@ -210,16 +267,44 @@ class DigitizingSession(QObject):
             self.state = SessionState.AWAIT_FIRST
             self.changed.emit()
             return False
+        if not self._set_height(vertex, sighting):
+            return False
+        self.state = SessionState.AWAIT_FIRST
+        self.changed.emit()
+        return True
 
+    def measure_top(self, sighting: Sighting) -> float | None:
+        """Height of an object already located, from one more aim at its top.
+
+        With several vertices, the one whose foot was aimed closest to the same
+        direction in that picture. Z is not touched.
+
+        :return: the height in meters, ``None`` when the aim cannot be used
+        """
+        aimed = [
+            (abs((base.azimuth - sighting.azimuth + 180) % 360 - 180), number, vertex)
+            for number, vertex in enumerate(self.vertices)
+            for base in vertex.sightings
+            if base.picture_id == sighting.picture_id
+        ]
+        vertex = min(aimed, key=lambda item: item[:2])[2] if aimed else None
+        if not self._set_height(vertex or self.last_vertex, sighting):
+            return None
+        vertex.height_in_z = False
+        self.changed.emit()
+        return vertex.height
+
+    def _set_height(self, vertex: Vertex | None, sighting: Sighting) -> bool:
         index = None
-        for position, base in enumerate(vertex.sightings):
+        for position, base in enumerate(vertex.sightings if vertex else []):
             if base.picture_id == sighting.picture_id:
                 index = position
                 break
         if index is None:
             self.message.emit(
-                "La visée du sommet doit être faite depuis l'une des deux "
-                "prises de vue utilisées pour ce point.",
+                self.tr(
+                    "The top must be aimed at from one of the two pictures used for this point."
+                ),
                 True,
             )
             return False
@@ -230,20 +315,25 @@ class DigitizingSession(QObject):
         )
         if height <= 0:
             self.message.emit(
-                "Le sommet visé est plus bas que la base : vérifiez vos deux "
-                "visées.",
+                self.tr("The top aimed at is below the base: check your two aims."),
                 True,
             )
             return False
 
         vertex.height = height
-        self.state = SessionState.AWAIT_FIRST
+        vertex.top = sighting
+        if vertex.radial is None:
+            accuracy = _height_accuracy(distance, vertex.result, height)
+        else:
+            # one aim: the GPS error moves camera and object together, only the
+            # distance between them and the two pointings matter
+            accuracy = height * vertex.radial / distance + distance * math.radians(
+                self.angular_accuracy
+            )
         self.message.emit(
-            "Hauteur mesurée : %.2f m (± %.2f m)."
-            % (height, _height_accuracy(distance, vertex.result, height)),
+            self.tr("Height measured: {:.2f} m (± {:.2f} m).").format(height, accuracy),
             False,
         )
-        self.changed.emit()
         return True
 
     # -- undo --------------------------------------------------------------
@@ -257,12 +347,14 @@ class DigitizingSession(QObject):
         does not belong with the others.
         """
         if not self.vertices:
-            self.message.emit("Aucun sommet à affiner pour l'instant.", True)
+            self.message.emit(self.tr("No vertex to refine yet."), True)
             return False
         self.state = SessionState.AWAIT_REFINE
         self.message.emit(
-            "Visez à nouveau le sommet n°%d, depuis une prise de vue "
-            "supplémentaire." % len(self.vertices),
+            self.tr(
+                "Aim at the same point once more, from another picture: move with "
+                "the arrows."
+            ),
             False,
         )
         self.changed.emit()
@@ -276,37 +368,58 @@ class DigitizingSession(QObject):
             self.changed.emit()
             return False
 
-        candidates = vertex.sightings + [sighting]
-        try:
-            result = triangulate_many(
-                candidates,
-                angular_accuracy=self.angular_accuracy,
-                position_accuracy=self.position_accuracy,
-            )
-        except TriangulationError as error:
-            self.message.emit(str(error), True)
-            return False
-
         previous = vertex.result.horizontal_accuracy
-        vertex.sightings = candidates
+        candidates = vertex.sightings + [sighting]
+        if not self._adjust(vertex, candidates, previous):
+            return False
+        vertex.checks += 1
+        self.state = SessionState.AWAIT_FIRST
+        self.changed.emit()
+        return True
+
+    def remove_last_aim(self) -> bool:
+        """Take back the last checking aim of the last vertex."""
+        vertex = self.last_vertex
+        if vertex is None or not vertex.checks:
+            return False
+        previous = vertex.result.horizontal_accuracy
+        if not self._adjust(vertex, vertex.sightings[:-1], previous):
+            return False
+        vertex.checks -= 1
+        self.state = SessionState.AWAIT_FIRST
+        self.changed.emit()
+        return True
+
+    def _adjust(self, vertex: Vertex, sightings: list, previous: float) -> bool:
+        """Locate a vertex again from another set of aims."""
+        located = self._solve(sightings)
+        if located.result is None:
+            self.message.emit(located.error, True)
+            return False
+        result = located.result
+
+        vertex.sightings = sightings
         vertex.result = result
         vertex.point = result.point
-        vertex.notes = list(result.warnings)
-        vertex.height = None
+        vertex.notes = list(located.notes)
+        vertex.radial = located.radial
+        vertex.camera_height = located.camera_height
+        vertex.ground_elevation = located.ground_elevation
+        vertex.ground_source = located.ground_source
 
-        self.state = SessionState.AWAIT_FIRST
+        # the aim at the top still holds: the distance it is read at has moved
+        top, in_z = vertex.top, vertex.height_in_z
+        vertex.height, vertex.top, vertex.height_in_z = None, None, True
+        if top is not None and self._set_height(vertex, top):
+            vertex.height_in_z = in_z
+
         self.message.emit(
-            "Sommet n°%d ajusté sur %d visées : ± %.1f m (avant : ± %.1f m).%s"
-            % (
-                len(self.vertices),
-                len(candidates),
-                result.horizontal_accuracy,
-                previous,
-                " " + " ".join(result.warnings) if result.warnings else "",
-            ),
+            self.tr(
+                "Position adjusted on {} aims: ± {:.1f} m (before: ± {:.1f} m)."
+            ).format(len(sightings), result.horizontal_accuracy, previous)
+            + "".join(f" {warning}" for warning in result.warnings),
             bool(result.warnings),
         )
-        self.changed.emit()
         return True
 
     def cancel_pending(self) -> None:

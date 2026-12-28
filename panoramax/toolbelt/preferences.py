@@ -55,6 +55,15 @@ class PlgSettingsStructure:
     instance_name: str = "Panoramax meta-catalogue"
     heading_offset: float = 0.0
     heading_calibration: str = ""
+    camera_height_calibration: str = ""
+    terrain_altitude: bool = True
+    tilt_correction: bool = True
+    pair_view: bool = True
+    viewer_dock_area: str = "bottom"
+    point_autosave: bool = True
+    geocoding: bool = True
+    third_aim: bool = False
+    welcome_seen: bool = False
 
 
 class PlgOptionsManager:
