@@ -15,6 +15,41 @@ Unreleased
 ### Removed
 
 -->
+## 1.3.0-exp - 2026-12-28
+
+### Added
+
+- Object form beside the pictures; a point opens it as soon as its position is reliable.
+- Height of an object aimed at from its form.
+- Capture layers from JSON data models: street furniture and CNIG PCRS 2.0, or your own file.
+- Address and municipality of each object from the Géoplateforme reverse geocoder.
+- Processing algorithms to create the layers, locate objects from aims and geocode them; the capture window runs them.
+- Suggested view shown on demand, and a marker where the object is expected in the second picture.
+- Two consecutive pictures side by side; the arrows move both by one, and each keeps the aims taken in it.
+- Camera tilt correction, from the pitch and roll declared by the picture.
+- Terrain altitude from the IGN Géoplateforme (LiDAR HD, then RGE ALTI).
+- Camera height per picture campaign (camera, author, day): read from the picture when recorded, otherwise asked for, and calibrated on the stripes of a pedestrian crossing.
+- Campaign code and camera height on each object, and a table of campaigns in the capture GeoPackage.
+- Camera height calibration from an upright object of known height, alone or combined with crossing stripes.
+- The camera height can be forced over the calibrated one, and restored in one click.
+- Aim again at the same object, as many times as wanted, remove the last aim, or require three aims per point.
+- Underground waste container in the street furniture model.
+- Getting started screen, shown at first use: what the plugin does, what is ready, main settings.
+- Model manager and editor: import, export, duplicate and edit data models.
+- Single-aim mode: a point on the ground located from one aim, the camera height and the terrain model.
+- Wheel zoom and keyboard shortcuts in the pictures; picture number shown in each view.
+- French interface, read from the `.ts` file when no compiled translation is shipped.
+- Documentation site with tutorials, demo video and technical notes.
+
+### Changed
+
+- Licensed under the GNU GPL version 3 or later (the original extension is GPL 2 or later).
+- The viewer docks at the bottom of QGIS by default and remembers where it was moved.
+- Observed values (condition, status, obstruction) are no longer carried over from one object to the next.
+- Wider opening view in the pictures.
+- The digitizing panel only shows the buttons that apply, and highlights the next step.
+- Messages of the digitizing workflow are in English in the source, translated through Qt.
+
 ## 1.2.1-exp - 2026-12-27
 
 ### Changed
