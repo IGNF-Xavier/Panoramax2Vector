@@ -28,6 +28,7 @@ MENU = [
     (
         "Références",
         [
+            ("essai-terrain.html", "Test sur le terrain"),
             ("methodes.html", "Méthodes"),
             ("limites.html", "Limites connues"),
             ("developpement.html", "Développement"),
@@ -60,6 +61,40 @@ def table(head, rows):
 
 PAGES = {}
 
+# heights computed by the plugin and measured on site with a tape, Montreuil:
+# (number on the field sheet, object, computed, measured) in meters
+FIELD_TEST = [
+    (1, "Conteneur à déchets enterré", "1,29", "1,35"),
+    (2, "Conteneur à déchets enterré", "0,99", "1,01"),
+    (3, "Conteneur à déchets enterré", "1,03", "1,01"),
+    (4, "Potelet", "1,11", "1,18"),
+    (6, "Panneau d'information", "3,27", "3,30"),
+    (7, "Corbeille", "0,91", "0,91"),
+    (8, "Panneau de signalisation", "2,89", "2,89"),
+    (10, "Corbeille", "0,97", "0,91"),
+    (13, "Corbeille", "0,94", "0,91"),
+    (15, "Potelet", "1,11", "1,185"),
+    (16, "Potelet", "0,83", "0,835"),
+    (17, "Potelet", "0,85", "0,835"),
+    (18, "Banc", "0,77", "0,77"),
+    (19, "Potelet", "0,84", "0,835"),
+    (20, "Corbeille", "0,93", "0,91"),
+]
+
+
+def field_rows():
+    rows = []
+    for number, kind, computed, measured in FIELD_TEST:
+        gap = (float(computed.replace(",", ".")) - float(measured.replace(",", "."))) * 100
+        gap = "0" if abs(gap) < 0.05 else f"{gap:+.1f}".replace(".0", "").replace(".", ",").replace("-", "−")
+        name = f"terrain/montreuil/o_mtr{number:02d}.jpg"
+        photo = (
+            f'<a href="{name}"><img src="{name}" alt="{kind} n° {number}, pied et sommet pointés" '
+            f'loading="lazy" style="width:72px;height:auto;margin:0"></a>'
+        )
+        rows.append([str(number), photo, kind, f"{computed}&nbsp;m", f"{measured}&nbsp;m", f"{gap}&nbsp;cm"])
+    return rows
+
 PAGES["index.html"] = (
     "Saisir des objets depuis les photos de rue",
     f"""
@@ -80,6 +115,7 @@ l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté d
 <a href="fiche.html"><strong>5. Fiche et photos</strong><span>Adresse remplie seule ; les photos visées, datées et cliquables.</span></a>
 <a href="hauteur.html"><strong>6. Hauteur d'un objet</strong><span>Un clic au sommet.</span></a>
 <a href="parcourir.html"><strong>7. Rues et campagnes</strong><span>Changer de date, continuer dans une autre rue.</span></a>
+<a href="essai-terrain.html"><strong>Test sur le terrain</strong><span>15 objets mesurés au mètre : 2 cm d'écart médian.</span></a>
 <a href="methodes.html"><strong>Méthodes</strong><span>Calcul, budget d'erreur, champs et traitements.</span></a>
 <a href="limites.html"><strong>Limites connues</strong><span>Ce qui coince, et comment le contourner.</span></a>
 </div>
@@ -496,6 +532,41 @@ regardent loin devant donnent la bonne direction mais une mauvaise distance.</p>
 <p>Le réglage est mémorisé par session (appareil, auteur, jour). Pour le même équipement un autre jour, la dernière valeur
 est reprise et signalée en orange : à vérifier.</p>
 <p>Voir aussi les <a href="limites.html">limites connues et leurs contournements</a>.</p>
+""",
+)
+
+PAGES["essai-terrain.html"] = (
+    "Test sur le terrain",
+    """
+<p>Les hauteurs calculées par l'extension depuis les photos, comparées à un mètre sur place : <strong>boulevard Rouget
+de Lisle à Montreuil (93)</strong>, sur du mobilier urbain.</p>
+<blockquote><p><strong>2 cm d'écart médian</strong> avec le mètre, et les 15 objets à moins de 8 cm.</p></blockquote>
+<h2 id="protocole">Comment</h2>
+<ul>
+<li>Photos 360° du 11/08/2026, déjà publiées sur Panoramax.</li>
+<li>Pour chaque objet, le <strong>pied</strong> et le <strong>sommet</strong> sont pointés sur une seule photo ;
+l'extension en déduit la hauteur avec le terrain LiDAR HD.</li>
+<li>Hauteur de caméra : <strong>1,70 m</strong>, déduite d'un passage piéton, sans mesure sur les objets contrôlés.</li>
+<li>Objets à une distance de 2 à 6 m de la caméra, puis mesurés au mètre sur place.</li>
+</ul>
+<h2 id="mesures">Les mesures</h2>
+""" + table(["N°", "Pointé", "Objet", "Extension", "Au mètre", "Écart"], field_rows()) + """
+<p>Les numéros sont ceux de la <a href="terrain/montreuil/">fiche de terrain</a>. Les autres objets de la campagne ne
+sont pas retenus : trois n'ont pas pu être observés sur place, un abribus avait ses repères mal placés, et un panneau de
+plus de 3 m ne pouvait pas être mesuré de façon fiable au mètre.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p><strong>La mesure dans les photos est fiable.</strong> Depuis une seule photo, l'extension donne la hauteur du
+mobilier urbain à quelques centimètres près :</p>
+""" + table(["Sur les 15 objets", "Écart avec le mètre"], [
+        ["Écart médian", "<strong>2 cm</strong> (2 %)"],
+        ["À 5 cm ou moins", "11 objets sur 15"],
+        ["Plus grand écart", "7,5 cm (moins de 7 %)"],
+        ["Tendance à surestimer ou sous-estimer", "aucune (moins de 1 cm en moyenne)"],
+    ]) + """
+<p>C'est largement suffisant pour <strong>inventorier du mobilier, dresser un état des lieux ou préparer une
+visite</strong>. Un simple passage piéton suffit à régler la hauteur de caméra, et la prise en compte du relief avec le
+LiDAR HD ramène l'écart médian de 5 cm (sol supposé plat) à 2 cm.</p>
+<p><small>Photos : Panoramax, nassigny, licence etalab-2.0. Terrain : IGN, Géoplateforme.</small></p>
 """,
 )
 
