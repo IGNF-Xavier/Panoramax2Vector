@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hauteurs à vérifier sur le terrain</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1b2430;--soft:#5b6675;--blue:#1f4e8c;--line:#dde3ea}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--soft:#9aa7b6;--blue:#8fbaf0;--line:#2c3643}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:22px;color:var(--blue);margin:4px 0 8px}
+h2{font-size:17px;margin:28px 0 10px;color:var(--blue)}
+h3{font-size:16px;margin:0 0 10px}
+h3 span{display:inline-block;min-width:26px;text-align:center;border-radius:13px;background:var(--blue);color:var(--card);margin-right:6px}
+article,.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
+img{display:block;width:100%;height:auto;border-radius:8px}
+.what{margin:10px 0}
+.what em{color:var(--soft)}
+.values{display:flex;gap:12px;margin-bottom:10px}
+.values div{flex:1;min-width:0}
+small{display:block;color:var(--soft)}
+strong{font-size:24px}
+.alt{color:var(--soft);font-weight:500}
+label{display:block;color:var(--soft);font-size:14px}
+input{width:100%;font-size:22px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus{border-color:var(--blue);outline:none}
+.gap{margin:8px 0;min-height:1.45em}
+.links{display:flex;gap:18px;margin:6px 0 0}
+a{color:var(--blue)}
+button{width:100%;font-size:16px;padding:12px;border:0;border-radius:8px;background:var(--blue);color:var(--card)}
+textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+</style>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<main>
+<h1>Hauteurs à vérifier sur le terrain</h1>
+<div class="box">
+<p>Mesure du <strong style="font-size:inherit">repère bleu au repère jaune</strong>, à la verticale. Tape la valeur : l'écart s'affiche.</p>
+<p><em>Extension</em> : calcul avec le terrain LiDAR HD. Attends-toi à ± 10 %. Quelques objets ont pu changer depuis la prise de vue.</p>
+<p>Hauteur de caméra déduite des passages piétons : <strong style="font-size:inherit">1,72 m</strong> (photos de 2024) et <strong style="font-size:inherit">1,90 m</strong> (2026).</p>
+<p id="summary" aria-live="polite"></p>
+</div>
+<h2>Côté IGN : arrêt de bus « Aubert »</h2>
+<article data-id="poteaubus" data-calc="2.135" data-cam="1.72" data-camp="2024-08-18">
+<h3><span>1</span> Arrêt Aubert : poteau 56 / 325</h3>
+<img src="o_poteaubus.jpg" alt="Arrêt Aubert : poteau 56 / 325 : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet de la tête de poteau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>2,14 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">2,41 m</strong></div>
+</div>
+<label for="m_poteaubus">Mesuré au mètre (m)</label>
+<input id="m_poteaubus" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 2,14">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845830&mlon=2.424098#map=20/48.845830/2.424098">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=f48ea3b3-6792-48d0-a1d5-8a01faa0be6c">Photo du 18/08/2024</a></p>
+</article>
+<article data-id="cadrebus" data-calc="0.777" data-cam="1.72" data-camp="2024-08-18">
+<h3><span>2</span> Arrêt Aubert : cadre d'information</h3>
+<img src="o_cadrebus.jpg" alt="Arrêt Aubert : cadre d'information : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au bord BAS du cadre info voyageurs <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,78 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,88 m</strong></div>
+</div>
+<label for="m_cadrebus">Mesuré au mètre (m)</label>
+<input id="m_cadrebus" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,78">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845830&mlon=2.424098#map=20/48.845830/2.424098">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=f48ea3b3-6792-48d0-a1d5-8a01faa0be6c">Photo du 18/08/2024</a></p>
+</article>
+<article data-id="abri" data-calc="1.915" data-cam="1.72" data-camp="2024-08-18">
+<h3><span>3</span> Arrêt Aubert : abribus</h3>
+<img src="o_abri.jpg" alt="Arrêt Aubert : abribus : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus du toit, au montant avant <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,91 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">2,21 m</strong></div>
+</div>
+<label for="m_abri">Mesuré au mètre (m)</label>
+<input id="m_abri" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,91">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845831&mlon=2.424106#map=20/48.845831/2.424106">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=f48ea3b3-6792-48d0-a1d5-8a01faa0be6c">Photo du 18/08/2024</a></p>
+</article><h2>Côté IGN : potelets sur le revêtement rouge</h2>
+<article data-id="potelet1" data-calc="0.900" data-cam="1.72" data-camp="2024-08-18">
+<h3><span>4</span> Potelet devant l'IGN (A)</h3>
+<img src="o_potelet1.jpg" alt="Potelet devant l'IGN (A) : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,90 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,96 m</strong></div>
+</div>
+<label for="m_potelet1">Mesuré au mètre (m)</label>
+<input id="m_potelet1" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,90">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845794&mlon=2.424539#map=20/48.845794/2.424539">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=e41921ff-c65c-4a30-8581-5f0020a17fc2">Photo du 18/08/2024</a></p>
+</article>
+<article data-id="potelet2" data-calc="0.862" data-cam="1.72" data-camp="2024-08-18">
+<h3><span>5</span> Potelet devant l'IGN (B)</h3>
+<img src="o_potelet2.jpg" alt="Potelet devant l'IGN (B) : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,86 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,95 m</strong></div>
+</div>
+<label for="m_potelet2">Mesuré au mètre (m)</label>
+<input id="m_potelet2" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,86">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845796&mlon=2.424515#map=20/48.845796/2.424515">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=e41921ff-c65c-4a30-8581-5f0020a17fc2">Photo du 18/08/2024</a></p>
+</article><h2>En face de l'IGN : arceaux et armoire</h2>
+<article data-id="arc1" data-calc="0.778" data-cam="1.9" data-camp="2026-02-14">
+<h3><span>6</span> Arceau vélos (proche)</h3>
+<img src="o_arc1.jpg" alt="Arceau vélos (proche) : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au point le plus haut de l'arceau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,78 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,80 m</strong></div>
+</div>
+<label for="m_arc1">Mesuré au mètre (m)</label>
+<input id="m_arc1" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,78">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845867&mlon=2.424677#map=20/48.845867/2.424677">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=0c1abc5e-90eb-4232-a8a7-79760bd3014e">Photo du 14/02/2026</a></p>
+</article>
+<article data-id="arc2" data-calc="0.766" data-cam="1.9" data-camp="2026-02-14">
+<h3><span>7</span> Arceau vélos (voisin)</h3>
+<img src="o_arc2.jpg" alt="Arceau vélos (voisin) : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au point le plus haut de l'arceau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,77 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,79 m</strong></div>
+</div>
+<label for="m_arc2">Mesuré au mètre (m)</label>
+<input id="m_arc2" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,77">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845869&mlon=2.424663#map=20/48.845869/2.424663">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=0c1abc5e-90eb-4232-a8a7-79760bd3014e">Photo du 14/02/2026</a></p>
+</article>
+<article data-id="armoire" data-calc="1.833" data-cam="1.9" data-camp="2026-02-14">
+<h3><span>8</span> Armoire beige sur son socle</h3>
+<img src="o_armoire.jpg" alt="Armoire beige sur son socle : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de l'armoire, socle compris <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,83 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,80 m</strong></div>
+</div>
+<label for="m_armoire">Mesuré au mètre (m)</label>
+<input id="m_armoire" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,83">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845899&mlon=2.424937#map=20/48.845899/2.424937">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=51c72373-ef8b-4762-aec4-f320fd027a34">Photo du 14/02/2026</a></p>
+</article>
+<h2>Borne incendie</h2>
+<article>
+<p>Aucune photo exploitable à moins de 30 m : rien à comparer. Si tu passes devant, note sa hauteur et prends une photo.</p>
+<label for="m_borne">Mesuré au mètre (m)</label>
+<input id="m_borne" type="text" inputmode="decimal" autocomplete="off">
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.845472&mlon=2.424535#map=20/48.845472/2.424535">Sur la carte (OpenStreetMap)</a></p>
+</article>
+<div class="box">
+<button type="button" id="copy">Copier mes mesures</button>
+<textarea id="dump" rows="6" readonly hidden></textarea>
+</div>
+<p><a href="fiche_hauteurs.pdf">Version PDF à imprimer</a></p>
+<p><small>Photos : Panoramax, licence etalab-2.0. Terrain : IGN, Géoplateforme. Carte : OpenStreetMap.</small></p>
+</main>
+<script>
+const KEY = "fiche-hauteurs";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const fr = (v) => v.toFixed(2).replace(".", ",");
+const num = (t) => { const v = parseFloat(String(t).replace(",", ".")); return v > 0 && v < 20 ? v : null; };
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
+function update() {
+  const camps = {};
+  document.querySelectorAll("article[data-id]").forEach((card) => {
+    const value = num(card.querySelector("input").value);
+    const out = card.querySelector(".gap");
+    if (value === null) { out.textContent = ""; return; }
+    const calc = +card.dataset.calc, cam = +card.dataset.cam, gap = calc - value;
+    const implied = cam * value / calc;
+    out.textContent = "Écart : " + (gap > 0 ? "+" : "") + fr(gap) + " m (" + Math.round(100 * gap / value) + " %). Caméra qui l'expliquerait : " + fr(implied) + " m.";
+    (camps[card.dataset.camp.slice(0, 4)] ||= []).push(implied);
+  });
+  document.getElementById("summary").textContent = Object.entries(camps)
+    .map(([year, a]) => "D'après " + a.length + (a.length > 1 ? " mesures" : " mesure") + ", caméra " + year + " : " + fr(median(a)) + " m.").join(" ");
+}
+document.querySelectorAll("input").forEach((input) => {
+  if (saved[input.id]) input.value = saved[input.id];
+  input.addEventListener("input", () => {
+    saved[input.id] = input.value;
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    update();
+  });
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const lines = [...document.querySelectorAll("article")].map((card, i) => {
+    const input = card.querySelector("input");
+    return input.id.slice(2) + " ; calculé " + (card.dataset.calc ? fr(+card.dataset.calc) : "-") + " ; mesuré " + (input.value || "-");
+  });
+  const dump = document.getElementById("dump");
+  dump.value = lines.join("\n");
+  dump.hidden = false;
+  try { await navigator.clipboard.writeText(dump.value); document.getElementById("copy").textContent = "Copié"; }
+  catch (e) { dump.select(); }
+});
+update();
+</script>
+</body>
+</html>
