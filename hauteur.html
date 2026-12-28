@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriel 6 : la hauteur d'un objet · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html" class="current" aria-current="page">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Tutoriel 6 : la hauteur d'un objet</h1>
+<figure><video controls preload="metadata" poster="assets/video/hauteur.jpg"><source src="assets/video/hauteur.mp4" type="video/mp4"><a href="assets/video/hauteur.mp4">Télécharger la vidéo</a></video><figcaption>Un arceau vélos : son pied, sa fiche, puis son sommet.</figcaption></figure>
+<h2 id="fiche">Depuis la fiche</h2>
+<ol>
+<li>Saisissez l'objet en visant son <strong>pied</strong>.</li>
+<li>Dans la fiche, cliquez sur <strong>Mesurer la hauteur (viser le sommet)</strong>.</li>
+<li>Cliquez sur le sommet, dans la photo où vous avez visé le pied.</li>
+</ol>
+<figure><a href="assets/img/hauteur.jpg"><img src="assets/img/hauteur.jpg" alt="Le repère 1 au pied, le repère de sommet avec la hauteur, et le champ rempli." loading="lazy"></a><figcaption>Le repère 1 au pied, le repère de sommet avec la hauteur, et le champ rempli.</figcaption></figure>
+<p>La valeur s'inscrit dans le champ <code>hauteur</code> (ou le <strong>Champ hauteur</strong> choisi), avec son
+incertitude affichée. Pour recommencer, cliquez de nouveau sur le bouton. La géométrie reste au pied.</p>
+<h2 id="z">Hauteur dans le Z</h2>
+<p>Si <strong>Mesurer la hauteur (visée en plus au sommet)</strong> est coché <em>avant</em> la saisie, la visée au
+sommet est demandée après chaque point et le Z devient celui du sommet.</p>
+<h2 id="valeur">Ce que vaut la mesure</h2>
+<p>La hauteur est proportionnelle à la distance de l'objet : une distance fausse de 10 % donne une hauteur fausse de 10 %.
+C'est une estimation, à ne pas confondre avec un levé.</p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>

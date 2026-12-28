@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Méthodes · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Méthodes</h1>
+
+<p>Comment un clic dans une photo devient un objet sur la carte : le calcul, puis les données et les traitements.</p>
+<h2 id="chaine">La chaîne</h2>
+<ol>
+<li><a href="#image">Le pixel cliqué devient une direction</a> dans le repère de la caméra.</li>
+<li><a href="#inclinaison">L'inclinaison est corrigée</a> : la direction est ramenée au repère horizontal.</li>
+<li>La position vient de l'<a href="#intersection">intersection de plusieurs directions</a>, ou de la rencontre
+d'<a href="#sol">une direction avec le terrain</a>.</li>
+<li>La <a href="#hauteur">hauteur</a> vient d'une visée au sommet.</li>
+</ol>
+<p>La visée unique dépend de la <a href="#etalonnage">hauteur de la caméra</a>, qui s'étalonne sur une dimension connue.</p>
+<p>Il s'agit d'intersection de directions à partir de centres de prise de vue et d'orientations <em>publiés</em> : pas
+d'aérotriangulation, pas d'ajustement de faisceaux, pas d'auto-calibration.</p>
+<h2 id="image">Du pixel à la direction</h2>
+<p>Métadonnées utilisées : <code>view:azimuth</code> (cap <i>h</i>), <code>pers:interior_orientation.field_of_view</code>
+(<i>fov</i>), <code>pers:pitch</code>, <code>pers:roll</code>.</p>
+<h3 id="equi">Panorama équirectangulaire (fov ≥ 350°)</h3>
+<pre><code>azimut = h + (x - W/2) · fov / W
+site   =     (H/2 - y) · fov / W</code></pre>
+<h3 id="stenope">Photo plane (modèle sténopé)</h3>
+<pre><code>f      = (W/2) / tan(fov/2)
+azimut = h + atan(dx / f)
+site   = atan(dy / √(f² + dx²))</code></pre>
+<p>Point principal au centre, pas de distorsion.</p>
+<h2 id="inclinaison">Inclinaison de la caméra</h2>
+<p>Axes caméra : x à droite, y vers l'avant, z vers le haut. Tangage positif caméra vers le haut, roulis positif côté droit
+vers le bas. La direction lue dans l'image <b>c</b> devient, dans le repère horizontal :</p>
+<pre><code>d = Rx(tangage) · Ry(roulis) · c</code></pre>
+<p>Les valeurs publiées entre 0 et 360° sont ramenées à ±180° ; au-delà de 45°, elles sont ignorées. Sans cette
+correction, le site est faux de la totalité de l'inclinaison.</p>
+<p>Exemple mesuré sur une rustine de chaussée, caméra à 1,6 m : deux visées uniques indépendantes, depuis deux photos,
+sur trois points, diffèrent de 0,35 à 0,53 m avec la correction et de 1,2 à 2,1 m sans.</p>
+<h2 id="intersection">Intersection</h2>
+<p>Calcul plan dans un repère local Est-Nord (e, n) en mètres, autour de la première prise de vue ; rayons d'origine
+<b>o</b> et de direction unitaire <b>u</b> = (sin azimut, cos azimut). La notation × désigne le produit vectoriel plan,
+a × b = a<sub>e</sub>·b<sub>n</sub> − a<sub>n</sub>·b<sub>e</sub>.</p>
+<h3 id="deux">Deux rayons</h3>
+<pre><code>Δ  = o2 - o1
+d1 = (Δ × u2) / (u1 × u2)
+d2 = (Δ × u1) / (u1 × u2)
+σ  = √( (√((d1·σθ)² + (d2·σθ)²) / sin γ)² + σpos² )</code></pre>
+<p>γ est l'angle d'intersection ; σθ vaut 1,5° par défaut (pointé et cap), σpos 4 m (GNSS).</p>
+<h3 id="trois">Trois rayons et plus</h3>
+<p>Moindres carrés des distances aux rayons :</p>
+<pre><code>Σ (I - ui·uiᵀ) p = Σ (I - ui·uiᵀ) oi
+σ = √( (d̄·σθ / (sin γ · √n))² + σpos² + rms² )</code></pre>
+<p>Le résidu <i>rms</i> est le seul indice qu'une visée est fausse ; un avertissement s'affiche au-delà de
+1 m + 2 % de la distance moyenne.</p>
+<h2 id="sol">Visée unique : rayon et terrain</h2>
+<p>La caméra est à la hauteur <i>H</i> au-dessus du terrain sous elle, d'altitude z₀. À la distance horizontale <i>s</i>,
+le rayon de site α est à l'altitude</p>
+<pre><code>z(s) = z0 + H + s · tan α        (α négatif : le rayon descend)</code></pre>
+<p>Le terrain est échantillonné tous les 0,5 m le long du rayon, jusqu'à 40 m ; la distance est celle du premier point où
+z(s) rejoint le terrain, interpolée. Sur sol plat, elle vaut H / tan(−α) : proportionnelle à H. L'incertitude radiale est obtenue en
+recalculant le croisement avec H ± 0,2 m et le site ± σθ, puis combinée au terme latéral d·σθ et à σpos.</p>
+<h2 id="etalonnage">Étalonnage de la hauteur de caméra</h2>
+<p>Les deux méthodes comparent une dimension connue à ce que la photo en montre. Aucune position GNSS n'intervient.</p>
+<h3 id="bande">Sur une bande (largeur connue)</h3>
+<p>Chacune des trois visées (azimut θ, site α) est projetée sur un sol plat situé <strong>1 m</strong> sous la caméra :</p>
+<pre><code>d = 1 / tan(-α)
+point = (d · sin θ, d · cos θ)        → a et b sur un bord, c sur l'autre
+w = |(b - a) × (c - a)| / |b - a|     distance de c à la droite (a b)
+H = largeur réelle / w</code></pre>
+<p>Vue depuis 1 m, la bande mesure <i>w</i> ; tout étant proportionnel à la hauteur, la caméra est à <i>largeur / w</i>
+mètres. Les sites doivent être sous −4°, les points du premier bord assez écartés, et la largeur vue sous au moins 1,5°.</p>
+<h3 id="objet">Sur un objet (hauteur connue)</h3>
+<p>Pied et sommet, visés sur la même photo, ont les sites α<sub>p</sub> et α<sub>s</sub>. L'objet étant vertical, ils sont
+à la même distance horizontale <i>d</i> :</p>
+<pre><code>h = d · (tan α_s - tan α_p)     →   d = h / (tan α_s - tan α_p)
+H = d · tan(-α_p) + Δz</code></pre>
+<p>Δz est l'altitude du terrain au pied de l'objet moins celle sous la caméra, lue dans le modèle IGN à la distance
+<i>d</i> : un trottoir ou une pente ne faussent pas le résultat. Sans terrain, Δz = 0.</p>
+<p><strong>Exemple.</strong> Caméra à 1,70 m, potelet de 1,00 m à 4 m : α<sub>p</sub> = −23,0°, α<sub>s</sub> = −9,9°.
+Alors d = 1,00 / (tan(−9,9°) − tan(−23,0°)) = 4,0 m et H = 4,0 × tan(23,0°) = 1,70 m.</p>
+<h3 id="precision-etalonnage">Précision</h3>
+<p>Un pixel d'un panorama de 5 760 px vaut 0,0625°. Dans l'exemple, un clic décalé d'un pixel change H de
+<strong>0,5 %</strong> sur le potelet, vu sous 13°, et de <strong>3 %</strong> sur une bande de 0,50 m vue dans sa
+profondeur à 4 m, sous 2,3°. D'où la consigne : zoomer, prendre proche, multiplier les mesures.</p>
+<p>Plusieurs mesures, des deux sortes : la <strong>médiane</strong> est retenue et la demi-étendue donne la dispersion ;
+au-delà de 8 % de H, l'extension signale le désaccord.</p>
+<h2 id="hauteur">Hauteur d'un objet</h2>
+<pre><code>h = d · (tan α_sommet - tan α_pied)</code></pre>
+<p>Les deux angles viennent de la même photo : l'altitude de la caméra s'élimine. La distance <i>d</i> est celle calculée
+pour le pied ; en visée unique, elle dépend de H, et la hauteur de l'objet lui est donc proportionnelle.</p>
+<table><thead><tr><th>Position obtenue par</th><th>Incertitude affichée sur la hauteur</th></tr></thead><tbody><tr><td>Visée unique</td><td>h · σ_radial / d + d · σθ (l'erreur GNSS déplace ensemble caméra et objet)</td></tr><tr><td>Deux visées ou plus</td><td>h · σ / d + 0,5 m</td></tr></tbody></table>
+<h2 id="controle">Contrôles</h2>
+<table><thead><tr><th>Paramètre</th><th>Seuil</th></tr></thead><tbody><tr><td>Base entre deux prises de vue</td><td>≥ 0,75 m</td></tr><tr><td>Angle d'intersection</td><td>refus sous 12°, alerte sous 20°</td></tr><tr><td>Distance à l'objet</td><td>alerte au-delà de 60 m, refus au-delà de 250 m</td></tr><tr><td>Hauteur de caméra déduite de deux visées</td><td>alerte hors de 0,8 à 4,5 m</td></tr><tr><td>Visée unique</td><td>site ≤ -2°, alerte au-delà de 15 m, refus au-delà de 40 m</td></tr></tbody></table>
+<h2 id="vues">Vues conseillées</h2>
+<p>Après la première visée, les prises de vue voisines sont classées selon l'angle d'intersection qu'elles donneraient sur
+la plage où l'objet se trouve vraisemblablement (5 à 30 m de la trajectoire, resserrée autour de la distance au sol quand
+le terrain la donne). Au-delà de 45°, la plus proche l'emporte. Les photos à moins de 3 m de la première sont écartées.</p>
+<h2 id="donnees">Données produites</h2>
+<ul>
+<li>Géométries dans le système de la couche cible (reprojection depuis WGS 84). Les couches créées prennent le système du projet.</li>
+<li>Points, multipoints, lignes et surfaces, avec ou sans Z.</li>
+<li><strong>Z</strong> : altitude du terrain au point (NGF avec les modèles IGN) ; plus la hauteur si la visée au sommet
+est demandée avant la saisie. Sans terrain, Z relatif au pied de l'objet.</li>
+</ul>
+<h2 id="champs">Champs des couches créées</h2>
+<table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code></td><td>Géocodage inverse</td></tr><tr><td><code>hauteur</code></td><td>Hauteur mesurée, en mètres</td></tr><tr><td><code>precision_m</code></td><td>Précision planimétrique estimée, en mètres</td></tr><tr><td><code>methode</code></td><td>Visée unique ou intersection, avec le nombre de visées</td></tr><tr><td><code>date_photo</code>, <code>url_photo</code>, <code>source</code></td><td>Traçabilité vers les photos</td></tr><tr><td><code>campagne</code>, <code>hauteur_camera_m</code></td><td><a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée</td></tr><tr><td>PCRS : <code>precisionPlanimetrique</code></td><td>Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)</td></tr><tr><td>PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code></td><td>Valeurs par défaut de la couche, date de la photo, UUID</td></tr></tbody></table>
+<p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom.</p>
+<h2 id="services">Services</h2>
+<table><thead><tr><th>Service</th><th>Usage</th></tr></thead><tbody><tr><td>API Panoramax (STAC)</td><td>Photos, position, cap, inclinaison, champ de vue</td></tr><tr><td><code>data.geopf.fr/altimetrie</code></td><td>Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque</td></tr><tr><td><code>data.geopf.fr/geocodage/reverse</code></td><td>Index <code>address</code>, puis <code>parcel</code> au-delà de 50 m</td></tr></tbody></table>
+<p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
+<h2 id="traitements">Traitements Processing</h2>
+<p>La fenêtre de saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
+<figure><a href="assets/img/traitement-visees.jpg"><img src="assets/img/traitement-visees.jpg" alt="Positionner des objets à partir de visées." loading="lazy"></a><figcaption>Positionner des objets à partir de visées.</figcaption></figure>
+<h3 id="create">panoramax:create_layers</h3>
+<table><thead><tr><th>Paramètre</th><th>Rôle</th></tr></thead><tbody><tr><td><code>MODEL</code></td><td>0 mobilier urbain, 1 PCRS 2.0</td></tr><tr><td><code>MODEL_FILE</code></td><td>Fichier JSON, qui remplace <code>MODEL</code></td></tr><tr><td><code>CRS</code></td><td>Système des couches</td></tr><tr><td><code>OUTPUT</code></td><td>GeoPackage, complété s'il existe</td></tr></tbody></table>
+<h3 id="locate">panoramax:locate_from_aims</h3>
+<p>Entrée : des points aux <em>positions de prise de vue</em>, un par visée.</p>
+<table><thead><tr><th>Champ d'entrée</th><th>Contenu</th></tr></thead><tbody><tr><td><code>object_id</code></td><td>Regroupe les visées d'un même point</td></tr><tr><td><code>picture_id</code></td><td>Photo de la visée (deux photos différentes pour une intersection)</td></tr><tr><td><code>azimuth</code></td><td>Degrés depuis le nord, sens horaire</td></tr><tr><td><code>elevation</code></td><td>Degrés, négatif vers le bas, inclinaison corrigée</td></tr><tr><td><code>tilt_known</code></td><td>Facultatif : la photo déclare son inclinaison</td></tr><tr><td><code>apex_elevation</code></td><td>Facultatif : visée au sommet, pour la hauteur</td></tr></tbody></table>
+<p>Paramètres : <code>CAMERA_HEIGHT</code>, <code>ANGULAR_ACCURACY</code>, <code>POSITION_ACCURACY</code>,
+<code>USE_IGN</code>, <code>DEM</code>. Sortie : points Z en WGS 84 avec <code>accuracy_m</code>, <code>angle</code>,
+<code>distances</code>, <code>camera_height</code>, <code>ground_source</code>, <code>height</code>, <code>warnings</code>.
+Un objet impossible à positionner n'a pas de géométrie et dit pourquoi dans <code>error</code>.</p>
+<pre><code>import processing
+
+resultat = processing.run("panoramax:locate_from_aims", {
+    "INPUT": "visees.gpkg|layername=visees",
+    "CAMERA_HEIGHT": 1.6,
+    "USE_IGN": True,
+    "OUTPUT": "objets.gpkg",
+})</code></pre>
+<h3 id="geocode">panoramax:geocode</h3>
+<p>Ajoute <code>adresse</code>, <code>code_postal</code>, <code>code_insee</code> et <code>commune</code> à une couche
+quelconque. <code>OVERWRITE</code> remplace les valeurs déjà présentes.</p>
+<h3 id="calibrate">panoramax:calibrate_camera_height</h3>
+<p>Entrée : des points avec <code>measure_id</code>, <code>azimuth</code> et <code>elevation</code>. Une largeur demande trois
+points par mesure (deux sur un bord, puis un sur l'autre) et le paramètre <code>WIDTH</code>. Un objet en demande deux
+(pied, puis sommet) avec une colonne <code>height</code> (hauteur réelle) et, facultativement, <code>ground</code> (Δz).
+Sorties <code>CAMERA_HEIGHT</code>, <code>SPREAD</code>, <code>MEASURES</code>.</p>
+<h3 id="register">panoramax:register_campaign</h3>
+<p>Ajoute ou met à jour la ligne d'une campagne dans la table <code>campagnes_photos</code> d'un GeoPackage
+(<code>DATABASE</code>, <code>CAMPAIGN</code>, puis les valeurs à écrire).</p>
+<h2 id="format">Format d'un modèle</h2>
+<pre><code>{
+  "name": "Mon inventaire",
+  "version": "1.0",
+  "lists": { "etat": [["Bon", "1"], ["Dégradé", "2"]] },
+  "common": [ { "name": "observateur", "type": "string" } ],
+  "layers": [
+    {
+      "table": "bancs",
+      "title": "Bancs",
+      "geometry": "PointZ",
+      "colour": "#1e88e5",
+      "symbology": "etat",
+      "defaults": { "etat": "1" },
+      "fields": [
+        { "name": "etat", "type": "string", "label": "État",
+          "values": "etat", "required": true }
+      ]
+    }
+  ]
+}</code></pre>
+<table><thead><tr><th>Clé</th><th>Valeurs</th></tr></thead><tbody><tr><td><code>type</code></td><td><code>string</code>, <code>boolean</code>, <code>integer</code>, <code>number</code>, <code>date</code></td></tr><tr><td><code>values</code></td><td>Nom d'une liste, ou liste en ligne ; une valeur est un texte ou un couple [libellé, code]</td></tr><tr><td><code>geometry</code></td><td>Point, ligne ou surface, simple ou multiple, avec ou sans Z</td></tr><tr><td><code>required</code></td><td>La fiche ne s'enregistre pas sans valeur</td></tr><tr><td><code>default</code>, <code>expression</code></td><td>Valeur fixe, ou expression QGIS</td></tr><tr><td><code>symbology</code></td><td>Champ à liste dont chaque valeur reçoit une couleur</td></tr></tbody></table>
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>

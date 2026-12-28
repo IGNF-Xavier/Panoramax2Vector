@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prise en main · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html" class="current" aria-current="page">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Prise en main</h1>
+
+<p>À la première utilisation de la saisie, un écran dit ce que fait l'extension, ce qui est prêt et ce qui manque. Il se
+rouvre avec <strong>Prise en main et réglages</strong>, en haut du panneau, ou depuis le menu de l'extension.</p>
+<figure><a href="assets/img/accueil.jpg"><img src="assets/img/accueil.jpg" alt="L'écran de prise en main." loading="lazy"></a><figcaption>L'écran de prise en main.</figcaption></figure>
+<h2 id="installation">Votre installation</h2>
+<table><thead><tr><th>Ligne</th><th>Ce que fait le bouton</th></tr></thead><tbody><tr><td>Couches de saisie</td><td>Crée les couches d'un modèle : <strong>Mobilier urbain</strong>, <strong>PCRS 2.0</strong>, ou <a href='modeles.html#gerer'>un autre</a></td></tr><tr><td>Fond BD ORTHO (IGN)</td><td>Ajoute l'orthophotographie au projet, pour contrôler les positions</td></tr><tr><td>Services photos, altitude et adresse</td><td><strong>Vérifier</strong> interroge Panoramax et la Géoplateforme</td></tr><tr><td>Traitement QGIS</td><td>L'extension Traitement, livrée avec QGIS, doit être activée</td></tr></tbody></table>
+<p><strong>Rien d'autre à installer</strong> : ni bibliothèque Python, ni logiciel externe.</p>
+<h2 id="ordre">Dans quel ordre</h2>
+<ol>
+<li><a href="modeles.html">Créer les couches de saisie</a>, une fois par projet.</li>
+<li><a href="camera.html">Étalonner la hauteur de caméra</a>, une fois par campagne de photos.</li>
+<li>Saisir : <a href="deux-visees.html">deux visées</a> ou <a href="visee-unique.html">visée unique</a>.</li>
+<li>Décrire l'objet dans sa <a href="fiche.html">fiche</a>, et au besoin mesurer sa <a href="hauteur.html">hauteur</a>.</li>
+</ol>
+<h2 id="reglages">Réglages principaux</h2>
+<p>Sous la couche cible : <strong>Visée unique</strong>, <strong>Photo suivante à côté</strong> et la
+<a href="camera.html"><strong>hauteur de caméra</strong></a>. Le reste (terrain IGN, adresse et commune, correction
+d'inclinaison et d'azimut, trois visées par point) est dans <strong>Options</strong>.</p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>

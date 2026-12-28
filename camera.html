@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriel 2 : la hauteur de caméra · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html" class="current" aria-current="page">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Tutoriel 2 : la hauteur de caméra</h1>
+<figure><video controls preload="metadata" poster="assets/video/campagne.jpg"><source src="assets/video/campagne.mp4" type="video/mp4"><a href="assets/video/campagne.mp4">Télécharger la vidéo</a></video><figcaption>Nouvelle campagne : étalonnage sur une bande et un objet, hauteur imposée, saisie.</figcaption></figure>
+<p>En <strong>visée unique</strong>, la distance d'un objet est proportionnelle à la hauteur de la caméra au-dessus du
+sol : 10 % d'erreur sur la hauteur, 10 % sur la distance, et autant sur la hauteur de l'objet. Avec deux visées, la
+position n'en dépend pas. <strong>Faites donc ce réglage avant de saisir.</strong></p>
+<h2 id="campagne">Une hauteur par campagne</h2>
+<p>Une <strong>campagne</strong> réunit les photos d'un même appareil, d'un même auteur et d'un même jour : le montage a
+pu changer d'une sortie à l'autre. Quand les photos d'une nouvelle campagne s'affichent sans hauteur vérifiée,
+l'extension le demande.</p>
+<figure><a href="assets/img/campagne.jpg"><img src="assets/img/campagne.jpg" alt="Nouvelle campagne : étalonner maintenant, ou plus tard." loading="lazy"></a><figcaption>Nouvelle campagne : étalonner maintenant, ou plus tard.</figcaption></figure>
+<h2 id="origine">D'où vient la valeur</h2>
+<p>La première source disponible l'emporte ; le panneau dit toujours laquelle.</p>
+<table><thead><tr><th>Source</th><th>Signalée</th></tr></thead><tbody><tr><td>Saisie ou étalonnée pour cette campagne, sur ce poste ou dans le GeoPackage de la couche cible</td><td>en bleu</td></tr><tr><td>Métadonnées de la photo (<code>Xmp.Camera.AboveGroundAltitude</code>), rarement renseignées</td><td>en bleu</td></tr><tr><td>Autre jour, même appareil et même auteur</td><td>en orange : à vérifier</td></tr><tr><td>Valeur par défaut, 2,00 m</td><td>en orange : à vérifier</td></tr></tbody></table>
+<h2 id="etalonner">Sur un passage piéton</h2>
+<p>En France, les bandes d'un passage piéton font <strong>0,50 m</strong> de large : cela suffit à retrouver la hauteur
+de la caméra, sans rien mesurer sur place.</p>
+<ol>
+<li>Affichez une photo montrant un passage piéton proche, puis <strong>Étalonner maintenant</strong> (ou le bouton
+<strong>Étalonner...</strong> à côté de la hauteur de caméra).</li>
+<li>Laissez <strong>Bande de passage piéton</strong>. Zoomez à la molette.</li>
+<li>Cliquez un point sur un bord d'une bande, un autre plus loin sur le même bord, puis un point sur l'autre bord.</li>
+<li>Recommencez sur d'autres bandes : trois ou plus. La médiane est retenue, avec la moitié de l'écart.</li>
+<li><strong>Retenir cette hauteur</strong>.</li>
+</ol>
+<figure><a href="assets/img/etalonnage.jpg"><img src="assets/img/etalonnage.jpg" alt="Deux clics sur un bord d'une bande ; le troisième ira sur l'autre bord." loading="lazy"></a><figcaption>Deux clics sur un bord d'une bande ; le troisième ira sur l'autre bord.</figcaption></figure>
+<h2 id="objet">Sur un objet de hauteur connue</h2>
+<p>Un potelet, un banc ou un panneau <strong>que vous avez mesuré au mètre</strong> donne la même information, souvent
+mieux : on le voit sous un angle plus grand qu'une bande.</p>
+<ol>
+<li>Dans l'étalonnage, choisissez <strong>Objet de hauteur connue</strong>.</li>
+<li>Cliquez son <strong>pied</strong>, là où il touche le sol, puis son <strong>sommet</strong>, sur la même photo.</li>
+<li>Saisissez sa <strong>Hauteur réelle</strong>, puis <strong>Ajouter la mesure</strong>.</li>
+<li>Ajoutez d'autres objets ou des bandes, puis <strong>Retenir cette hauteur</strong>.</li>
+</ol>
+<figure><a href="assets/img/objet-connu.jpg"><img src="assets/img/objet-connu.jpg" alt="Une mesure sur une bande et une sur un objet, combinées." loading="lazy"></a><figcaption>Une mesure sur une bande et une sur un objet, combinées.</figcaption></figure>
+<blockquote><p>Une hauteur « normalisée » n'est pas une mesure : les normes fixent souvent un minimum ou une plage, et les
+modèles varient d'une rue à l'autre.</p></blockquote>
+<h2 id="qualite">Ce qui est refusé ou signalé</h2>
+<ul>
+<li>Une bande trop lointaine, ou un objet vu trop petit : un pixel y change trop le résultat.</li>
+<li>Un sommet qui n'est pas à l'aplomb de son pied (plus de 10° d'écart).</li>
+<li>Des mesures qui s'écartent de plus de 8 % : vérifiez les dimensions, prenez des repères plus proches.</li>
+<li>Évitez les dos d'âne, les bandes effacées, les objets penchés et les pieds masqués.</li>
+<li>Vérifiez que c'est bien une bande de passage piéton : une autre ligne blanche (arrêt, guidage, effet de feux) n'a pas cette largeur.</li>
+<li>Toute autre largeur connue sur la chaussée convient : changez <strong>Largeur réelle</strong>.</li>
+</ul>
+<h2 id="imposer">Imposer sa propre valeur</h2>
+<p>La valeur étalonnée reste une proposition. Saisissez la vôtre dans <strong>Hauteur de caméra</strong>, au centimètre :
+elle s'applique aux objets saisis ensuite. La mesure de l'étalonnage est conservée à côté, et
+<strong>Revenir aux … m étalonnés</strong> la rétablit.</p>
+<h2 id="conserve">Ce qui est conservé</h2>
+<p>Chaque objet des couches créées porte son <code>campagne</code> (par exemple <code>20240818-B8BD</code> : le jour, puis
+quatre caractères pour l'appareil et l'auteur) et la <code>hauteur_camera_m</code> utilisée pour le saisir. Le GeoPackage
+reçoit une table <strong>Campagnes photos</strong>.</p>
+<table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>campagne</code></td><td>Code, identique d'un poste à l'autre</td></tr><tr><td><code>date_prise_de_vue</code>, <code>auteur</code>, <code>appareil</code></td><td>Ce qui définit la campagne</td></tr><tr><td><code>instance</code>, <code>licence</code></td><td>Serveur Panoramax et licence des photos</td></tr><tr><td><code>hauteur_camera_m</code>, <code>hauteur_origine</code></td><td>Hauteur utilisée et sa source : étalonnée, saisie…</td></tr><tr><td><code>hauteur_etalonnee_m</code>, <code>hauteur_reference</code></td><td>Valeur mesurée par l'étalonnage et ce qui a servi à la mesurer</td></tr><tr><td><code>hauteur_mesures</code>, <code>hauteur_ecart_m</code></td><td>Nombre de mesures et demi-écart</td></tr><tr><td><code>correction_cap_deg</code></td><td>Correction d'azimut réglée pour la campagne</td></tr><tr><td><code>mise_a_jour</code></td><td>Dernière écriture</td></tr></tbody></table>
+<p>Ouvert sur un autre poste, le GeoPackage redonne la hauteur étalonnée ou saisie. Changer la hauteur ne déplace pas les
+objets déjà saisis : <code>hauteur_camera_m</code> permet de retrouver ceux à reprendre.</p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>

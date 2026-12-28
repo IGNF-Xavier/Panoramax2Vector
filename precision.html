@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réussir ses visées · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Préparer les couches</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Saisir avec deux visées</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="precision.html" class="current" aria-current="page">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Réussir ses visées</h1>
+
+<h2 id="placer">Placer ses visées</h2>
+<p>Visez depuis un point situé avant l'objet puis un autre après, en regardant sur le côté. Deux photos rapprochées qui
+regardent loin devant donnent la bonne direction mais une mauvaise distance.</p>
+<h2 id="qualite">Lire la qualité</h2>
+<ul>
+<li><strong>Angle</strong> d'intersection : sous 20°, la position est peu fiable ; sous 12°, elle est refusée.</li>
+<li><strong>Précision</strong> : estimation d'après la géométrie et la précision des prises de vue.</li>
+<li><strong>Ligne rouge</strong> du tableau : survolez-la pour lire ce qui pose problème.</li>
+<li><strong>Viser encore le même objet</strong> (dans la fiche) ou <strong>Viser encore le dernier point</strong> : deux visées se croisent toujours ; une erreur ne se voit qu'à partir de la troisième.</li>
+</ul>
+<h2 id="cap">Caler le cap</h2>
+<p>Panoramax publie la direction du <strong>véhicule</strong>, pas forcément celle du centre de l'image.</p>
+<p><strong>Symptôme :</strong> le rayon orange passe toujours du même côté de l'objet.
+<strong>Remède :</strong> visez un objet identifiable sur la carte, puis réglez <strong>Correction d'azimut</strong>
+(dans les options) jusqu'à ce que le rayon le traverse.</p>
+<p>Le réglage est mémorisé par session (appareil, auteur, jour). Pour le même équipement un autre jour, la dernière valeur
+est reprise et signalée en orange : à vérifier.</p>
+<p>Voir aussi les <a href="limites.html">limites connues et leurs contournements</a>.</p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>
