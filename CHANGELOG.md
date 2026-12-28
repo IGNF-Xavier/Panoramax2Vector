@@ -15,6 +15,22 @@ Unreleased
 ### Removed
 
 -->
+## 1.5.0-exp - 2026-12-28
+
+### Added
+
+- The panel has four tabs, **Capture**, **Survey**, **Models** and **Settings**: the getting started screen, the model manager and its editor are no longer windows, and the instance browser is a dock.
+- A **Survey** tab: tick one or several models, and layers of the project; only ticked layers receive objects. Existing GeoPackages can be opened from it.
+- Each model has its colour, in the list of types (with a filter per model) and in the summary of the panel. A type known to two models is offered once, from the upper one.
+
+### Changed
+
+- It replaces the capture folder of 1.4.0: nothing to choose before aiming, new layers go to `releve.gpkg`.
+- The layers of the user's own, created from the list of types, are grouped under **My layers**.
+- A question about a new campaign (camera height, lens) brings the Capture tab to the front and marks it.
+- What the capture tab refers to elsewhere is a link: how objects are aimed at, the survey to choose. A question waiting on it is one link away from the other tabs.
+- The options of the capture moved to the Settings tab. The **Help** menu entry opens the online documentation.
+
 ## 1.4.0-exp - 2026-12-28
 
 ### Added

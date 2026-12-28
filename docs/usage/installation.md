@@ -1,19 +1,12 @@
 # Installation
 
-## Stable version (recomended)
+This version of the plugin is distributed as a zip on GitHub.
 
-This plugin is published on the official QGIS plugins repository: <https://plugins.qgis.org/plugins/panoramax/>.
+1. Download `panoramax.<version>.zip` from the [releases page](https://github.com/IGNF-Xavier/qgis_panoramax/releases).
+2. In QGIS: `Plugins` -> `Manage and Install Plugins...` -> `Install from ZIP`.
+3. Restart QGIS if an earlier version was loaded.
 
-## Beta versions released
+It needs QGIS 3.28 or later, QGIS 4 included, and nothing else.
 
-Enable experimental extensions in the QGIS plugins manager settings panel.
-
-## Earlier development version
-
-If you define yourself as early adopter or a tester and can't wait for the release, the plugin is automatically packaged for each commit to master, so you can use this address as repository URL in your QGIS extensions manager settings:
-
-```url
-https://panoramax.gitlab.io/clients/qgis-plugin/plugins.xml
-```
-
-Be careful, this version can be unstable.
+It installs in place of the `Panoramax` plugin of the official QGIS repository,
+which has the same name: do not let the plugin manager "upgrade" it back.

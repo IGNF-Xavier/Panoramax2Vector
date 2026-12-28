@@ -42,22 +42,37 @@ then described through the attribute form of the layer that receives it.
 The plugin locates an object by **intersecting two sightings** taken from two
 different shooting positions; only the horizontal directions are used, so no
 assumption is made on the camera height nor on the slope of the terrain. With
-**Single aim** ticked in the options, one click at the foot of the object is
+**Single aim** ticked in the Settings tab, one click at the foot of the object is
 crossed with the terrain instead.
 
 ### Workflow
 
-1. Open the picture viewer, turn digitizing on and choose your **capture
-   folder**; create the layers of a model in it if it is empty.
+1. Open the picture viewer and turn digitizing on. When nothing can receive an
+   object yet, the panel asks **what you survey**: tick models (one or several)
+   and, if wanted, layers of your project, then **Start**.
 2. Click on a street of the map: its latest picture opens, the next one beside it.
 3. Aim at the object in one picture, then in the other.
-4. Say what it is: the list holds every type of every layer of the folder. A
+4. Say what it is: the list holds every type of every ticked layer, by model. A
    missing type or layer is added from the same list.
 5. Check the form, which opens beside the pictures, and save the object.
 6. A line or an area goes on being aimed, corner after corner, until **Finish
    and fill the form**.
 
 Remember to save the layer edits afterwards: the plugin never commits for you.
+
+### What is surveyed
+
+The **Survey** tab holds the choice; `Change...` in the capture tab leads to it.
+
+- Only ticked layers receive objects. Without a choice of yours, those made for
+  the capture (they have a `url_photo` field) are ticked.
+- Each model has a colour, a group in the layer tree and a filter above the list
+  of types. A type known to two models is offered once, from the upper one on
+  the page (PCRS 2.0 by default), with a two-colour dot.
+- Layers to create go beside the ones already surveyed, else into `releve.gpkg`
+  next to the project (in `Documents/Panoramax` for an unsaved project).
+- `Open existing layers...` loads your own GeoPackages. Unticking removes
+  nothing.
 
 ### One panel, three panes
 
@@ -68,7 +83,7 @@ part the room you need - and dock or float the panel as usual.
 ### Two pictures far apart, or in different sequences
 
 Navigating back and forth between two shots is tedious, and impossible when
-they belong to different sequences. Click **Pin current picture as 2nd view**:
+they belong to different sequences. Click **Pin this picture**:
 the picture on screen is frozen beside the main one, which goes back to being
 free. The main view keeps two thirds of the width; drag the handle to change
 that. You can then browse anywhere - another sequence, the opposite
@@ -87,7 +102,7 @@ The symptom is unmistakable: after the first aim, the orange ray drawn on the
 map is consistently off to one side, always by the same amount.
 
 To correct it, take one aim at an object you can identify on the map, then
-adjust **Heading correction** in the Options: the ray rotates live, so stop
+adjust **Heading correction** in the Settings tab: the ray rotates live, so stop
 when it points at the object. The value is remembered, and stays valid for
 every picture taken with that camera setup.
 
@@ -106,8 +121,9 @@ shots it was measured on.
 
 ### Measuring heights
 
-Tick **Measure height** to add a third aim, at the top of the object, taken in
-one of the two pictures already used. Since the horizontal distance is known at
+Tick **Measure height (extra aim at the top)** in the Settings tab, or press
+**Measure the height (aim at the top)** on the form, and aim at the top of the
+object in a picture where its foot was aimed. Since the horizontal distance is known at
 that point, the vertical angles give the height directly - and here again the
 camera altitude cancels out.
 
@@ -128,9 +144,9 @@ an **Elevation model** to get an absolute Z instead.
 | Red row | Hover it: the tooltip explains what looks wrong. |
 
 A useful free check runs behind the scenes: the height of the camera above the
-base of the object is deduced from the aims. A Panoramax camera sits between
-1 and 3 meters above the ground, so a wildly different value almost always
-means the two aims did not target the same point.
+aimed point is deduced from the aims. A value above 4.5 meters almost always
+means the two aims did not target the same point. A value under 0.8 meter only
+says that the aimed detail stands above the ground, as a sign does.
 
 ### Accuracy in practice
 
@@ -140,5 +156,6 @@ dimensions of a captured object are accurate to a few decimeters. The
 positions, usually 3 to 5 meters. This is fine for a street furniture
 inventory, and not enough for as-built surveying.
 
-Both assumptions can be adjusted in the **Accuracy assumptions** section of the
-panel; they only affect the reported figures, not the computed position.
+**Aim accuracy** and **Shooting position accuracy** are in the Settings tab of the
+panel. The second follows what the picture publishes, when it does. With two
+aims, they only affect the reported figures, not the computed position.

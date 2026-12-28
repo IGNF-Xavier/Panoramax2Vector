@@ -15,7 +15,7 @@ MENU = [
     (
         "Tutoriels",
         [
-            ("modeles.html", "1. Dossier et couches"),
+            ("modeles.html", "1. Ce que je relève"),
             ("camera.html", "2. Étalonner la hauteur de caméra"),
             ("deux-visees.html", "3. Viser, puis nommer"),
             ("visee-unique.html", "4. Visée unique et surfaces"),
@@ -73,7 +73,7 @@ l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté d
 <li><strong>Dites ce que c'est</strong>, vérifiez la fiche, enregistrez.</li>
 </ol>
 <div class="cartes">
-<a href="modeles.html"><strong>1. Dossier et couches</strong><span>Un dossier de saisie ; mobilier urbain, PCRS 2.0 ou votre modèle.</span></a>
+<a href="modeles.html"><strong>1. Ce que je relève</strong><span>Mobilier urbain, PCRS 2.0, votre modèle : un ou plusieurs à la fois.</span></a>
 <a href="camera.html"><strong>2. Hauteur de caméra</strong><span>Sur un passage piéton ou un objet mesuré, une fois par campagne.</span></a>
 <a href="deux-visees.html"><strong>3. Viser, puis nommer</strong><span>Deux visées, puis toute la liste des types.</span></a>
 <a href="visee-unique.html"><strong>4. Visée unique</strong><span>Un clic au pied de l'objet, croisé avec le terrain.</span></a>
@@ -99,12 +99,12 @@ PAGES["installation.html"] = (
 <li>Dans QGIS : <strong>Extensions → Installer/Gérer les extensions → Installer depuis un ZIP</strong>.</li>
 <li>Redémarrez QGIS si une version précédente était chargée.</li>
 </ol>
-<p>QGIS 3.28 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : la fenêtre de
-<a href="prise-en-main.html">prise en main</a> vérifie le reste à la demande.</p>
+<p>QGIS 3.28 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : l'onglet
+<a href="prise-en-main.html">Réglages</a> vérifie le reste à la demande.</p>
 <h2 id="demarrer">Démarrer</h2>
 <ol>
 <li>Activez la visionneuse dans la barre d'outils : elle s'ancre sous la carte.</li>
-<li>Cliquez sur <strong>Saisir des objets depuis les photos</strong> et choisissez votre <a href="modeles.html">dossier de saisie</a>.</li>
+<li>Cliquez sur <strong>Saisir des objets depuis les photos</strong>, cochez <a href="modeles.html">ce que vous relevez</a>, puis <strong>Commencer</strong>.</li>
 <li>Cliquez sur la carte : la photo la plus récente à cet endroit s'ouvre, avec la suivante à côté.</li>
 </ol>
 <h2 id="gestes">Se déplacer dans les photos</h2>
@@ -119,35 +119,38 @@ PAGES["installation.html"] = (
 <h2 id="instances">Choisir l'instance Panoramax</h2>
 <p>La liste de la barre d'outils choisit le serveur. Par défaut, le <strong>méta-catalogue</strong> interroge
 toutes les instances publiques ; on peut ajouter une instance privée, en tapant son adresse au bas de la liste des
-instances. Changer d'instance abandonne la saisie en cours.</p>
+instances, qui s'ouvre dans un volet à droite de QGIS. Changer d'instance abandonne la saisie en cours.</p>
 <h2 id="services">Services appelés</h2>
 <p>L'altitude du terrain et l'adresse viennent de la Géoplateforme (<code>data.geopf.fr</code>), qui reçoit alors les
 positions. Les options <strong>Altitude du terrain IGN</strong> et <strong>Adresse et commune (IGN)</strong> se décochent
-dans le panneau.</p>
+dans l'onglet <strong>Réglages</strong>.</p>
 """,
 )
 
 PAGES["prise-en-main.html"] = (
     "Prise en main",
     """
-<p>Rien ne s'ouvre tout seul : le panneau de saisie dit les trois gestes et demande de choisir un dossier. La fenêtre
-<strong>Prise en main et réglages</strong> se demande, depuis le panneau ou le menu de l'extension ; elle reprend le
-geste, dit ce qui est prêt et le complète.</p>
-""" + figure("accueil", "La fenêtre de prise en main et réglages.") + """
+<p>Le panneau sous la carte a quatre onglets : <strong>Saisie</strong>, <strong>Relevé</strong>,
+<strong>Modèles</strong> et <strong>Réglages</strong>. Aucune fenêtre ne s'ouvre par-dessus QGIS. Quand rien ne peut
+encore recevoir d'objet, l'onglet <strong>Relevé</strong> vient de lui-même ; sinon on passe directement à la saisie.
+Quand une nouvelle campagne demande un étalonnage ou un objectif, l'onglet <strong>Saisie</strong> revient et porte une
+pastille orange ; pendant l'édition d'un modèle ou le choix du relevé, un lien au-dessus des onglets y mène. L'onglet
+<strong>Saisie</strong> dit aussi comment on vise (deux visées, visée unique…), avec un lien vers les réglages.</p>
+""" + figure("accueil", "L'onglet Réglages.") + """
 <h2 id="installation">Votre installation</h2>
-<p><strong>Fond de carte, services et réglages</strong>, replié, permet d'ajouter la BD ORTHO, de vérifier l'accès à
-Panoramax et à la Géoplateforme, et l'extension Traitement. <strong>Rien d'autre à installer</strong> : ni bibliothèque
-Python, ni logiciel externe.</p>
+<p>L'onglet <strong>Réglages</strong> rappelle le geste, choisit l'instance Panoramax, ajoute la BD ORTHO, vérifie
+l'accès à Panoramax et à la Géoplateforme et l'extension Traitement, et porte les options.
+<strong>Rien d'autre à installer</strong> : ni bibliothèque Python, ni logiciel externe.</p>
 <h2 id="cas">Selon ce que vous avez déjà</h2>
 """ + table(["Vous avez", "Ce qui se passe"], [
-        ["Un projet avec des couches de saisie", "Elles sont utilisées telles quelles ; rien à réinstaller"],
-        ["Des couches, mais il en manque", "<strong>Ajouter des couches…</strong> ajoute celles d'un modèle : ce qui existe est conservé"],
-        ["Des GeoPackages, mais aucun projet", "Choisissez leur dossier : ses couches sont chargées"],
-        ["Rien", "Choisissez un dossier, puis créez-y les couches d'un <a href='modeles.html'>modèle</a>"],
+        ["Un projet avec des couches de saisie", "Aucune question : on vise"],
+        ["Des couches, mais il en manque", "Le panneau le signale ; l'onglet <strong>Relevé</strong> puis <strong>Commencer</strong> les ajoute à côté des autres"],
+        ["Des GeoPackages, mais aucun projet", "<strong>Ouvrir des couches existantes…</strong>, puis cochez au besoin d'autres modèles"],
+        ["Rien", "Le mobilier urbain est proposé coché : <strong>Commencer</strong> suffit (<a href='modeles.html'>autres modèles</a>)"],
     ]) + """
 <h2 id="ordre">Dans quel ordre</h2>
 <ol>
-<li><a href="modeles.html">Choisir le dossier de saisie</a>, une fois : il est retenu.</li>
+<li><a href="modeles.html">Cocher ce que vous relevez</a>, une fois : c'est retenu.</li>
 <li><a href="deux-visees.html">Viser un objet, puis dire ce que c'est</a>.</li>
 <li>Quand une nouvelle campagne de photos apparaît, <a href="camera.html">étalonner la hauteur de caméra</a>, ou
 remettre à plus tard.</li>
@@ -157,7 +160,16 @@ remettre à plus tard.</li>
 <p>Avec chaque photo, le panneau montre sa campagne, la <a href="camera.html"><strong>hauteur de caméra</strong></a> et,
 pour une photo plane, l'<a href="methodes.html#objectif"><strong>objectif</strong></a>. Le reste (visée unique, photo
 suivante à côté, terrain IGN, adresse et commune, correction d'inclinaison et d'azimut, trois visées par point) est dans
-<strong>Options</strong>.</p>
+les <strong>Options</strong> de l'onglet <strong>Réglages</strong>.</p>
+<h2 id="onglets">Passer d'un onglet à l'autre</h2>
+""" + table(["Sur l'onglet", "Un lien ou un bouton", "Mène à"], [
+        ["Saisie", "« Je relève … » : <strong>Changer…</strong>", "Relevé"],
+        ["Saisie", "« Deux visées · Modifier dans les réglages… »", "Réglages"],
+        ["Saisie", "« Rien ne reçoit encore les objets : choisissez ce que vous relevez »", "Relevé"],
+        ["Relevé", "<strong>Importer ou modifier des modèles…</strong>", "Modèles"],
+        ["Relevé, Modèles, Réglages", "« Une question sur ces photos attend : y répondre »", "Saisie"],
+    ]) + """
+<p>Les boutons et les liens évitent de chercher : on peut aussi cliquer directement sur un onglet.</p>
 """,
 )
 
@@ -170,8 +182,9 @@ position n'en dépend pas. <strong>Faites donc ce réglage avant de saisir.</str
 <h2 id="campagne">Une hauteur par campagne</h2>
 <p>Une <strong>campagne</strong> réunit les photos d'un même appareil, d'un même auteur et d'un même jour : le montage a
 pu changer d'une sortie à l'autre. Quand les photos d'une nouvelle campagne s'affichent sans hauteur vérifiée,
-l'extension le demande.</p>
-""" + figure("campagne", "Nouvelle campagne : étalonner maintenant, ou plus tard.") + """
+l'extension le demande, sur l'onglet <strong>Saisie</strong>, qui porte alors une pastille orange. Depuis un autre
+onglet, un lien y ramène.</p>
+""" + figure("campagne", "Nouvelle campagne : étalonner maintenant, ou plus tard.") + figure("question-en-attente", "La question attend : un lien au-dessus des onglets y ramène.") + """
 <h2 id="origine">D'où vient la valeur</h2>
 <p>La première source disponible l'emporte ; le panneau dit toujours laquelle.</p>
 """ + table(["Source", "Signalée"], [
@@ -258,8 +271,9 @@ aussi sur la carte. Celles de la même campagne que la première visée sont pro
 <p>Visez le même point : la position et l'altitude sont calculées.</p>
 """ + figure("sommet", "L'objet positionné, reporté sur les photos et sur la carte.") + """
 <h2 id="nommer">Qu'est-ce que c'est ?</h2>
-<p>Le panneau liste <strong>tous les types de toutes les couches de saisie</strong>, rangés par couche. Les derniers
-choisis sont en tête ; la recherche ne fait que réduire la liste. Une ligne ou une surface est signalée : continuez
+<p>Le panneau liste <strong>tous les types de toutes les couches relevées</strong>, rangés par modèle puis par couche,
+chaque <a href="modeles.html#plusieurs">modèle avec sa couleur</a>. Les derniers choisis sont en tête ; la recherche ne
+fait que réduire la liste. Une ligne ou une surface est signalée : continuez
 de viser ses sommets, puis <strong>Terminer et remplir le formulaire</strong>. Un type absent se crée avec
 <a href="modeles.html#manque">Nouveau type…</a>.</p>
 """ + figure("liste", "Toute la liste des types.") + """
@@ -279,10 +293,11 @@ PAGES["visee-unique.html"] = (
 <p>Pour un point posé au sol, une seule photo suffit : le rayon qui part de la caméra rencontre le terrain
 à une seule distance.</p>
 <h2 id="activer">Activer</h2>
-<p>Cochez <strong>Visée unique</strong>, dans les options, et vérifiez la <strong>hauteur de la caméra</strong> au-dessus du sol :
-<a href="camera.html">étalonnez-la</a> ou saisissez-la. Dans les options, <strong>Reprendre du sommet</strong> la déduit
-aussi d'un point saisi avec deux visées.</p>
-""" + figure("options", "Visée unique et hauteur de caméra.") + """
+<p>Cochez <strong>Visée unique</strong>, dans l'onglet <strong>Réglages</strong> (le lien « Modifier dans les réglages » de
+la saisie y mène), et vérifiez la <strong>hauteur de la caméra</strong> au-dessus du sol :
+<a href="camera.html">étalonnez-la</a> ou saisissez-la. Après un point saisi avec deux visées,
+<strong>La reprendre du dernier sommet</strong>, sous la hauteur de caméra, la déduit.</p>
+""" + figure("options", "Visée unique et les autres options, dans l'onglet Réglages.") + """
 <h2 id="viser">Viser le pied</h2>
 <p>Cliquez là où l'objet touche le sol, puis dites ce que c'est. Pour une ligne ou une surface, visez les sommets
 suivants, puis <strong>Terminer et remplir le formulaire</strong>.</p>
@@ -384,18 +399,31 @@ d'office : l'objet a pu être déplacé entre les deux passages.</p>
 )
 
 PAGES["modeles.html"] = (
-    "Tutoriel 1 : le dossier de saisie et ses couches",
-    video("dossier", "Choisir le dossier, y créer les couches.") + """
-<h2 id="dossier">Le dossier de saisie</h2>
-<p><strong>Choisir mon dossier de saisie</strong> désigne le dossier dont les GeoPackages reçoivent les objets. Ses
-couches sont chargées dans le projet, et <strong>elles seules</strong> sont proposées à la saisie : les autres couches
-du projet ne risquent rien. Le dossier est retenu d'une session à l'autre.</p>
-""" + figure("dossier", "Le dossier choisi et ses couches.") + """
-<p>Sans dossier choisi, la saisie propose les couches du projet faites pour elle (celles qui ont un champ
-<code>url_photo</code>).</p>
-<h2 id="couches">Créer les couches</h2>
-<p><strong>Créer les couches dans ce dossier</strong>, ou <strong>Ajouter des couches…</strong>, écrit dans un
-GeoPackage les couches d'un modèle, avec leurs listes de choix, leurs symboles et leurs formulaires, dans le système de
+    "Tutoriel 1 : ce que je relève",
+    video("dossier", "Cocher ce que l'on relève, puis commencer.") + """
+<h2 id="releve">L'onglet « Relevé »</h2>
+<p>Il vient de lui-même quand rien ne peut encore recevoir d'objet ; ensuite, on y va quand on veut. On y coche des <strong>modèles</strong> et, s'il y en a, des <strong>couches du
+projet</strong>. Rien ne change avant <strong>Commencer</strong> ; <strong>Annuler</strong> laisse tout en l'état.</p>
+""" + figure("dossier", "L'onglet Relevé : les modèles cochés, leur couleur, et le fichier des nouvelles couches.") + """
+<ul>
+<li>Le <strong>fichier</strong> des nouvelles couches est proposé (<code>releve.gpkg</code>) : <strong>Changer le
+fichier…</strong> en choisit un autre.</li>
+<li><strong>Ouvrir des couches existantes…</strong> charge vos GeoPackages et les coche.</li>
+<li><strong>Décocher</strong> un modèle ne supprime rien : ses couches restent dans le projet et ne reçoivent plus
+d'objets.</li>
+<li>Seules les couches cochées reçoivent des objets : les autres couches du projet ne risquent rien. Le choix est retenu
+d'une session à l'autre.</li>
+</ul>
+<h2 id="plusieurs">Plusieurs modèles à la fois</h2>
+<p>Des modèles qui se complètent se cochent ensemble. Chacun a sa <strong>couleur</strong>, son groupe de couches dans
+QGIS, et son nom en tête de ses couches dans la liste des types. Au-dessus de la liste, une pastille par modèle n'affiche
+que les siens ; <strong>Tout</strong> les réunit.</p>
+<p>Le mobilier urbain et le PCRS 2.0 connaissent tous deux certains objets (tampon, avaloir, mur, arbre…). Ils ne sont
+proposés qu'<strong>une fois</strong>, dans le modèle le plus haut de l'onglet (le PCRS d'office, ▲ change l'ordre), avec
+une pastille <strong>bicolore</strong>. Pour le ranger dans l'autre, filtrez sur l'autre modèle.</p>
+""" + figure("liste-modeles", "La liste avec deux modèles : couleurs, filtre et doublons.") + """
+<h2 id="couches">Ce qui est créé</h2>
+<p>Les couches d'un modèle, avec leurs listes de choix, leurs symboles et leurs formulaires, dans le système de
 coordonnées du projet. Si ce système est en degrés ou en Web Mercator : Lambert-93 en métropole, le système officiel
 outre-mer, sinon la zone UTM.</p>
 <h2 id="mobilier">Mobilier urbain</h2>
@@ -427,13 +455,13 @@ liste, sans fenêtre ; <kbd>Échap</kbd> ou <strong>Annuler</strong> y revient.<
 <ul>
 <li><strong>Nouveau type…</strong> ajoute une valeur à la liste d'une couche, et l'attribue à l'objet visé.</li>
 <li><strong>Nouvelle couche…</strong> crée à côté des autres une couche de points, de lignes ou de surfaces, avec un
-type, un état et une observation.</li>
+type, un état et une observation. Elle n'est d'aucun modèle : elle apparaît sous <strong>Mes couches</strong>.</li>
 </ul>
 """ + figure("nouveau-type", "Le nouveau type se saisit dans le panneau, à la place de la liste.") + figure("nouvelle-couche", "Une couche que le modèle n'avait pas.") + """
 <h2 id="gerer">Importer ou modifier un modèle</h2>
-<p><strong>Ajouter des couches… → Importer ou modifier des modèles</strong> liste les modèles fournis et les
-vôtres.</p>
-""" + figure("gestionnaire", "Le gestionnaire de modèles.") + """
+<p>L'onglet <strong>Modèles</strong> liste les modèles fournis et les vôtres ;
+<strong>Relever avec ce modèle</strong> le coche. L'éditeur s'ouvre dans le même onglet, que le panneau élargit.</p>
+""" + video("modeles", "L'onglet Modèles : dupliquer un modèle et ouvrir l'éditeur.") + figure("gestionnaire", "L'onglet Modèles.") + """
 <ul>
 <li><strong>Importer un fichier</strong> ajoute un modèle JSON reçu d'un collègue ; <strong>Exporter</strong> le partage.</li>
 <li>Les modèles fournis ne se modifient pas : <strong>Dupliquer et modifier</strong> en fait une copie à vous.</li>
@@ -464,7 +492,7 @@ regardent loin devant donnent la bonne direction mais une mauvaise distance.</p>
 <p>Panoramax publie la direction du <strong>véhicule</strong>, pas forcément celle du centre de l'image.</p>
 <p><strong>Symptôme :</strong> le rayon orange passe toujours du même côté de l'objet.
 <strong>Remède :</strong> visez un objet identifiable sur la carte, puis réglez <strong>Correction d'azimut</strong>
-(dans les options) jusqu'à ce que le rayon le traverse.</p>
+(onglet <strong>Réglages</strong>) jusqu'à ce que le rayon le traverse.</p>
 <p>Le réglage est mémorisé par session (appareil, auteur, jour). Pour le même équipement un autre jour, la dernière valeur
 est reprise et signalée en orange : à vérifier.</p>
 <p>Voir aussi les <a href="limites.html">limites connues et leurs contournements</a>.</p>
@@ -508,7 +536,8 @@ l'appareil : ils n'ont pas besoin de modèle.</p>
 <ol>
 <li>celui choisi à la ligne <strong>Objectif</strong> du panneau (ou <em>Sans correction</em>) ;</li>
 <li>celui <strong>envoyé avec la photo</strong>, dans son tag <code>camera:distortion</code> (ce que fait
-<a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a> depuis sa version 0.9) ;</li>
+<a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a> depuis sa version 0.9) ;
+une photo étirée porte à la place un tag <code>camera:warp</code>, décrit ci-dessous ;</li>
 <li>un modèle local (importé ou fourni) fait pour cet appareil et ces proportions d'image, <strong>après votre
 confirmation</strong>.</li>
 </ol>
@@ -517,17 +546,21 @@ confirmation</strong>.</li>
 numérique) ; tant que vous n'avez pas répondu, aucun modèle n'est appliqué et aucune visée n'est prise sur ces photos.
 <strong>Sans modèle reconnu, rien n'est bloqué</strong> : continuez, ou importez un <code>cameras.json</code>. Chaque
 objet garde dans son champ <code>objectif</code> le modèle appliqué, « Sans correction » ou « Aucun modèle d'objectif
-reconnu ». Une image étirée (SuperView, HyperView) signalée par StreetCam2Panoramax porte un tag <code>camera:warp</code> au lieu d'un modèle d'objectif : le plugin défait l'étirement par le
-polynôme du tag, puis applique la caméra de l'image non étirée. Sans tag lisible, aucun modèle n'est appliqué et
-l'objet le dit.</p>
+reconnu ».</p>
+<h3 id="etirees">Photos étirées : SuperView, HyperView</h3>
+<p>Une image étirée ne suit aucune de ces projections. À partir de sa version 1.0.1, StreetCam2Panoramax lui joint un tag
+<code>camera:warp</code> : le plugin défait l'étirement par le polynôme du tag, puis applique la caméra de l'image non
+étirée. Rien n'est à choisir ; <em>Sans correction</em> reste possible à la ligne <strong>Objectif</strong>. Sans tag
+lisible, aucun modèle n'est appliqué et l'objet le dit.</p>
+<h3 id="importer">Importer un modèle, modèles fournis</h3>
 <p>Pour des photos sans tag, <strong>Importer…</strong> ajoute un <code>cameras.json</code> à votre profil QGIS et
 l'associe à l'appareil affiché ; l'association ne remplace pas le modèle que d'autres photos portent. Les objectifs
 importés dans StreetCam2Panoramax sur le même ordinateur sont aussi proposés.</p>
 <p>Modèles fournis : GoPro HERO11 Black en vidéo 16:9, champ Large, HyperSmooth actif ; et, en photo 4:3, les GoPro HD2,
 HERO4 Silver et Black, HERO5 Black, HERO10 Black et la GitUp Git2, tirés de <a href="https://lensfun.github.io">Lensfun</a>
-(CC BY-SA 3.0), approximatifs surtout dans les coins. Les photos ne disent pas leur champ de vue réel : en mode Linéaire
-ou SuperView, choisissez <em>Sans correction</em> ou un autre modèle. Les tags SuperView et HyperView de
-StreetCam2Panoramax 0.9.0 sont ignorés : un modèle radial ne décrit pas ces images étirées.</p>
+(CC BY-SA 3.0), approximatifs surtout dans les coins. Les photos ne disent pas leur champ de vue réel : en mode
+Linéaire, ou en SuperView sans tag <code>camera:warp</code>, choisissez <em>Sans correction</em> ou un autre modèle.
+StreetCam2Panoramax 0.9.0 joignait à ces images étirées un modèle radial, qui ne les décrit pas : il est ignoré.</p>
 <pre><code>{
   "gopro hero11 black 1920 1080 fisheye_opencv": {
     "projection_type": "fisheye_opencv", "width": 1920, "height": 1080,
@@ -643,6 +676,19 @@ photo d'une autre séquence.</p>
 <li><strong>Z</strong> : altitude du terrain au point (NGF avec les modèles IGN) ; plus la hauteur si la visée au sommet
 est demandée avant la saisie. Sans terrain, Z relatif au pied de l'objet.</li>
 </ul>
+<h2 id="cibles">Quelles couches reçoivent les objets</h2>
+<ul>
+<li>Une couche reçoit des objets quand elle est <strong>cochée</strong> ; sans choix de votre part, quand elle est faite
+pour la saisie (elle a un champ <code>url_photo</code>). Le choix est gardé dans le projet (propriété de couche
+<code>panoramax/target</code>).</li>
+<li>Son <strong>modèle</strong> se lit au nom de sa table dans le GeoPackage : renommer la couche dans QGIS ne change
+rien.</li>
+<li>Deux types sont des <strong>doublons</strong> quand ils ont le même libellé (accents et casse ignorés) et la même
+géométrie dans deux modèles différents : le modèle le plus haut l'emporte. Les couches d'aucun modèle ne sont jamais
+masquées.</li>
+<li>Les couches à créer vont dans le GeoPackage de celles déjà relevées ; à défaut dans <code>releve.gpkg</code>, à côté
+du projet, ou dans <code>Documents/Panoramax</code> si le projet n'est pas enregistré.</li>
+</ul>
 <h2 id="champs">Champs des couches créées</h2>
 """ + table(["Champ", "Contenu"], [
         ["<code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code>", "<a href='#adresse'>Adresse de la parcelle</a> ; OpenStreetMap hors de France"],
@@ -677,7 +723,7 @@ de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de camér
     ]) + """
 <p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
 <h2 id="traitements">Traitements Processing</h2>
-<p>La fenêtre de saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
+<p>La saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
 """ + figure("traitement-visees", "Positionner des objets à partir de visées.") + """
 <h3 id="create">panoramax:create_layers</h3>
 """ + table(["Paramètre", "Rôle"], [
@@ -784,7 +830,7 @@ PAGES["limites.html"] = (
 """ + table(["Limite", "Effet", "Contournement"], [
         ["Hauteur de caméra rarement publiée", "En visée unique, distances et hauteurs sont fausses dans la même proportion",
          "<a href='camera.html'>Étalonner</a> sur un passage piéton ou un objet mesuré, ou "
-         "<strong>Reprendre du sommet</strong> après un point à deux visées"],
+         "<strong>La reprendre du dernier sommet</strong> après un point à deux visées"],
         ["Ni passage piéton ni objet mesuré dans la campagne", "Étalonnage impossible",
          "Utiliser une autre largeur connue sur la chaussée, saisir la hauteur si vous la connaissez, ou travailler avec deux visées"],
         ["Une campagne vaut un jour : un montage modifié en cours de journée n'est pas détecté", "Hauteur fausse sur une partie des photos",
@@ -812,6 +858,8 @@ PAGES["limites.html"] = (
         ["Adresse de la parcelle voisine de l'objet", "À un angle de rue ou devant une grande emprise, elle peut ne pas être celle attendue", "La corriger dans la fiche"],
         ["Terrain IGN limité à la France ; hors de France, adresse d'OpenStreetMap sans code INSEE", "Altitude relative",
          "Choisir un raster d'altitude du projet, ou viser deux fois ; la saisie de l'adresse reste libre"],
+        ["Deux modèles qui nomment une table pareil (une copie modifiée, par exemple) partagent la couche", "La couche reçoit les champs et les valeurs des deux, sous le même nom",
+         "Renommer la table dans l'éditeur de modèle pour les séparer"],
         ["Modèle PCRS : vocabulaire seulement, précision métrique", "Les données ne sont pas un livrable PCRS",
          "Les utiliser pour préparer, inventorier ou contrôler un levé"],
         ["L'extension n'enregistre pas la couche", "Les objets restent en édition", "Enregistrer les modifications dans QGIS"],
@@ -824,7 +872,7 @@ PAGES["developpement.html"] = (
 <h2 id="organisation">Organisation</h2>
 """ + table(["Dossier", "Contenu"], [
         ["<code>panoramax/logic/</code>", "Géométrie, terrain, déroulé de la saisie, modèles de données, calage du cap"],
-        ["<code>panoramax/processing/</code>", "Traitements, appelés aussi par la fenêtre"],
+        ["<code>panoramax/processing/</code>", "Traitements, appelés aussi par le panneau"],
         ["<code>panoramax/service/</code>", "API Panoramax, altimétrie, géocodage"],
         ["<code>panoramax/gui/</code>", "Visionneuse, panneau, affichage sur la carte"],
         ["<code>panoramax/resources/models/</code>", "Modèles de données JSON"],
@@ -838,7 +886,7 @@ PAGES["developpement.html"] = (
 <p>Les messages sont en anglais dans le code ; <code>panoramax_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.4.0-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.5.0-exp</code></pre>
 <p>Retours et corrections : <a href="{REPO}/issues">tickets</a>. Code : <a href="{REPO}">dépôt</a>.</p>
 """.replace("{REPO}", REPO),
 )

@@ -18,7 +18,7 @@ Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panor
 2. Dans QGIS : **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**.
 3. Redémarrez QGIS si une version précédente était chargée.
 
-Fonctionne avec QGIS 3.28 ou plus récent, QGIS 4 compris. Rien d'autre à installer : la fenêtre **Prise en main et réglages** dit ce qui est prêt (couches, fond BD ORTHO, services, Traitement) et le complète.
+Fonctionne avec QGIS 3.28 ou plus récent, QGIS 4 compris. Rien d'autre à installer. Le panneau sous la carte a quatre onglets, **Saisie**, **Relevé**, **Modèles** et **Réglages** : aucune fenêtre ne s'ouvre par-dessus QGIS. **Réglages** dit ce qui est prêt (fond BD ORTHO, services, Traitement) et le complète. Des liens mènent d'un onglet à l'autre : depuis la saisie vers les réglages ou le relevé, et vers la saisie dès qu'une question sur les photos attend.
 
 ## Consulter les images
 
@@ -39,9 +39,9 @@ La liste déroulante de la barre d'outils choisit l'instance Panoramax. Par déf
 
 Une seule image ne donne pas la distance d'un objet. Deux façons de l'obtenir : **deux visées** depuis deux endroits, ou **une visée au pied** de l'objet, croisée avec le terrain.
 
-1. Cliquez sur **Saisir des objets depuis les photos**, puis **Choisir mon dossier de saisie** : les objets vont dans les GeoPackages de ce dossier, et nulle part ailleurs. S'il est vide, créez-y les couches d'un modèle (voir plus bas).
+1. Cliquez sur **Saisir des objets depuis les photos** et cochez **ce que vous relevez** : des [modèles](#couches-prêtes-à-lemploi), un ou plusieurs, et au besoin des couches de votre projet. Puis **Commencer** : seules les couches cochées reçoivent des objets. Un projet qui a déjà ses couches de saisie ne pose aucune question.
 2. Affichez une image et **visez un objet**. Sur l'autre image, un repère jaune « attendu ici » et une bande orange graduée indiquent où chercher le même point.
-3. **Dites ce que c'est** : la liste donne tous les types de toutes les couches, les derniers choisis en tête. S'il en manque un, **Nouveau type…** ou **Nouvelle couche…**, saisis sur place.
+3. **Dites ce que c'est** : la liste donne tous les types des couches cochées, rangés par modèle (chacun sa couleur), les derniers choisis en tête. S'il en manque un, **Nouveau type…** ou **Nouvelle couche…**, saisis sur place.
 4. **Point** : la fiche s'ouvre à côté des photos. **Ligne ou surface** : visez les sommets suivants, puis **Terminer et remplir le formulaire**.
 5. **Enregistrer l'objet** l'ajoute à la couche ; le suivant se saisit aussitôt.
 
@@ -57,7 +57,7 @@ L'image suivante convient souvent. Sinon, après la première visée, des **carr
 
 ### Visée unique
 
-Cochez **Visée unique**, dans les options, et indiquez la **hauteur de la caméra** : un clic au pied de l'objet suffit. À réserver aux objets posés au sol, à moins de 15 m.
+Cochez **Visée unique**, dans les réglages, et indiquez la **hauteur de la caméra** : un clic au pied de l'objet suffit. À réserver aux objets posés au sol, à moins de 15 m.
 
 ### Hauteur de caméra, par campagne
 
@@ -76,7 +76,7 @@ Chaque objet porte son code de `campagne` et la hauteur utilisée ; le GeoPackag
 | :-- | :-- |
 | Comparer avec une image éloignée ou d'une autre séquence | **Épingler cette photo** la fige dans la seconde vue ; l'autre reste libre. |
 | Contrôler un point | Dans la fiche, **Viser encore le même objet**, autant de fois que voulu : avec trois visées ou plus, un désaccord révèle une visée fausse. **Retirer la dernière visée** revient en arrière. |
-| Exiger ce contrôle | **Trois visées par point (contrôle)**, dans les options. |
+| Exiger ce contrôle | **Trois visées par point (contrôle)**, dans les réglages. |
 | Mesurer une hauteur | Dans la fiche, **Mesurer la hauteur**, puis un clic au sommet de l'objet. Le point reste au pied. |
 | Inscrire la hauteur dans le Z | Cochez **Mesurer la hauteur** avant la saisie : le Z devient celui du sommet. |
 | Obtenir un Z absolu | **Altitude du terrain IGN** (France, activée par défaut) ou votre raster d'altitude. |
@@ -86,13 +86,17 @@ Chaque objet porte son code de `campagne` et la hauteur utilisée ; le GeoPackag
 
 ## Couches prêtes à l'emploi
 
-**Créer les couches de saisie**, ou **Ajouter des couches…**, écrit dans un GeoPackage les couches d'un modèle, avec leurs listes de choix, symboles et formulaires :
+L'onglet **Relevé** vient de lui-même quand rien ne peut recevoir d'objet. Cocher un modèle écrit ses couches dans un GeoPackage (`releve.gpkg` par défaut), avec leurs listes de choix, symboles et formulaires :
 
 | Modèle | Contenu |
 | :-- | :-- |
 | **Mobilier urbain** | 10 couches : mobilier, éclairage, arbres, obstacles d'accessibilité, barrières, passages piétons, stationnement, espaces verts, affleurants, murs. |
 | **PCRS 2.0** | 17 couches des classes du [standard CNIG](https://github.com/cnigfr/PCRS), avec les codes du schéma. |
-| **Depuis un fichier** | Votre propre modèle JSON. |
+| **Le vôtre** | Un modèle JSON importé, ou une copie modifiée d'un modèle fourni. |
+
+- **Plusieurs modèles à la fois** : chacun a sa couleur, son groupe de couches, et une pastille dans la liste des types pour n'afficher que les siens.
+- **Doublons** : un objet connu de deux modèles (tampon, mur, arbre…) n'est proposé qu'une fois, dans le modèle le plus haut de la page (le PCRS d'office), avec une pastille bicolore.
+- **Vos fichiers** : **Ouvrir des couches existantes…** charge vos GeoPackages ; décocher un modèle ne supprime rien.
 
 La fiche est préremplie : adresse, code postal, code INSEE et commune (celles de la parcelle cadastrale en France, OpenStreetMap ailleurs), précision, méthode, date et lien vers la photo. Les visées sont gardées avec l'objet (champ `visees`), pour le recalculer ou le vérifier.
 
@@ -102,7 +106,7 @@ Relancée sur un fichier existant, la création **ajoute ce qui manque et ne sup
 
 ### Adapter un modèle
 
-**Importer ou modifier des modèles** permet d'importer, d'exporter, de dupliquer et d'éditer un modèle (couches, champs, listes) sans écrire de JSON. Les modèles fournis restent intacts. Une nouvelle version d'un standard se traite de la même façon, sans toucher au code.
+L'onglet **Modèles** permet d'importer, d'exporter, de dupliquer et d'éditer un modèle (couches, champs, listes) sans écrire de JSON. Les modèles fournis restent intacts. Une nouvelle version d'un standard se traite de la même façon, sans toucher au code.
 
 ## Traitements
 
@@ -118,7 +122,7 @@ Disponibles dans la boîte à outils, groupe **Panoramax**, et utilisables dans 
 | `panoramax:calibrate_camera_height` | Calculer la hauteur de caméra à partir d'une dimension connue : largeur au sol ou hauteur d'un objet. |
 | `panoramax:register_campaign` | Enregistrer une campagne de photos dans un GeoPackage. |
 
-La fenêtre de saisie lance ces mêmes traitements.
+La saisie lance ces mêmes traitements.
 
 ## Caler le cap
 
@@ -126,7 +130,7 @@ Panoramax publie la direction du **véhicule**, pas forcément celle du centre d
 
 **Symptôme :** le rayon orange passe toujours du même côté de l'objet.
 
-**Remède :** visez un objet identifiable sur la carte, puis réglez **Correction d'azimut** (dans les options) jusqu'à ce que le rayon le traverse.
+**Remède :** visez un objet identifiable sur la carte, puis réglez **Correction d'azimut** (dans les réglages) jusqu'à ce que le rayon le traverse.
 
 Le réglage est mémorisé par **session** : appareil, auteur et jour de prise de vue.
 
@@ -179,7 +183,7 @@ Lancer les tests avec le Python de QGIS :
 Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
 ```powershell
-qgis-plugin-ci package 1.4.0-exp
+qgis-plugin-ci package 1.5.0-exp
 ```
 
 ## Ressources utilisées
