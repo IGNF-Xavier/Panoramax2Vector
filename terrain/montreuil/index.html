@@ -30,6 +30,7 @@ input:focus{border-color:var(--blue);outline:none}
 .links{display:flex;gap:18px;margin:6px 0 0}
 a{color:var(--blue)}
 button{width:100%;font-size:16px;padding:12px;border:0;border-radius:8px;background:var(--blue);color:var(--card)}
+select{width:100%;font-size:17px;padding:8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 </style>
 <meta name="robots" content="noindex">
@@ -55,6 +56,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr01">Mesuré au mètre (m)</label>
 <input id="m_mtr01" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,29">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr01">État constaté</label>
+<select id="e_mtr01"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860483&mlon=2.439521#map=20/48.860483/2.439521">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=3127fa10-35f9-4547-ab24-e5c861f25eb9">Photo du 11/08/2026</a></p>
 </article>
@@ -69,6 +72,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr02">Mesuré au mètre (m)</label>
 <input id="m_mtr02" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,99">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr02">État constaté</label>
+<select id="e_mtr02"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860492&mlon=2.439531#map=20/48.860492/2.439531">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=3127fa10-35f9-4547-ab24-e5c861f25eb9">Photo du 11/08/2026</a></p>
 </article>
@@ -83,6 +88,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr03">Mesuré au mètre (m)</label>
 <input id="m_mtr03" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,03">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr03">État constaté</label>
+<select id="e_mtr03"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860501&mlon=2.439551#map=20/48.860501/2.439551">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=3127fa10-35f9-4547-ab24-e5c861f25eb9">Photo du 11/08/2026</a></p>
 </article><h2>Vers le 2 Rue Mériel</h2>
@@ -97,6 +104,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr04">Mesuré au mètre (m)</label>
 <input id="m_mtr04" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,11">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr04">État constaté</label>
+<select id="e_mtr04"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860457&mlon=2.439459#map=20/48.860457/2.439459">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=f69e7d13-8c0b-42d2-8300-82f5febaf41c">Photo du 11/08/2026</a></p>
 </article>
@@ -111,6 +120,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr05">Mesuré au mètre (m)</label>
 <input id="m_mtr05" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 3,02">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr05">État constaté</label>
+<select id="e_mtr05"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860468&mlon=2.439495#map=20/48.860468/2.439495">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=f69e7d13-8c0b-42d2-8300-82f5febaf41c">Photo du 11/08/2026</a></p>
 </article><h2>Vers le 32 Boulevard Rouget de Lisle</h2>
@@ -125,6 +136,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr06">Mesuré au mètre (m)</label>
 <input id="m_mtr06" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 3,27">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr06">État constaté</label>
+<select id="e_mtr06"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860341&mlon=2.439354#map=20/48.860341/2.439354">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=cc618223-1653-4e6b-9aa8-0210187f72a3">Photo du 11/08/2026</a></p>
 </article>
@@ -139,6 +152,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr07">Mesuré au mètre (m)</label>
 <input id="m_mtr07" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,91">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr07">État constaté</label>
+<select id="e_mtr07"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860358&mlon=2.439336#map=20/48.860358/2.439336">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=cc618223-1653-4e6b-9aa8-0210187f72a3">Photo du 11/08/2026</a></p>
 </article>
@@ -153,6 +168,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr08">Mesuré au mètre (m)</label>
 <input id="m_mtr08" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 2,89">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr08">État constaté</label>
+<select id="e_mtr08"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860359&mlon=2.439381#map=20/48.860359/2.439381">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=cc618223-1653-4e6b-9aa8-0210187f72a3">Photo du 11/08/2026</a></p>
 </article><h2>Vers le 29 Boulevard Rouget de Lisle</h2>
@@ -167,6 +184,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr09">Mesuré au mètre (m)</label>
 <input id="m_mtr09" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 2,70">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr09">État constaté</label>
+<select id="e_mtr09"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859985&mlon=2.438888#map=20/48.859985/2.438888">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=643fb953-c95f-4b5b-9299-41d629e4e744">Photo du 11/08/2026</a></p>
 </article>
@@ -181,6 +200,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr10">Mesuré au mètre (m)</label>
 <input id="m_mtr10" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,97">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr10">État constaté</label>
+<select id="e_mtr10"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860012&mlon=2.438935#map=20/48.860012/2.438935">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=643fb953-c95f-4b5b-9299-41d629e4e744">Photo du 11/08/2026</a></p>
 </article>
@@ -195,13 +216,15 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr11">Mesuré au mètre (m)</label>
 <input id="m_mtr11" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 3,43">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr11">État constaté</label>
+<select id="e_mtr11"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860054&mlon=2.438994#map=20/48.860054/2.438994">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=643fb953-c95f-4b5b-9299-41d629e4e744">Photo du 11/08/2026</a></p>
 </article><h2>Vers le 50 Boulevard Rouget de Lisle</h2>
 <article data-id="mtr12" data-calc="1.060" data-cam="1.7" data-camp="2026-08-11">
 <h3><span>12</span> Potelet</h3>
 <img src="o_mtr12.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
-<p class="what">Potelet penché : hauteur verticale du sommet <em>(bleu → jaune)</em></p>
+<p class="what">Potelet penché, probablement détérioré : hauteur verticale du sommet <em>(bleu → jaune)</em></p>
 <div class="values">
 <div><small>Extension</small><strong>1,06 m</strong></div>
 <div><small>Sol supposé plat</small><strong class="alt">1,09 m</strong></div>
@@ -209,6 +232,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr12">Mesuré au mètre (m)</label>
 <input id="m_mtr12" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,06">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr12">État constaté</label>
+<select id="e_mtr12"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859426&mlon=2.438140#map=20/48.859426/2.438140">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
 </article>
@@ -223,13 +248,15 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr13">Mesuré au mètre (m)</label>
 <input id="m_mtr13" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,94">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr13">État constaté</label>
+<select id="e_mtr13"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859432&mlon=2.438209#map=20/48.859432/2.438209">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
 </article>
 <article data-id="mtr14" data-calc="1.090" data-cam="1.7" data-camp="2026-08-11">
 <h3><span>14</span> Potelet</h3>
 <img src="o_mtr14.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
-<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<p class="what">Probablement détérioré : vérifie s'il est vraiment tordu. La courbure peut venir du raccord des deux objectifs de la caméra (objet à 1,2 m, sur le côté). <em>(bleu → jaune)</em></p>
 <div class="values">
 <div><small>Extension</small><strong>1,09 m</strong></div>
 <div><small>Sol supposé plat</small><strong class="alt">1,12 m</strong></div>
@@ -237,6 +264,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr14">Mesuré au mètre (m)</label>
 <input id="m_mtr14" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,09">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr14">État constaté</label>
+<select id="e_mtr14"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859442&mlon=2.438242#map=20/48.859442/2.438242">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
 </article>
@@ -251,6 +280,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr15">Mesuré au mètre (m)</label>
 <input id="m_mtr15" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,11">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr15">État constaté</label>
+<select id="e_mtr15"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859450&mlon=2.438253#map=20/48.859450/2.438253">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
 </article><h2>Vers le 58 Boulevard Rouget de Lisle</h2>
@@ -265,6 +296,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr16">Mesuré au mètre (m)</label>
 <input id="m_mtr16" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,83">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr16">État constaté</label>
+<select id="e_mtr16"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858930&mlon=2.437618#map=20/48.858930/2.437618">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
 </article>
@@ -279,6 +312,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr17">Mesuré au mètre (m)</label>
 <input id="m_mtr17" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,85">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr17">État constaté</label>
+<select id="e_mtr17"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858938&mlon=2.437635#map=20/48.858938/2.437635">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
 </article>
@@ -293,6 +328,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr18">Mesuré au mètre (m)</label>
 <input id="m_mtr18" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,77">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr18">État constaté</label>
+<select id="e_mtr18"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858951&mlon=2.437625#map=20/48.858951/2.437625">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
 </article>
@@ -307,6 +344,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr19">Mesuré au mètre (m)</label>
 <input id="m_mtr19" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,84">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr19">État constaté</label>
+<select id="e_mtr19"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858946&mlon=2.437653#map=20/48.858946/2.437653">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
 </article>
@@ -321,6 +360,8 @@ textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);colo
 <label for="m_mtr20">Mesuré au mètre (m)</label>
 <input id="m_mtr20" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,93">
 <p class="gap" aria-live="polite"></p>
+<label for="e_mtr20">État constaté</label>
+<select id="e_mtr20"><option value="">à observer</option><option value="bon état">bon état</option><option value="dégradation sans gravité">dégradation sans gravité</option><option value="dégradation entraînant une difficulté d'usage ou d'inconfort">dégradation entraînant une difficulté d'usage ou d'inconfort</option><option value="dégradation entraînant un problème de sécurité immédiat">dégradation entraînant un problème de sécurité immédiat</option><option value="absence">absence</option></select>
 <p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858965&mlon=2.437655#map=20/48.858965/2.437655">Sur la carte</a>
 <a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
 </article>
@@ -352,7 +393,7 @@ function update() {
   document.getElementById("summary").textContent = Object.entries(camps)
     .map(([year, a]) => "D'après " + a.length + (a.length > 1 ? " mesures" : " mesure") + ", caméra " + year + " : " + fr(median(a)) + " m.").join(" ");
 }
-document.querySelectorAll("input").forEach((input) => {
+document.querySelectorAll("input, select").forEach((input) => {
   if (saved[input.id]) input.value = saved[input.id];
   input.addEventListener("input", () => {
     saved[input.id] = input.value;
@@ -363,7 +404,7 @@ document.querySelectorAll("input").forEach((input) => {
 document.getElementById("copy").addEventListener("click", async () => {
   const lines = [...document.querySelectorAll("article")].map((card, i) => {
     const input = card.querySelector("input");
-    return input.id.slice(2) + " ; calculé " + (card.dataset.calc ? fr(+card.dataset.calc) : "-") + " ; mesuré " + (input.value || "-");
+    return input.id.slice(2) + " ; calculé " + (card.dataset.calc ? fr(+card.dataset.calc) : "-") + " ; mesuré " + (input.value || "-") + " ; état " + (card.querySelector("select").value || "-");
   });
   const dump = document.getElementById("dump");
   dump.value = lines.join("\n");
