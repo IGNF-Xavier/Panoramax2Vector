@@ -174,6 +174,20 @@ class DlgImageViewer(QDockWidget):
             height = max(self.main_splitter.height(), 700)
             self.main_splitter.setSizes([int(height * 0.6), int(height * 0.4)])
 
+    def widen_panel(self, wide: bool) -> None:
+        """Give the panel the room an editor needs, or share it as usual."""
+        if getattr(self, "main_splitter", None) is None:
+            return
+        if not wide:
+            self._share_space()
+        elif self.wide:
+            width = max(self.main_splitter.width(), 1200)
+            panel = max(700, width // 2)
+            self.main_splitter.setSizes([width - panel, panel])
+        else:
+            height = max(self.main_splitter.height(), 700)
+            self.main_splitter.setSizes([height // 4, height * 3 // 4])
+
     def set_second_view_visible(self, visible: bool) -> None:
         """Show or hide the pinned picture beside the main one.
 

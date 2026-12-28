@@ -11,13 +11,10 @@ from __future__ import annotations
 import copy
 import re
 
-from qgis.gui import QgsColorButton
-from qgis.PyQt.QtCore import QCoreApplication, Qt
+from qgis.PyQt.QtCore import QCoreApplication, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
@@ -32,8 +29,14 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax.gui.model_dots import dot_icon
 from panoramax.logic.data_model import FIELD_TYPES, GEOMETRIES, ModelError, save_model
 
+#: Colours offered for a layer; any other can be typed.
+COLOURS = (
+    "#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", "#00897b",
+    "#6d4c41", "#d81b60", "#fdd835", "#546e7a", "#000000",
+)  # fmt: skip
 #: Entry of the list column for a field holding its own values.
 OWN_VALUES = "\u2026"
 
@@ -147,8 +150,10 @@ class FieldTable(QWidget):
                 entry.pop("required", None)
 
 
-class DlgModelEditor(QDialog):
+class ModelEditor(QWidget):
     """Edit a model; nothing is written unless it can be used."""
+
+    done = pyqtSignal(bool)  # True once saved, False when given up
 
     def __init__(self, content: dict, path=None, parent=None) -> None:
         """
@@ -163,8 +168,6 @@ class DlgModelEditor(QDialog):
         self.saved_path = None
         self._layer = -1
         self._list = None
-        self.setWindowTitle(self.tr("Edit a data model"))
-        self.resize(900, 560)
         self._build_ui()
         self.lst_layers.setCurrentRow(0)
         if self.lst_lists.count():
@@ -172,6 +175,10 @@ class DlgModelEditor(QDialog):
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
+        outer.setContentsMargins(6, 6, 6, 6)
+        title = QLabel(self.tr("Edit a data model"))
+        title.setStyleSheet("font-weight: bold; font-size: 14px;")
+        outer.addWidget(title)
         head = QFormLayout()
         self.txt_name = QLineEdit(self.content.get("name", ""))
         head.addRow(self.tr("Model name"), self.txt_name)
@@ -182,22 +189,22 @@ class DlgModelEditor(QDialog):
 
         # -- layers
         page = QWidget()
-        body = QHBoxLayout(page)
-        side = QVBoxLayout()
+        body = QVBoxLayout(page)
         self.lst_layers = QListWidget()
-        self.lst_layers.setMaximumWidth(230)
+        self.lst_layers.setMaximumHeight(120)
         self.lst_layers.addItems([item["title"] for item in self.content["layers"]])
-        side.addWidget(self.lst_layers)
+        body.addWidget(self.lst_layers)
+        row = QHBoxLayout()
         for label, slot in (
             (self.tr("Add a layer"), self.add_layer),
             (self.tr("Remove the layer"), self.remove_layer),
         ):
             button = QPushButton(label)
             button.clicked.connect(slot)
-            side.addWidget(button)
-        body.addLayout(side)
+            row.addWidget(button)
+        row.addStretch(1)
+        body.addLayout(row)
 
-        right = QVBoxLayout()
         form = QFormLayout()
         self.txt_title = QLineEdit()
         self.txt_title.textEdited.connect(self._rename_layer)
@@ -205,39 +212,45 @@ class DlgModelEditor(QDialog):
         self.cbo_geometry = QComboBox()
         self.cbo_geometry.addItems(GEOMETRIES)
         form.addRow(self.tr("Geometry"), self.cbo_geometry)
-        self.btn_colour = QgsColorButton()
-        form.addRow(self.tr("Colour"), self.btn_colour)
+        self.cbo_colour = QComboBox()
+        self.cbo_colour.setEditable(True)
+        self.cbo_colour.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.cbo_colour.setToolTip(self.tr("Or type a code, #rrggbb"))
+        for code in COLOURS:
+            self.cbo_colour.addItem(dot_icon([code]), code)
+        self.cbo_colour.lineEdit().editingFinished.connect(
+            lambda: self._show_colour(self.cbo_colour.currentText())
+        )
+        form.addRow(self.tr("Colour"), self.cbo_colour)
         self.cbo_symbology = QComboBox()
         form.addRow(self.tr("One colour per value of"), self.cbo_symbology)
-        right.addLayout(form)
+        body.addLayout(form)
         self.fields = FieldTable(self.list_names, self.tr)
-        right.addWidget(self.fields, 1)
-        body.addLayout(right, 1)
+        self.fields.setMinimumHeight(180)
+        body.addWidget(self.fields, 1)
         tabs.addTab(page, self.tr("Layers and fields"))
 
         # -- value lists
         page = QWidget()
-        body = QHBoxLayout(page)
-        side = QVBoxLayout()
+        body = QVBoxLayout(page)
         self.lst_lists = QListWidget()
-        self.lst_lists.setMaximumWidth(230)
+        self.lst_lists.setMaximumHeight(120)
         self.lst_lists.addItems(self.list_names())
-        side.addWidget(self.lst_lists)
+        body.addWidget(self.lst_lists)
         self.txt_list = QLineEdit()
         self.txt_list.setPlaceholderText(self.tr("Name of the list"))
-        self.txt_list.setMaximumWidth(230)
         self.txt_list.returnPressed.connect(self.ask_list)
-        side.addWidget(self.txt_list)
+        body.addWidget(self.txt_list)
+        row = QHBoxLayout()
         for label, slot in (
             (self.tr("Add a list"), self.ask_list),
             (self.tr("Remove the list"), self.remove_list),
         ):
             button = QPushButton(label)
-            button.setAutoDefault(False)
             button.clicked.connect(lambda _=False, slot=slot: slot())
-            side.addWidget(button)
-        body.addLayout(side)
-        right = QVBoxLayout()
+            row.addWidget(button)
+        row.addStretch(1)
+        body.addLayout(row)
         self.tbl_values = QTableWidget(0, 2)
         self.tbl_values.setHorizontalHeaderLabels(
             [self.tr("Label shown"), self.tr("Value stored")]
@@ -245,7 +258,7 @@ class DlgModelEditor(QDialog):
         self.tbl_values.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
-        right.addWidget(self.tbl_values)
+        body.addWidget(self.tbl_values, 1)
         row = QHBoxLayout()
         for label, slot in (
             (self.tr("Add a value"), self.add_value),
@@ -255,8 +268,7 @@ class DlgModelEditor(QDialog):
             button.clicked.connect(slot)
             row.addWidget(button)
         row.addStretch(1)
-        right.addLayout(row)
-        body.addLayout(right, 1)
+        body.addLayout(row)
         tabs.addTab(page, self.tr("Lists of values"))
 
         # -- fields of every layer
@@ -278,13 +290,14 @@ class DlgModelEditor(QDialog):
         self.lbl_error.setStyleSheet("QLabel {color: #b71c1c;}")
         self.lbl_error.setVisible(False)
         outer.addWidget(self.lbl_error)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save
-            | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self.save)
-        buttons.rejected.connect(self.reject)
-        outer.addWidget(buttons)
+        row = QHBoxLayout()
+        self.btn_save = QPushButton(self.tr("Save the model"))
+        self.btn_save.clicked.connect(lambda _=False: self.save())
+        self.btn_cancel = QPushButton(self.tr("Cancel"))
+        self.btn_cancel.clicked.connect(lambda _=False: self.done.emit(False))
+        row.addWidget(self.btn_save, 2)
+        row.addWidget(self.btn_cancel, 1)
+        outer.addLayout(row)
 
         self.lst_layers.currentRowChanged.connect(self.show_layer)
         self.lst_lists.currentTextChanged.connect(self.show_list)
@@ -297,7 +310,9 @@ class DlgModelEditor(QDialog):
         layer = self.content["layers"][self._layer]
         layer["title"] = self.txt_title.text().strip()
         layer["geometry"] = self.cbo_geometry.currentText()
-        layer["colour"] = self.btn_colour.color().name()
+        colour = QColor(self.cbo_colour.currentText().strip())
+        if colour.isValid():
+            layer["colour"] = colour.name()
         if self.cbo_symbology.currentText():
             layer["symbology"] = self.cbo_symbology.currentText()
         else:
@@ -312,7 +327,7 @@ class DlgModelEditor(QDialog):
         layer = self.content["layers"][row]
         self.txt_title.setText(layer["title"])
         self.cbo_geometry.setCurrentText(layer["geometry"])
-        self.btn_colour.setColor(QColor(layer.get("colour", "#1e88e5")))
+        self._show_colour(layer.get("colour", COLOURS[0]))
         self.cbo_symbology.clear()
         self.cbo_symbology.addItem("")
         self.cbo_symbology.addItems(
@@ -324,6 +339,17 @@ class DlgModelEditor(QDialog):
         )
         self.cbo_symbology.setCurrentText(layer.get("symbology", ""))
         self.fields.load(layer["fields"])
+
+    def _show_colour(self, code: str) -> None:
+        """Select a colour with its swatch, adding it when it is a new one."""
+        colour = QColor(code.strip())
+        if not colour.isValid():
+            return
+        index = self.cbo_colour.findText(colour.name())
+        if index < 0:
+            self.cbo_colour.addItem(dot_icon([colour.name()]), colour.name())
+            index = self.cbo_colour.count() - 1
+        self.cbo_colour.setCurrentIndex(index)
 
     def _rename_layer(self, title: str) -> None:
         item = self.lst_layers.currentItem()
@@ -460,7 +486,7 @@ class DlgModelEditor(QDialog):
             self.lbl_error.setText(str(error))
             self.lbl_error.setVisible(True)
             return
-        self.accept()
+        self.done.emit(True)
 
     def tr(self, message: str) -> str:
         return QCoreApplication.translate(self.__class__.__name__, message)

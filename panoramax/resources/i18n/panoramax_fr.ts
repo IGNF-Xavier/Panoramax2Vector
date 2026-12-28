@@ -522,16 +522,8 @@
       <translation>Première visée enregistrée. Visez le même point dans la vue conseillée, à droite.</translation>
     </message>
     <message>
-      <source>Create capture layers</source>
-      <translation>Créer les couches de saisie</translation>
-    </message>
-    <message>
       <source>Capture layers ready: choose one, then 'New object'.</source>
       <translation>Couches de saisie prêtes : choisissez-en une, puis « Nouvel objet ».</translation>
-    </message>
-    <message>
-      <source>Model file</source>
-      <translation>Fichier de modèle</translation>
     </message>
     <message>
       <source>Aim at the top of the object, in the picture where you aimed at its foot.</source>
@@ -850,14 +842,6 @@
       <translation>{0} : visez le point suivant, puis « Terminer ».</translation>
     </message>
     <message>
-      <source>Capture folder</source>
-      <translation>Dossier de saisie</translation>
-    </message>
-    <message>
-      <source>{0} (not found)</source>
-      <translation>{0} (introuvable)</translation>
-    </message>
-    <message>
       <source>These aims come from two campaigns, whose GPS may differ by several metres: better aim twice in the same one.</source>
       <translation>Ces visées viennent de deux campagnes, dont les GPS peuvent différer de plusieurs mètres : mieux vaut viser deux fois dans la même.</translation>
     </message>
@@ -878,8 +862,56 @@
       <translation>Créez d'abord les couches qui recevront les objets.</translation>
     </message>
     <message>
-      <source>No layer receives objects yet: choose your folder or create layers in the panel.</source>
-      <translation>Aucune couche ne reçoit encore les objets : choisissez votre dossier ou créez des couches dans le panneau.</translation>
+      <source>File of the new layers</source>
+      <translation>Fichier des nouvelles couches</translation>
+    </message>
+    <message>
+      <source>Open existing layers</source>
+      <translation>Ouvrir des couches existantes</translation>
+    </message>
+    <message>
+      <source>Press 'Start' before aiming.</source>
+      <translation>Appuyez sur « Commencer » avant de viser.</translation>
+    </message>
+    <message>
+      <source>in the project</source>
+      <translation>dans le projet</translation>
+    </message>
+    <message>
+      <source>This model cannot be read.</source>
+      <translation>Ce modèle ne peut pas être lu.</translation>
+    </message>
+    <message>
+      <source>This file holds no layer to fill.</source>
+      <translation>Ce fichier ne contient aucune couche à remplir.</translation>
+    </message>
+    <message>
+      <source>My layers</source>
+      <translation>Mes couches</translation>
+    </message>
+    <message>
+      <source>I survey:</source>
+      <translation>Je relève :</translation>
+    </message>
+    <message>
+      <source>{0} layers of mine</source>
+      <translation>{0} couches à moi</translation>
+    </message>
+    <message>
+      <source>{0} layer(s) to add</source>
+      <translation>{0} couche(s) à ajouter</translation>
+    </message>
+    <message>
+      <source>{0} layers</source>
+      <translation>{0} couches</translation>
+    </message>
+    <message>
+      <source>{0}: {1} layer(s) not in the project</source>
+      <translation>{0} : {1} couche(s) absente(s) du projet</translation>
+    </message>
+    <message>
+      <source>Nothing receives objects yet: &lt;a href='survey'&gt;choose what you survey&lt;/a&gt;.</source>
+      <translation>Rien ne reçoit encore les objets : &lt;a href='survey'&gt;choisissez ce que vous relevez&lt;/a&gt;.</translation>
     </message>
   </context>
   <context>
@@ -963,10 +995,6 @@
     <message>
       <source>Height of the camera above the ground, used by single aims. Remembered for each camera, author and day.</source>
       <translation>Hauteur de la caméra au-dessus du sol, pour la visée unique. Retenue par caméra, auteur et jour.</translation>
-    </message>
-    <message>
-      <source>Use last vertex</source>
-      <translation>Reprendre du sommet</translation>
     </message>
     <message>
       <source>Take the height deduced from the last vertex located with two aims. Only if both aims were on the object foot.</source>
@@ -1149,26 +1177,6 @@
       <translation>Vue conseillée suivante ({}/{})</translation>
     </message>
     <message>
-      <source>Create capture layers</source>
-      <translation>Créer les couches de saisie</translation>
-    </message>
-    <message>
-      <source>Create a GeoPackage with ready-to-use layers, from a data model. On an existing file, what is missing is added and nothing removed.</source>
-      <translation>Crée un GeoPackage avec des couches prêtes à l'emploi, à partir d'un modèle de données. Sur un fichier existant, ce qui manque est ajouté et rien n'est supprimé.</translation>
-    </message>
-    <message>
-      <source>Street furniture...</source>
-      <translation>Mobilier urbain…</translation>
-    </message>
-    <message>
-      <source>PCRS 2.0 (street base map)...</source>
-      <translation>PCRS 2.0 (plan de corps de rue)…</translation>
-    </message>
-    <message>
-      <source>From a model file...</source>
-      <translation>Depuis un fichier de modèle…</translation>
-    </message>
-    <message>
       <source>Measure the height (aim at the top)</source>
       <translation>Mesurer la hauteur (viser le sommet)</translation>
     </message>
@@ -1195,10 +1203,6 @@
     <message>
       <source>Cancel</source>
       <translation>Annuler</translation>
-    </message>
-    <message>
-      <source>Import or edit models...</source>
-      <translation>Importer ou modifier des modèles…</translation>
     </message>
     <message>
       <source>Real width</source>
@@ -1365,28 +1369,52 @@
       <translation>Changer...</translation>
     </message>
     <message>
-      <source>Choose my capture folder...</source>
-      <translation>Choisir mon dossier de saisie...</translation>
+      <source>Choose what I survey...</source>
+      <translation>Choisir ce que je relève…</translation>
     </message>
     <message>
-      <source>Objects are captured in the GeoPackages of this folder, and only there. An empty folder is fine: layers are created in it.</source>
-      <translation>Les objets sont saisis dans les GeoPackage de ce dossier, et nulle part ailleurs. Un dossier vide convient : les couches y sont créées.</translation>
+      <source>Capture</source>
+      <translation>Saisie</translation>
     </message>
     <message>
-      <source>Add layers...</source>
-      <translation>Ajouter des couches...</translation>
+      <source>Survey</source>
+      <translation>Relevé</translation>
     </message>
     <message>
-      <source>Create layers in this folder</source>
-      <translation>Créer les couches dans ce dossier</translation>
+      <source>Models</source>
+      <translation>Modèles</translation>
     </message>
     <message>
-      <source>Capture folder: {0}</source>
-      <translation>Dossier de saisie : {0}</translation>
+      <source>Settings</source>
+      <translation>Réglages</translation>
     </message>
     <message>
-      <source>&lt;b&gt;Aim at an object, then say what it is.&lt;/b&gt;&lt;ol&gt;&lt;li&gt;Choose the folder which receives your objects.&lt;/li&gt;&lt;li&gt;Click on a street of the map.&lt;/li&gt;&lt;li&gt;Aim at an object, name it, save.&lt;/li&gt;&lt;/ol&gt;</source>
-      <translation>&lt;b&gt;Visez un objet, puis dites ce que c'est.&lt;/b&gt;&lt;ol&gt;&lt;li&gt;Choisissez le dossier qui reçoit vos objets.&lt;/li&gt;&lt;li&gt;Cliquez sur une rue de la carte.&lt;/li&gt;&lt;li&gt;Visez un objet, nommez-le, enregistrez.&lt;/li&gt;&lt;/ol&gt;</translation>
+      <source>A question about these pictures is waiting: &lt;a href='capture'&gt;answer it&lt;/a&gt;.</source>
+      <translation>Une question sur ces photos attend : &lt;a href='capture'&gt;y répondre&lt;/a&gt;.</translation>
+    </message>
+    <message>
+      <source>Take it from the last vertex</source>
+      <translation>La reprendre du dernier sommet</translation>
+    </message>
+    <message>
+      <source>Single aim</source>
+      <translation>Visée unique</translation>
+    </message>
+    <message>
+      <source>height measured</source>
+      <translation>hauteur mesurée</translation>
+    </message>
+    <message>
+      <source>Three aims</source>
+      <translation>Trois visées</translation>
+    </message>
+    <message>
+      <source>Two aims</source>
+      <translation>Deux visées</translation>
+    </message>
+    <message>
+      <source>{0} · Change in the settings...</source>
+      <translation>{0} · Modifier dans les réglages…</translation>
     </message>
   </context>
   <context>
@@ -1771,11 +1799,7 @@
     </message>
   </context>
   <context>
-    <name>DlgWelcome</name>
-    <message>
-      <source>Street furniture</source>
-      <translation>Mobilier urbain</translation>
-    </message>
+    <name>SettingsPage</name>
     <message>
       <source>Panoramax: getting started</source>
       <translation>Panoramax : prise en main</translation>
@@ -1787,14 +1811,6 @@
     <message>
       <source>Your setup</source>
       <translation>Votre installation</translation>
-    </message>
-    <message>
-      <source>The default model.</source>
-      <translation>Le modèle par défaut.</translation>
-    </message>
-    <message>
-      <source>Other models...</source>
-      <translation>Autres modèles…</translation>
     </message>
     <message>
       <source>Capture layers</source>
@@ -1933,24 +1949,8 @@
       <translation>Où vont vos objets ?</translation>
     </message>
     <message>
-      <source>Choose my capture folder...</source>
-      <translation>Choisir mon dossier de saisie...</translation>
-    </message>
-    <message>
-      <source>Capture folder</source>
-      <translation>Dossier de saisie</translation>
-    </message>
-    <message>
       <source>Background, services and settings</source>
       <translation>Fond de carte, services et réglages</translation>
-    </message>
-    <message>
-      <source>&lt;b&gt;Camera height and lens&lt;/b&gt; are asked for each campaign, when its pictures come on screen. The height can be calibrated on a pedestrian crossing or a measured object.</source>
-      <translation>La &lt;b&gt;hauteur de caméra et l'objectif&lt;/b&gt; sont demandés pour chaque campagne, quand ses photos s'affichent. La hauteur s'étalonne sur un passage piéton ou un objet mesuré.</translation>
-    </message>
-    <message>
-      <source>Create layers:</source>
-      <translation>Créer les couches :</translation>
     </message>
     <message>
       <source>to choose</source>
@@ -1961,12 +1961,32 @@
       <translation>{0} couche(s) prête(s)</translation>
     </message>
     <message>
-      <source>{0}: empty, create layers below</source>
-      <translation>{0} : vide, créez les couches ci-dessous</translation>
+      <source>Choose what I survey...</source>
+      <translation>Choisir ce que je relève…</translation>
+    </message>
+    <message>
+      <source>Layers to fill</source>
+      <translation>Couches à remplir</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Capture the objects seen in street-level pictures&lt;/b&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;Click on the map&lt;/b&gt;: the latest picture there opens.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Aim at an object&lt;/b&gt; in two pictures.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Say what it is&lt;/b&gt;, check its form, save.&lt;/li&gt;&lt;/ol&gt;Accuracy follows the GNSS of the pictures, often 3 to 5 m.</source>
+      <translation>&lt;b&gt;Saisir les objets vus dans les photos de rue&lt;/b&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;Cliquez sur la carte&lt;/b&gt; : la photo la plus récente s'ouvre.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Visez un objet&lt;/b&gt; dans deux photos.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Dites ce que c'est&lt;/b&gt;, vérifiez la fiche, enregistrez.&lt;/li&gt;&lt;/ol&gt;La précision suit le GNSS des photos, souvent 3 à 5 m.</translation>
+    </message>
+    <message>
+      <source>Choose...</source>
+      <translation>Choisir…</translation>
+    </message>
+    <message>
+      <source>Panoramax instance</source>
+      <translation>Instance Panoramax</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Camera height and lens&lt;/b&gt; are asked for each campaign, on the &lt;a href='capture'&gt;capture tab&lt;/a&gt;, when its pictures come on screen. The height can be calibrated on a pedestrian crossing or a measured object.</source>
+      <translation>&lt;b&gt;La hauteur de caméra et l'objectif&lt;/b&gt; sont demandés pour chaque campagne, dans l'&lt;a href='capture'&gt;onglet Saisie&lt;/a&gt;, quand ses photos s'affichent. La hauteur s'étalonne sur un passage piéton ou un objet mesuré.</translation>
     </message>
   </context>
   <context>
-    <name>DlgModels</name>
+    <name>ModelsPage</name>
     <message>
       <source>Model file</source>
       <translation>Fichier de modèle</translation>
@@ -1978,10 +1998,6 @@
     <message>
       <source>A model says which layers to create, with their fields and lists. The bundled ones cannot be changed: duplicate one to adapt it.</source>
       <translation>Un modèle décrit les couches à créer, leurs champs et leurs listes. Les modèles fournis ne se modifient pas : dupliquez-en un pour l'adapter.</translation>
-    </message>
-    <message>
-      <source>Create the layers...</source>
-      <translation>Créer les couches…</translation>
     </message>
     <message>
       <source>Duplicate and edit...</source>
@@ -2027,9 +2043,13 @@
       <source>Confirm the deletion</source>
       <translation>Confirmer la suppression</translation>
     </message>
+    <message>
+      <source>Survey with this model</source>
+      <translation>Relever avec ce modèle</translation>
+    </message>
   </context>
   <context>
-    <name>DlgModelEditor</name>
+    <name>ModelEditor</name>
     <message>
       <source>Add a field</source>
       <translation>Ajouter un champ</translation>
@@ -2145,6 +2165,18 @@
     <message>
       <source>Data models</source>
       <translation>Modèles de données</translation>
+    </message>
+    <message>
+      <source>Or type a code, #rrggbb</source>
+      <translation>Ou saisissez un code, #rrggbb</translation>
+    </message>
+    <message>
+      <source>Save the model</source>
+      <translation>Enregistrer le modèle</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Annuler</translation>
     </message>
   </context>
   <context>
@@ -2389,9 +2421,25 @@
       <source>Create '{0}'...</source>
       <translation>Créer « {0} »…</translation>
     </message>
+    <message>
+      <source>A two-colour dot: known to both, filed in the first.</source>
+      <translation>Pastille bicolore : connu des deux, rangé dans le premier.</translation>
+    </message>
+    <message>
+      <source>My layers</source>
+      <translation>Mes couches</translation>
+    </message>
+    <message>
+      <source>All</source>
+      <translation>Tout</translation>
+    </message>
+    <message>
+      <source>Also in {0}: choose that model above to file it there.</source>
+      <translation>Aussi dans {0} : choisissez ce modèle en haut pour l'y ranger.</translation>
+    </message>
   </context>
   <context>
-    <name>DlgInstances</name>
+    <name>InstancesPane</name>
     <message>
       <source>Panoramax instances</source>
       <translation>Instances Panoramax</translation>
@@ -2488,12 +2536,78 @@
       <source>Confirm the removal</source>
       <translation>Confirmer le retrait</translation>
     </message>
+    <message>
+      <source>Close</source>
+      <translation>Fermer</translation>
+    </message>
   </context>
   <context>
     <name>AuthenticationTools</name>
     <message>
       <source>Token is not a valid JWT</source>
       <translation>Le jeton n'est pas un JWT valide</translation>
+    </message>
+  </context>
+  <context>
+    <name>SurveyPage</name>
+    <message>
+      <source>What I survey</source>
+      <translation>Ce que je relève</translation>
+    </message>
+    <message>
+      <source>Tick what you want to capture, then click on a street of the map, aim at an object and say what it is.</source>
+      <translation>Cochez ce que vous voulez saisir, puis cliquez sur une rue de la carte, visez un objet et dites ce que c'est.</translation>
+    </message>
+    <message>
+      <source>Layers of the project</source>
+      <translation>Couches du projet</translation>
+    </message>
+    <message>
+      <source>Models</source>
+      <translation>Modèles</translation>
+    </message>
+    <message>
+      <source>An object known to two models is filed in the upper one.</source>
+      <translation>Un objet connu de deux modèles est rangé dans le plus haut.</translation>
+    </message>
+    <message>
+      <source>Import or edit models...</source>
+      <translation>Importer ou modifier des modèles…</translation>
+    </message>
+    <message>
+      <source>Change the file...</source>
+      <translation>Changer le fichier…</translation>
+    </message>
+    <message>
+      <source>Open existing layers...</source>
+      <translation>Ouvrir des couches existantes…</translation>
+    </message>
+    <message>
+      <source>Start</source>
+      <translation>Commencer</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Annuler</translation>
+    </message>
+    <message>
+      <source>Higher priority</source>
+      <translation>Plus prioritaire</translation>
+    </message>
+    <message>
+      <source>Tick at least one model or layer.</source>
+      <translation>Cochez au moins un modèle ou une couche.</translation>
+    </message>
+    <message>
+      <source>New layers go to &lt;b&gt;{0}&lt;/b&gt;</source>
+      <translation>Les nouvelles couches vont dans &lt;b&gt;{0}&lt;/b&gt;</translation>
+    </message>
+  </context>
+  <context>
+    <name>InstancesDock</name>
+    <message>
+      <source>Panoramax instances</source>
+      <translation>Instances Panoramax</translation>
     </message>
   </context>
 </TS>

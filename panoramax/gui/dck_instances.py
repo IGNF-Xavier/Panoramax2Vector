@@ -1,17 +1,16 @@
 #! python3  # noqa: E265
 
-"""Dialog letting the user browse and pick a Panoramax instance."""
+"""Dock letting the user browse and pick a Panoramax instance."""
 
 from __future__ import annotations
 
 from qgis.core import QgsApplication
-from qgis.PyQt.QtCore import QCoreApplication, Qt
+from qgis.PyQt.QtCore import QCoreApplication, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
     QApplication,
-    QDialog,
-    QDialogButtonBox,
+    QDockWidget,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -20,14 +19,18 @@ from qgis.PyQt.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from panoramax.model.instance import Instance
 from panoramax.service.instance_registry import InstanceRegistry
 
 
-class DlgInstances(QDialog):
+class InstancesPane(QWidget):
     """Browse the Panoramax federation and pick the instance to work with."""
+
+    chosen = pyqtSignal(object)  # the Instance to use
+    closed = pyqtSignal()
 
     def __init__(self, registry: InstanceRegistry, current_url: str = "", parent=None):
         """
@@ -38,10 +41,6 @@ class DlgInstances(QDialog):
         self.registry = registry
         self.current_url = (current_url or "").rstrip("/")
         self._forgetting = ""  # address whose removal was asked once
-        self.selected_instance: Instance | None = None
-
-        self.setWindowTitle(self.tr("Panoramax instances"))
-        self.setMinimumSize(760, 460)
         self._build_ui()
         self.populate()
 
@@ -111,7 +110,7 @@ class DlgInstances(QDialog):
         self.lbl_status.setWordWrap(True)
         layout.addWidget(self.lbl_status)
 
-        # the address is typed here: no window over this one
+        # the address is typed here, in the dock itself
         add_row = QHBoxLayout()
         self.lne_address = QLineEdit()
         self.lne_address.setPlaceholderText(
@@ -123,10 +122,8 @@ class DlgInstances(QDialog):
         self.btn_add.setToolTip(
             self.tr("Register a Panoramax server that is not federated.")
         )
-        self.btn_add.setAutoDefault(False)
         add_row.addWidget(self.btn_add)
         self.btn_remove = QPushButton(self.tr("Forget"))
-        self.btn_remove.setAutoDefault(False)
         self.btn_remove.setIcon(
             QIcon(QgsApplication.iconPath("mActionRemove.svg"))
         )
@@ -134,13 +131,12 @@ class DlgInstances(QDialog):
         add_row.addWidget(self.btn_remove)
         layout.addLayout(add_row)
 
-        self.button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        self.button_box.button(QDialogButtonBox.StandardButton.Ok).setText(
-            self.tr("Use this instance")
-        )
-        layout.addWidget(self.button_box)
+        row = QHBoxLayout()
+        self.btn_use = QPushButton(self.tr("Use this instance"))
+        self.btn_close = QPushButton(self.tr("Close"))
+        row.addWidget(self.btn_use, 2)
+        row.addWidget(self.btn_close, 1)
+        layout.addLayout(row)
 
         # -- wiring
         self.lne_filter.textChanged.connect(self.apply_filter)
@@ -149,9 +145,9 @@ class DlgInstances(QDialog):
         self.lne_address.returnPressed.connect(self.add_instance)
         self.btn_remove.clicked.connect(self.forget_instance)
         self.tbl_instances.itemSelectionChanged.connect(self.on_selection_changed)
-        self.tbl_instances.doubleClicked.connect(self.accept)
-        self.button_box.accepted.connect(self.accept)
-        self.button_box.rejected.connect(self.reject)
+        self.tbl_instances.doubleClicked.connect(lambda _: self.use_instance())
+        self.btn_use.clicked.connect(lambda _=False: self.use_instance())
+        self.btn_close.clicked.connect(lambda _=False: self.closed.emit())
 
     # ------------------------------------------------------------------
     # Content
@@ -268,15 +264,35 @@ class DlgInstances(QDialog):
         self.registry.remove_custom_instance(instance.url)
         self.populate()
 
-    def accept(self) -> None:
-        if self.lne_address.hasFocus():
-            return
+    def use_instance(self) -> None:
         instance = self.current_instance()
-        if instance is None:
+        if instance is not None:
+            self.chosen.emit(instance)
+
+    def set_current(self, url: str) -> None:
+        """Select the instance in use."""
+        self.current_url = (url or "").rstrip("/")
+        self.populate()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.closed.emit()
+            event.accept()
             return
-        self.selected_instance = instance
-        super().accept()
+        super().keyPressEvent(event)
 
     def tr(self, message: str) -> str:
         """Get the translation for a string using Qt translation API."""
         return QCoreApplication.translate(self.__class__.__name__, message)
+
+
+class InstancesDock(QDockWidget):
+    """The instance browser, docked in QGIS rather than in a window."""
+
+    def __init__(self, registry: InstanceRegistry, current_url: str = "", parent=None):
+        super().__init__(parent)
+        self.setObjectName("PanoramaxInstances")
+        self.pane = InstancesPane(registry, current_url)
+        self.setWindowTitle(self.pane.tr("Panoramax instances"))
+        self.setWidget(self.pane)
+        self.pane.closed.connect(self.hide)

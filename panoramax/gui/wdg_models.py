@@ -7,11 +7,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from qgis.PyQt.QtCore import QCoreApplication, QDir, QSize, Qt
+from qgis.PyQt.QtCore import QCoreApplication, QDir, Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import (
-    QDialog,
     QFileDialog,
-    QHBoxLayout,
+    QGridLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -21,7 +20,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from panoramax.gui.dlg_model_editor import DlgModelEditor
+from panoramax.gui.wdg_model_editor import ModelEditor
 from panoramax.logic.data_model import (
     BUNDLED_MODELS,
     ModelError,
@@ -37,17 +36,16 @@ def read_content(path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-class DlgModels(QDialog):
+class ModelsPage(QWidget):
     """The models at hand: the bundled ones, read only, and the user's."""
 
-    def __init__(self, controller, parent=None) -> None:
-        super().__init__(parent)
-        self.controller = controller
-        self.setWindowTitle(self.tr("Data models"))
-        self.resize(640, 400)
+    surveyModel = pyqtSignal(str)  # path of the model to survey with
+    editing = pyqtSignal(bool)  # the editor takes or leaves the page
 
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
         self._confirming = None  # model whose deletion was asked once
-        # the editor takes the place of the list, in the same window
+        # the editor takes the place of the list, in the same tab
         self.stack = QStackedWidget()
         whole = QVBoxLayout(self)
         whole.setContentsMargins(0, 0, 0, 0)
@@ -55,6 +53,7 @@ class DlgModels(QDialog):
         page = QWidget()
         self.stack.addWidget(page)
         outer = QVBoxLayout(page)
+        outer.setContentsMargins(6, 6, 6, 6)
         intro = QLabel(
             self.tr(
                 "A model says which layers to create, with their fields and lists. "
@@ -64,28 +63,27 @@ class DlgModels(QDialog):
         intro.setWordWrap(True)
         outer.addWidget(intro)
 
-        body = QHBoxLayout()
         self.lst = QListWidget()
-        body.addWidget(self.lst, 1)
-        column = QVBoxLayout()
-        self.btn_create = QPushButton(self.tr("Create the layers..."))
+        outer.addWidget(self.lst, 1)
+        grid = QGridLayout()
+        self.btn_create = QPushButton(self.tr("Survey with this model"))
         self.btn_copy = QPushButton(self.tr("Duplicate and edit..."))
         self.btn_edit = QPushButton(self.tr("Edit..."))
         self.btn_import = QPushButton(self.tr("Import a file..."))
         self.btn_export = QPushButton(self.tr("Export..."))
         self.btn_delete = QPushButton(self.tr("Delete"))
-        for button in (
-            self.btn_create,
-            self.btn_copy,
-            self.btn_edit,
-            self.btn_import,
-            self.btn_export,
-            self.btn_delete,
+        grid.addWidget(self.btn_create, 0, 0, 1, 2)
+        for number, button in enumerate(
+            (
+                self.btn_copy,
+                self.btn_edit,
+                self.btn_import,
+                self.btn_export,
+                self.btn_delete,
+            )
         ):
-            column.addWidget(button)
-        column.addStretch(1)
-        body.addLayout(column)
-        outer.addLayout(body, 1)
+            grid.addWidget(button, 1 + number // 2, number % 2)
+        outer.addLayout(grid)
         self.lbl_message = QLabel()
         self.lbl_message.setWordWrap(True)
         self.lbl_message.setStyleSheet("QLabel {color: #b71c1c;}")
@@ -145,8 +143,7 @@ class DlgModels(QDialog):
     def create_layers(self) -> None:
         path, _ = self.current()
         if path is not None:
-            self.accept()  # closed first: no window over another
-            self.controller.ask_model_path(str(path))
+            self.surveyModel.emit(str(path))
 
     def duplicate(self) -> None:
         path, _ = self.current()
@@ -159,28 +156,31 @@ class DlgModels(QDialog):
         if not bundled:
             self.open_editor(read_content(path), path)
 
+    def editor(self):
+        """The model editor on screen, or None."""
+        return self.stack.currentWidget() if self.stack.currentIndex() else None
+
     def open_editor(self, content: dict, path) -> None:
-        editor = DlgModelEditor(content, path, self)
-        editor.setWindowFlags(Qt.WindowType.Widget)
-        editor.finished.connect(lambda result: self._edited(editor, result))
+        editor = ModelEditor(content, path)
+        editor.done.connect(lambda saved: self._edited(editor, saved))
         self.stack.addWidget(editor)
         self.stack.setCurrentWidget(editor)
-        self.setWindowTitle(editor.windowTitle())
-        self.resize(self.size().expandedTo(QSize(900, 560)))
+        self.editing.emit(True)
 
-    def _edited(self, editor, result: int) -> None:
+    def _edited(self, editor, saved: bool) -> None:
         self.stack.setCurrentIndex(0)
         self.stack.removeWidget(editor)
         editor.deleteLater()
-        self.setWindowTitle(self.tr("Data models"))
-        if result:
+        self.editing.emit(False)
+        if saved:
             self.reload(editor.saved_path)
 
-    def reject(self) -> None:
-        if self.stack.currentIndex():  # Escape leaves the editor first
-            self.stack.currentWidget().reject()
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape and self.editor() is not None:
+            self.editor().done.emit(False)
+            event.accept()
             return
-        super().reject()
+        super().keyPressEvent(event)
 
     def ask_import(self) -> None:
         source, _ = QFileDialog.getOpenFileName(

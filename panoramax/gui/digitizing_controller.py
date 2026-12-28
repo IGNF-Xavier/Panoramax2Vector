@@ -35,18 +35,34 @@ from qgis.core import (
     QgsWkbTypes,
 )
 from qgis.gui import QgsAttributeEditorContext, QgsAttributeForm, QgsRubberBand
-from qgis.PyQt.QtCore import QCoreApplication, QDate, QDir, QObject, Qt
+from qgis.PyQt.QtCore import (
+    QCoreApplication,
+    QDate,
+    QDir,
+    QObject,
+    QStandardPaths,
+    Qt,
+)
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QFileDialog
 
-from panoramax.gui.dlg_models import DlgModels
-from panoramax.gui.dlg_welcome import DlgWelcome
+from panoramax.gui.model_dots import dot_html
+from panoramax.gui.wdg_survey import ModelRow
 from panoramax.logic import aims as kept_aims
 from panoramax.logic.catalogue import kinds_of, table_name, type_field
 from panoramax.logic.capture_layers import (
+    OWN_COLOUR,
+    TARGET,
+    active_models,
+    attributed_kinds,
+    available_models,
     identity,
-    in_folder,
+    is_target,
+    made_for_capture,
+    models_of,
+    ordered,
     read_memory,
+    set_target,
     table_of,
     tables_in,
     titles_of,
@@ -297,8 +313,21 @@ class DigitizingController(QObject):
         self.panel.cbo_layer.layerChanged.connect(
             lambda _: self.refresh_camera_height()
         )
-        self.panel.modelRequested.connect(self.ask_model_path)
-        self.panel.folderRequested.connect(self.ask_folder)
+        self.panel.surveyRequested.connect(self.show_survey)
+        self.panel.survey.startRequested.connect(self.apply_survey)
+        self.panel.survey.cancelled.connect(self.close_survey)
+        self.panel.survey.openRequested.connect(self.ask_open_layers)
+        self.panel.survey.fileRequested.connect(self.ask_survey_file)
+        self.panel.survey.modelsRequested.connect(self.show_models)
+        self.panel.tabChanged.connect(self.on_tab_changed)
+        self.panel.models.surveyModel.connect(self.add_model)
+        self.panel.models.editing.connect(
+            lambda wide: self.viewer.widen_panel(wide)
+        )
+        #: the file picked on the page, and whether the page came by itself
+        self._picked_file = None
+        self._survey_auto = False
+        self._surveying = False  # the survey tab is filled and not left
         self.session.vertexAdded.connect(self.check_campaigns)
         #: the object was started by aiming: what it is gets said afterwards
         self.by_sight = False
@@ -307,9 +336,6 @@ class DigitizingController(QObject):
         self.panel.chooser.typeWanted.connect(self.create_type)
         self.panel.chooser.layerWanted.connect(self.create_layer)
         self.panel.rechooseRequested.connect(self.forget_kind)
-        self.panel.helpRequested.connect(self.show_welcome)
-        self.panel.modelsRequested.connect(self.show_models)
-        self.welcome = None
         self.panel.topRequested.connect(self.aim_at_top)
         self.panel.checkRequested.connect(self.aim_again)
         self.panel.uncheckRequested.connect(self.remove_last_aim)
@@ -360,11 +386,17 @@ class DigitizingController(QObject):
             self._neighbour_id = None
             self.second_view.clear()
             self.viewer.set_second_view_visible(False)
-        if self.enabled:
-            self.load_folder()
+        if self.enabled and not self.capture_layers():
+            self.load_survey()
         self.on_layers_changed()
         self.refresh()
         self.show_lens()
+        # nothing to fill: the choice comes by itself
+        if self.enabled and not self.capture_layers():
+            self.show_survey()
+            self._survey_auto = True
+        else:
+            self.close_survey()
 
     def apply_settings(self) -> None:
         """Push the panel options into the session and the views."""
@@ -1443,21 +1475,30 @@ class DigitizingController(QObject):
 
     # -- by sight: aim first, say what it is afterwards --------------------
 
-    def capture_layers(self) -> list:
-        """The layers made to receive captured objects, as listed by QGIS."""
+    def vector_layers(self) -> list:
+        """The spatial layers of the project, in the order QGIS lists them."""
         root = QgsProject.instance().layerTreeRoot()
-        layers = [
+        return [
             node.layer()
             for node in root.findLayers()
             if isinstance(node.layer(), QgsVectorLayer) and node.layer().isSpatial()
         ]
-        folder = self.capture_folder()
-        if folder is None:  # none chosen: the layers made for the capture
-            return [x for x in layers if x.fields().lookupField("url_photo") >= 0]
-        return [x for x in layers if in_folder(x, folder)]
+
+    def capture_layers(self) -> list:
+        """The layers which receive the captured objects."""
+        return [layer for layer in self.vector_layers() if is_target(layer)]
+
+    def survey_models(self) -> list:
+        """The models of the layers surveyed, by priority."""
+        return active_models(
+            self.capture_layers(),
+            available_models(),
+            self.survey_keys(),
+            self.survey_order(),
+        )
 
     def capture_kinds(self) -> list:
-        return kinds_of(self.capture_layers())
+        return attributed_kinds(self.capture_layers(), self.survey_models())
 
     def start_by_sight(self) -> None:
         """A new object, of a kind not said yet."""
@@ -1488,10 +1529,12 @@ class DigitizingController(QObject):
                 if type_field(layer) >= 0
             ]
         )
+        models = self.survey_models() if asking and count else []
         self.panel.show_kinds(
             self.capture_kinds() if asking and count else [],
             self.recent_kinds(),
             count if asking else 0,
+            [(item.key, item.name, item.colour) for item in models],
         )
 
     def recent_kinds(self) -> list:
@@ -1623,9 +1666,10 @@ class DigitizingController(QObject):
                 return None
         layer = QgsVectorLayer(f"{path}|layername={table}", title, "ogr")
         project = QgsProject.instance()
-        parent = project.layerTreeRoot().findLayer(model_layer.id()).parent()
+        set_target(layer, True)
         project.addMapLayer(layer, False)
-        parent.addLayer(layer)
+        # of no model: in a group which says it is the user's
+        self.group_of(self.tr("My layers")).addLayer(layer)
         kind = kinds_of([layer])[0]
         if kind.fits(len(self.session.vertices)) and self.session.vertices:
             self.choose_kind(kind)
@@ -1697,6 +1741,11 @@ class DigitizingController(QObject):
 
     def _can_aim(self, picture) -> bool:
         """Whether a click on this picture can be an aim; say why when not."""
+        if self.panel.tab() in ("models", "settings"):
+            self.panel.show_tab("capture")  # an aim brings the capture back
+        if self.panel.survey_open() and self.capture_kinds():
+            self.panel.survey.fail(self.tr("Press 'Start' before aiming."))
+            return False
         if picture is None:
             reason = self.tr(
                 "No picture is displayed yet. Click on the map to open one, "
@@ -1709,8 +1758,8 @@ class DigitizingController(QObject):
         ):
             if self.panel.target_layer() is None:
                 reason = self.tr(
-                    "No layer receives objects yet: choose your folder or create "
-                    "layers in the panel."
+                    "Nothing receives objects yet: "
+                    "<a href='survey'>choose what you survey</a>."
                 )
             else:
                 reason = self.tr("Click on 'New object' before aiming at the picture.")
@@ -2113,7 +2162,11 @@ class DigitizingController(QObject):
         form.featureSaved.connect(self._on_form_saved)
         self.form, self.form_layer = form, layer
         self.moved = False
-        self.panel.show_form(form, layer.name(), bool(self.height_fields(layer)))
+        title = layer.name()
+        owners = models_of(layer, self.survey_models())
+        if owners:
+            title = f"{title} \u00b7 {owners[0].name}"
+        self.panel.show_form(form, title, bool(self.height_fields(layer)))
         self.set_aiming(False)
         self.show_aims()
         self.refresh_overlay()
@@ -2391,102 +2444,309 @@ class DigitizingController(QObject):
             self._drop_form()
             self.session.start()
 
-    # -- ready-made layers -------------------------------------------------
+    # -- what is surveyed ----------------------------------------------------
 
-    def ask_model_path(self, key: str = "mobilier") -> None:
-        """Ask where to create the layers of a bundled model, or of a file."""
-        model_file = str(BUNDLED_MODELS.get(key, key))
-        if not model_file:
-            model_file, _ = QFileDialog.getOpenFileName(
-                self.panel,
-                self.tr("Model file"),
-                QDir.homePath(),
-                "JSON (*.json)",
+    def survey_keys(self) -> list:
+        """Keys of the models chosen, by priority."""
+        text = PlgOptionsManager.get_plg_settings().survey_models
+        return list(read_memory(text).get("keys", []))
+
+    def survey_order(self) -> list:
+        """Priority of the models, empty while the default one is kept."""
+        text = PlgOptionsManager.get_plg_settings().survey_models
+        return list(read_memory(text).get("order", []))
+
+    def by_priority(self, keys) -> list:
+        """These model keys, the one which wins first."""
+        models = ordered(available_models(), self.survey_order())
+        return [item.key for item in models if item.key in keys]
+
+    def survey_file(self) -> Path:
+        """The GeoPackage which receives the layers to create."""
+        if self._picked_file is not None:
+            return self._picked_file
+        paths = [table_of(x)[0] for x in self.capture_layers() if table_of(x)]
+        if paths:  # that of most of the layers surveyed
+            return Path(max(paths, key=paths.count))
+        stored = PlgOptionsManager.get_plg_settings().survey_file
+        if stored and Path(stored).parent.is_dir():
+            return Path(stored)
+        folder = QgsProject.instance().absolutePath()
+        if not folder:
+            documents = QStandardPaths.writableLocation(
+                QStandardPaths.StandardLocation.DocumentsLocation
             )
-            if not model_file:
-                return
-        name = Path(model_file).stem.replace(".", "_")
-        kept = self.capture_folder()
-        if kept is not None and kept.is_dir():
-            # the folder is the place: no file to ask for
-            self.create_model(str(kept / f"{name}.gpkg"), model_file)
+            folder = str(Path(documents or QDir.homePath()) / "Panoramax")
+        return Path(folder) / "releve.gpkg"
+
+    def group_of(self, name: str):
+        """The group of this name in the layer tree, made when missing."""
+        root = QgsProject.instance().layerTreeRoot()
+        return root.findGroup(name) or root.insertGroup(0, name)
+
+    def load_tables(self, path, wanted=None) -> list:
+        """Add to the project tables of a GeoPackage it does not have yet.
+
+        :param wanted: keys of the models to keep, None for every table
+        """
+        if not Path(path).is_file():
+            return []
+        project = QgsProject.instance()
+        loaded = {
+            identity(*table_of(layer)): layer
+            for layer in project.mapLayers().values()
+            if table_of(layer)
+        }
+        models = ordered(available_models(), self.survey_keys())
+        tables = tables_in(path)
+        titles = titles_of({name for name, _source in tables}, models)
+        found = []
+        for name, source in tables:
+            if name == CAMPAIGN_TABLE:
+                continue
+            layer = loaded.get(identity(path, name))
+            new = layer is None
+            if new:
+                layer = QgsVectorLayer(source, titles.get(name, name), "ogr")
+                if not layer.isValid() or not layer.isSpatial():
+                    continue
+            declaring = models_of(layer, models)
+            if wanted is not None and declaring:
+                if not any(item.key in wanted for item in declaring):
+                    continue
+                declaring = [item for item in declaring if item.key in wanted]
+            set_target(layer, True)
+            if new:
+                project.addMapLayer(layer, False)
+                if declaring:
+                    group = declaring[0].name
+                elif made_for_capture(layer):
+                    group = self.tr("My layers")
+                else:
+                    group = Path(path).stem
+                self.group_of(group).addLayer(layer)
+            found.append(layer)
+        return found
+
+    def load_survey(self) -> list:
+        """Bring back what was surveyed last time."""
+        stored = PlgOptionsManager.get_plg_settings().survey_file
+        if not stored:
+            return []
+        return self.load_tables(stored, wanted=self.survey_keys() or None)
+
+    def model_rows(self) -> list:
+        """Every model, with what ticking it brings."""
+        rows = []
+        layers = self.vector_layers()
+        for model in ordered(available_models(), self.survey_order()):
+            present = {
+                table_of(layer)[1]
+                for layer in layers
+                if models_of(layer, [model])
+            }
+            missing = len(model.tables - present)
+            if not missing:
+                state = self.tr("in the project")
+            elif present:
+                state = self.tr("{0} layer(s) to add").format(missing)
+            else:
+                state = self.tr("{0} layers").format(missing)
+            rows.append(ModelRow(model.key, model.name, model.colour, state))
+        return rows
+
+    def show_survey(self, ticked=None) -> None:
+        """Ask what is surveyed, in its tab."""
+        if self._surveying:
+            ticked = self.panel.survey.ticked() if ticked is None else ticked
+        else:
+            self._picked_file = None
+        models = available_models()
+        layers = self.vector_layers()
+        if ticked is None:
+            ticked = [item.key for item in self.survey_models()]
+        others = [
+            (layer.id(), layer.name(), is_target(layer))
+            for layer in layers
+            if not models_of(layer, models)
+        ]
+        first_time = not self.capture_layers()
+        if not ticked and not any(on for _id, _name, on in others):
+            ticked = self.survey_keys() or ["mobilier"]  # the default model
+        self._survey_auto = False
+        self.panel.survey.show_state(
+            self.model_rows(),
+            ticked,
+            others,
+            str(self.survey_file()),
+            can_cancel=True,
+            first_time=first_time,
+        )
+        self._surveying = True
+        self.panel.open_survey(True)
+
+    def close_survey(self) -> None:
+        """Leave the survey tab, nothing being changed."""
+        self._survey_auto = False
+        self._picked_file = None
+        was, self._surveying = self._surveying, False
+        self.panel.open_survey(False)
+        if was:
+            self.on_layers_changed()
             self.refresh()
+
+    def on_tab_changed(self, name: str) -> None:
+        """The user picked a tab: bring it up to date."""
+        if name == "survey":
+            self.show_survey()
             return
-        folder = QgsProject.instance().absolutePath() or QDir.homePath()
-        path, _ = QFileDialog.getSaveFileName(
-            self.panel,
-            self.tr("Create capture layers"),
-            f"{folder}/{name}.gpkg",
-            "GeoPackage (*.gpkg)",
-            options=QFileDialog.Option.DontConfirmOverwrite,  # nothing is overwritten
-        )
-        if path:
-            self.create_model(
-                path if path.lower().endswith(".gpkg") else path + ".gpkg", model_file
-            )
+        if self._surveying:
+            self.close_survey()
+        if name == "models" and self.panel.models.editor() is None:
+            self.panel.models.reload()
+        elif name == "settings":
+            self.panel.settings.refresh()
 
-    # -- the capture folder: one place, and nothing else receives objects ----
+    def apply_survey(self, keys: list, others: dict) -> bool:
+        """Make the ticked models and layers receive the objects, only them.
 
-    def capture_folder(self) -> Path | None:
-        text = PlgOptionsManager.get_plg_settings().capture_folder
-        return Path(text) if text else None
-
-    def ask_folder(self) -> None:
-        current = (
-            self.capture_folder()
-            or QgsProject.instance().absolutePath()
-            or QDir.homePath()
-        )
-        path = QFileDialog.getExistingDirectory(
-            self.panel, self.tr("Capture folder"), str(current)
-        )
-        if path:
-            self.set_folder(path)
-
-    def set_folder(self, path) -> list:
-        """Take the layers of a folder for the only targets of the capture."""
-        self.abort_feature()  # an object in progress belonged to the previous one
+        :param keys: models, by priority
+        :param others: {layer id: ticked} of the layers of no model
+        """
+        self._survey_auto = False  # the page stays while layers come
+        project = QgsProject.instance()
+        models = available_models()
+        chosen = [item for item in ordered(models, keys) if item.key in keys]
+        file = self.survey_file()
+        for layer_id, wanted in others.items():
+            layer = project.mapLayer(layer_id)
+            if layer is not None:
+                set_target(layer, wanted)
+        for layer in self.vector_layers():
+            declaring = models_of(layer, models)
+            if declaring:
+                set_target(layer, any(item.key in keys for item in declaring))
+        order = self.survey_order()
+        if self.panel.survey_open():  # where the user may have changed it
+            order = self.panel.survey.order()
         PlgOptionsManager.set_value_from_key(
-            "capture_folder", str(Path(path)) if path else ""
+            "survey_models", json.dumps({"keys": keys, "order": order})
         )
-        layers = self.load_folder()
+        used = None
+        for model in chosen:
+            present = {
+                table_of(layer)[1]: table_of(layer)[0]
+                for layer in self.vector_layers()
+                if models_of(layer, [model])
+            }
+            if not model.tables - set(present):
+                continue
+            # what is missing goes beside what is there
+            paths = list(present.values())
+            path = Path(max(paths, key=paths.count)) if paths else file
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+            except OSError as error:
+                self.survey_failed(str(error))
+                return False
+            if not self.create_model(str(path), model.path, skip=set(present)):
+                self.survey_failed(self.panel.lbl_state.text())
+                return False
+            used = used or path
+        if used is None:
+            paths = [table_of(x)[0] for x in self.capture_layers() if table_of(x)]
+            used = Path(max(paths, key=paths.count)) if paths else file
+        if used.is_file():
+            PlgOptionsManager.set_value_from_key("survey_file", str(used))
+        self._picked_file = None
+        self.abort_feature()
+        self._surveying = False
+        self.panel.show_tab("capture")
+        layers = self.capture_layers()
+        if layers and self.panel.target_layer() not in layers:
+            self.panel.select_layer(layers[0])
         self.on_layers_changed()
         self.refresh()
         if layers:
             self.panel.set_message(self.ready_text(), "info")
+        return True
+
+    def survey_failed(self, reason: str) -> None:
+        if self.panel.survey_open():
+            self.panel.survey.fail(reason)
+        else:
+            self.panel.show_tab("capture")
+            self.panel.set_message(reason, "error")
+
+    def add_model(self, key_or_path: str) -> None:
+        """Survey with one more model, from the models window."""
+        model = next(
+            (
+                item
+                for item in available_models()
+                if str(key_or_path) in (item.key, item.path)
+            ),
+            None,
+        )
+        if model is None:
+            self.survey_failed(self.tr("This model cannot be read."))
+            return
+        if self.panel.survey_open():  # ticked there, started there
+            ticked = self.panel.survey.ticked()
+            if model.key not in ticked:
+                ticked.append(model.key)
+            self.show_survey(ticked)
+            return
+        keys = [item.key for item in self.survey_models()]
+        self.apply_survey(self.by_priority(keys + [model.key]), {})
+
+    def ask_survey_file(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self.panel,
+            self.tr("File of the new layers"),
+            str(self.survey_file()),
+            "GeoPackage (*.gpkg)",
+            options=QFileDialog.Option.DontConfirmOverwrite,  # nothing is overwritten
+        )
+        if path:
+            path = path if path.lower().endswith(".gpkg") else path + ".gpkg"
+            self.set_survey_file(path)
+
+    def set_survey_file(self, path) -> None:
+        self._picked_file = Path(path)
+        self.panel.survey.set_file(str(self._picked_file))
+
+    def ask_open_layers(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
+            self.panel,
+            self.tr("Open existing layers"),
+            str(self.survey_file().parent),
+            "GeoPackage (*.gpkg)",
+        )
+        if paths:
+            self.open_files(paths)
+
+    def open_files(self, paths: list) -> list:
+        """Load GeoPackages of the user, then show what they hold, ticked."""
+        ticked = self.panel.survey.ticked() if self.panel.survey_open() else []
+        layers = []
+        for path in paths:
+            layers.extend(self.load_tables(path))
+        if not layers:
+            self.survey_failed(self.tr("This file holds no layer to fill."))
+            return []
+        found = active_models(layers, available_models(), self.survey_keys())
+        ticked += [item.key for item in found if item.key not in ticked]
+        # what is opened is what is meant, not the default proposed before
+        if not any(models_of(x, available_models()) for x in layers):
+            ticked = [key for key in ticked if self.model_in_project(key)]
+        self.show_survey(ticked)
+        self.set_survey_file(paths[0])
         return layers
 
-    def load_folder(self) -> list:
-        """Add to the project the layers of the folder it does not have yet."""
-        folder = self.capture_folder()
-        if folder is None or not folder.is_dir():
-            return []
-        project = QgsProject.instance()
-        loaded = {
-            identity(*table_of(layer))
-            for layer in project.mapLayers().values()
-            if table_of(layer)
-        }
-        root, group = project.layerTreeRoot(), None
-        for path in sorted(folder.glob("*.gpkg")):
-            tables = tables_in(path)
-            titles = titles_of({name for name, _source in tables})
-            for name, source in tables:
-                if name == CAMPAIGN_TABLE or identity(path, name) in loaded:
-                    continue
-                layer = QgsVectorLayer(source, titles.get(name, name), "ogr")
-                if not layer.isValid() or not layer.isSpatial():
-                    continue
-                if group is None:
-                    group = root.findGroup(folder.name) or root.insertGroup(
-                        0, folder.name
-                    )
-                project.addMapLayer(layer, False)
-                group.addLayer(layer)
-        layers = self.capture_layers()
-        if layers and self.panel.target_layer() not in layers:
-            self.panel.select_layer(layers[0])
-        return layers
+    def model_in_project(self, key: str) -> bool:
+        models = [item for item in available_models() if item.key == key]
+        return any(models_of(x, models) for x in self.vector_layers())
 
     def ready_text(self) -> str:
         """What to do next, once there are layers to fill."""
@@ -2512,37 +2772,77 @@ class DigitizingController(QObject):
             point = to_wgs84.transform(canvas.center())
         return local_crs(point.x(), point.y())
 
+    def summary_text(self) -> str:
+        """What is surveyed, in one line with the colour of each model."""
+        layers = self.capture_layers()
+        if not layers:
+            return ""
+        models = self.survey_models()
+        parts, missing = [], []
+        for model in models:
+            parts.append(f"{dot_html(model.colour)} {html.escape(model.name)}")
+            present = {
+                table_of(layer)[1] for layer in layers if models_of(layer, [model])
+            }
+            lack = len(model.tables - present)
+            if lack:
+                missing.append(
+                    self.tr("{0}: {1} layer(s) not in the project").format(
+                        html.escape(model.name), lack
+                    )
+                )
+        own = [layer for layer in layers if not models_of(layer, models)]
+        if own:
+            label = (
+                html.escape(own[0].name())
+                if len(own) == 1
+                else self.tr("{0} layers of mine").format(len(own))
+            )
+            parts.append(f"{dot_html(OWN_COLOUR)} {label}")
+        text = f"{self.tr('I survey:')} " + " &nbsp; ".join(parts)
+        if missing:
+            text += f'<br><span style="color:#757575">{", ".join(missing)}</span>'
+        return text
+
     def on_layers_changed(self, *_args) -> None:
         """Keep the panel in step with what can receive objects."""
-        folder = self.capture_folder()
-        name, others = "", []
-        if folder is not None:
-            name = folder.name or str(folder)
-            if not folder.is_dir():
-                name = self.tr("{0} (not found)").format(name)
-            others = [
-                layer
-                for layer in QgsProject.instance().mapLayers().values()
-                if not in_folder(layer, folder)
-            ]
-        self.panel.cbo_layer.setExceptedLayerList(others)
-        self.panel.show_folder(name)
+        refused = [
+            layer
+            for layer in self.vector_layers()
+            if layer.customProperty(TARGET) is not None and not is_target(layer)
+        ]
+        self.panel.cbo_layer.setExceptedLayerList(refused)
+        self.panel.show_summary(self.summary_text())
+        # a project opened with its layers: nothing left to ask
+        if self._survey_auto and self.capture_layers():
+            self._survey_auto = False
+            self._surveying = False
+            self.panel.open_survey(False)
         if self.enabled:
             self.refresh()
 
-    def show_welcome(self) -> None:
-        """The getting started screen."""
-        if self.welcome is None:
-            self.welcome = DlgWelcome(self, self.iface.mainWindow())
-        self.welcome.show()
-        self.welcome.raise_()
+    def show_settings(self) -> None:
+        """How it works and the options, in their tab."""
+        if self._surveying:
+            self.close_survey()
+        self.panel.show_tab("settings")
+        self.panel.settings.refresh()
 
     def show_models(self) -> None:
-        """Import, edit and use data models."""
-        DlgModels(self, self.iface.mainWindow()).exec()
+        """Import, edit and use data models, in their tab."""
+        if self._surveying:
+            self.close_survey()
+        if self.panel.models.editor() is None:
+            self.panel.models.reload()
+        self.panel.show_tab("models")
 
-    def create_model(self, path: str, model_file: str = "", crs=None) -> list:
-        """Add the layers of a model to the project and select the first."""
+    def create_model(
+        self, path: str, model_file: str = "", crs=None, skip=()
+    ) -> list:
+        """Add the layers of a model to the project and select the first.
+
+        :param skip: tables the project already has, from this file or another
+        """
         project = QgsProject.instance()
         model_file = model_file or str(BUNDLED_MODELS["mobilier"])
         try:
@@ -2558,7 +2858,11 @@ class DigitizingController(QObject):
         except (ModelError, QgsProcessingException) as error:
             self.panel.set_message(str(error), "error")
             return []
-        layers = open_layers(results["OUTPUT"], model)
+        layers = [
+            layer
+            for item, layer in zip(model.layers, open_layers(results["OUTPUT"], model))
+            if item.table not in skip
+        ]
 
         loaded = {layer.source(): layer for layer in project.mapLayers().values()}
         group = None
@@ -2573,10 +2877,13 @@ class DigitizingController(QObject):
                 added.append(known)
                 continue
             if group is None:
-                group = project.layerTreeRoot().insertGroup(0, model.name)
+                group = self.group_of(model.name)
+            set_target(layer, True)
             project.addMapLayer(layer, False)
             group.addLayer(layer)
             added.append(layer)
+        for layer in added:
+            set_target(layer, True)
         self.panel.select_layer(added[0])
         self.panel.set_message(self.ready_text(), "info")
         return added
@@ -2642,7 +2949,7 @@ class DigitizingController(QObject):
         if self.undecided:
             self.panel.btn_finish.setVisible(False)  # the list is the way on
         if self.session.last_vertex is None and self._known_height is not None:
-            self.panel.btn_use_height.setEnabled(True)
+            self.panel.offer_vertex_height(True)
         self.refresh_overlay()
         self.refresh_rubber_bands()
         self.refresh_suggestions()

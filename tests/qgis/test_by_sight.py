@@ -14,16 +14,12 @@ from qgis.PyQt.QtWidgets import QApplication, QDialog, QLabel
 from panoramax.gui.picture_links import PictureLinks
 from panoramax.logic.catalogue import table_name, type_field, values_of
 from panoramax.service.api_client import parse_candidates
-from panoramax.toolbelt import PlgOptionsManager
 from tests.qgis import test_journey
 
 
 class TestBySight(test_journey.TestJourney):
     def setUp(self) -> None:
         super().setUp()
-        for key in ("recent_kinds", "capture_folder"):
-            PlgOptionsManager.set_value_from_key(key, "")
-            self.addCleanup(PlgOptionsManager.set_value_from_key, key, "")
         QgsProject.instance().removeAllMapLayers()
         path = str(Path(self.folder.name) / "mine.gpkg")
         self.added = self.controller.create_model(path)

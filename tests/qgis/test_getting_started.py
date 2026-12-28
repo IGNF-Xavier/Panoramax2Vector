@@ -11,9 +11,9 @@ from unittest import mock
 from qgis.core import QgsProject, QgsVectorLayer
 from qgis.testing import start_app
 
-from panoramax.gui.dlg_model_editor import DlgModelEditor
-from panoramax.gui.dlg_models import DlgModels, read_content
-from panoramax.gui.dlg_welcome import DlgWelcome, has_capture_layers, has_ortho
+from panoramax.gui.wdg_model_editor import ModelEditor
+from panoramax.gui.wdg_models import ModelsPage, read_content
+from panoramax.gui.wdg_settings import SettingsPage, has_ortho
 from panoramax.logic import data_model
 from panoramax.logic.calibration import CalibrationLibrary, context_from_picture
 from panoramax.logic.campaigns import (
@@ -120,7 +120,7 @@ class TestModels(unittest.TestCase):
 
     def test_editing_a_bundled_model_keeps_all_of_it(self) -> None:
         for path in BUNDLED_MODELS.values():
-            editor = DlgModelEditor(read_content(path))
+            editor = ModelEditor(read_content(path))
             for row in range(editor.lst_layers.count()):
                 editor.lst_layers.setCurrentRow(row)
             for row in range(editor.lst_lists.count()):
@@ -129,7 +129,7 @@ class TestModels(unittest.TestCase):
             self.assertEqual(load_model(editor.saved_path), load_model(path))
 
     def test_adding_a_list_and_a_field(self) -> None:
-        editor = DlgModelEditor(read_content(BUNDLED_MODELS["pcrs"]))
+        editor = ModelEditor(read_content(BUNDLED_MODELS["pcrs"]))
         editor.add_list("avis")
         editor.add_value()
         editor.tbl_values.item(0, 0).setText("Bon")
@@ -155,7 +155,7 @@ class TestModels(unittest.TestCase):
         content = json.loads(BUNDLED_MODELS["mobilier"].read_text(encoding="utf-8"))
         content["name"] = "Mon inventaire"
         source.write_text(json.dumps(content), encoding="utf-8")
-        window = DlgModels(controller=None)
+        window = ModelsPage()
         first = window.import_model(source)
         second = window.import_model(source)
         self.assertNotEqual(first, second)
@@ -165,14 +165,15 @@ class TestModels(unittest.TestCase):
         )
         self.assertEqual(window.lst.count(), len(BUNDLED_MODELS) + 2)
 
-    def test_one_window_to_edit_and_delete(self) -> None:
-        window = DlgModels(controller=None)
+    def test_edit_and_delete_in_the_same_tab(self) -> None:
+        window = ModelsPage()
         window.duplicate()
         editor = window.stack.currentWidget()
-        self.assertIsInstance(editor, DlgModelEditor)
+        self.assertIsInstance(editor, ModelEditor)
         self.assertFalse(editor.isWindow())
+        self.assertIs(window.editor(), editor)
         editor.txt_name.setText("")
-        editor.save()  # refused, said in the window
+        editor.save()  # refused, said in the tab
         self.assertFalse(editor.lbl_error.isHidden())
         editor.txt_name.setText("Le mien")
         editor.txt_list.setText("Etats")
@@ -212,6 +213,8 @@ class TestCampaigns(TestJourney):
         super().setUp()
         # the settings outlive a test: start from a plugin which knows nothing
         self.controller.height_library = CalibrationLibrary()
+        # the capture controls, not the choice of what is surveyed
+        self.controller.close_survey()
 
     def show(self, day: str) -> None:
         self.controller.map_tool.current_picture = shot(day)
@@ -363,32 +366,111 @@ class TestKnownHeight(TestJourney):
         self.panel.cbo_reference.setCurrentIndex(0)
 
 
-class TestWelcome(TestJourney):
-    def test_it_says_what_is_missing_then_what_is_there(self) -> None:
-        screen = DlgWelcome(self.controller)
-        screen.refresh()
-        project = QgsProject.instance()
-        self.assertFalse(has_capture_layers(project))
-        self.assertFalse(has_ortho(project))
-        self.assertIn("\u25cb", screen.status["layers"].text())
-        project.addMapLayer(
-            QgsVectorLayer("Point?field=url_photo:string", "objets", "memory")
-        )
-        screen.refresh()
-        self.assertIn("\u2714", screen.status["layers"].text())
+class TestTabs(TestJourney):
+    """Everything is a tab of the panel, never a window."""
 
-    def test_its_settings_are_the_panel_ones(self) -> None:
-        screen = DlgWelcome(self.controller)
-        screen.refresh()
-        check, target = screen.mirrors[0]
-        check.setChecked(True)
-        self.assertTrue(self.panel.single_aim())
-        target.setChecked(False)
-        self.assertFalse(check.isChecked())
+    def visible(self, widget) -> bool:
+        return widget.isVisibleTo(self.panel)
+
+    def test_the_settings_tab_holds_the_options(self) -> None:
+        self.panel.tabs.setCurrentIndex(3)
+        self.assertEqual(self.panel.tab(), "settings")
+        self.assertTrue(self.visible(self.panel.chk_single))
+        self.assertIn("\u25cb", self.panel.settings.status["ortho"].text())
+        self.assertFalse(has_ortho(QgsProject.instance()))
+        self.assertTrue(self.panel.settings.status["instance"].text())
+
+    def test_models_are_managed_in_their_tab(self) -> None:
+        self.controller.show_models()
+        self.assertEqual(self.panel.tab(), "models")
+        self.assertFalse(self.panel.models.isWindow())
+        self.assertEqual(self.panel.models.lst.count(), len(BUNDLED_MODELS))
+        self.panel.models.duplicate()
+        self.assertTrue(self.visible(self.panel.models.editor()))
+        # another tab and back: the model being edited is still there
+        self.panel.tabs.setCurrentIndex(0)
+        self.panel.tabs.setCurrentIndex(2)
+        self.assertIsNotNone(self.panel.models.editor())
+        self.panel.models.editor().done.emit(False)
+        self.assertIsNone(self.panel.models.editor())
+
+    def test_surveying_with_a_model_from_its_tab(self) -> None:
+        QgsProject.instance().removeAllMapLayers()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            self.controller.set_survey_file(Path(folder) / "releve.gpkg")
+            self.controller.show_models()
+            self.panel.models.btn_create.click()
+            self.assertEqual(self.panel.tab(), "capture")
+            names = [model.name for model in self.controller.survey_models()]
+            self.assertEqual(names, ["Mobilier urbain"])
+            QgsProject.instance().removeAllMapLayers()
+
+    def marked(self) -> bool:
+        return not self.panel.tabs.tabIcon(0).isNull()
+
+    def test_a_new_question_brings_the_capture_back(self) -> None:
+        for ask in (self.panel.ask_calibration, self.panel.ask_lens):
+            self.panel.show_tab("settings")
+            ask("A new campaign")
+            self.assertEqual(self.panel.tab(), "capture")
+            self.assertTrue(self.marked())
+            # asked again by a refresh: the user stays where they went
+            self.panel.tabs.setCurrentIndex(3)
+            ask("A new campaign")
+            self.assertEqual(self.panel.tab(), "settings")
+            ask("")
+            self.assertFalse(self.marked())
+
+    def test_a_question_waits_for_an_edit_or_a_choice_to_end(self) -> None:
+        self.controller.show_models()
+        self.panel.models.duplicate()
+        self.panel.ask_calibration("A new campaign")
+        self.assertEqual(self.panel.tab(), "models")
+        self.assertTrue(self.marked())
+        self.panel.ask_calibration("")
+        self.panel.models.editor().done.emit(False)
+        self.controller.show_survey()
+        self.panel.ask_lens("A new lens")
+        self.assertEqual(self.panel.tab(), "survey")
+        self.assertTrue(self.marked())
+        self.panel.ask_lens("")
+
+    def test_links_lead_to_the_other_tabs(self) -> None:
+        self.panel.lbl_state.linkActivated.emit("survey")
+        self.assertEqual(self.panel.tab(), "survey")
+        self.panel.go_to("capture")
+        self.panel.btn_options.click()
+        self.assertEqual(self.panel.tab(), "settings")
+        self.panel.settings.tabRequested.emit("capture")
+        self.assertEqual(self.panel.tab(), "capture")
+
+    def test_a_waiting_question_is_one_link_away(self) -> None:
+        self.controller.show_models()
+        self.panel.models.duplicate()
+        self.panel.ask_calibration("A new campaign")
+        self.assertFalse(self.panel.lbl_waiting.isHidden())
+        self.panel.lbl_waiting.linkActivated.emit("capture")
+        self.assertEqual(self.panel.tab(), "capture")
+        self.assertTrue(self.panel.lbl_waiting.isHidden())
+        self.assertIsNotNone(self.panel.models.editor())
+        self.panel.models.editor().done.emit(False)
+        self.panel.ask_calibration("")
+
+    def test_the_capture_tab_says_how_objects_are_aimed_at(self) -> None:
+        two = self.panel.btn_options.text()
+        self.panel.chk_single.setChecked(True)
+        self.assertNotEqual(self.panel.btn_options.text(), two)
+        self.panel.chk_single.setChecked(False)
+        self.assertEqual(self.panel.btn_options.text(), two)
+
+    def test_an_aim_brings_the_capture_back(self) -> None:
+        self.controller.show_settings()
+        self.controller.on_aimed_main(10.0, -20.0)
+        self.assertEqual(self.panel.tab(), "capture")
 
 
 # the journey tests themselves run in their own module
-for base in (TestCalibrationJourney, TestCampaigns, TestWelcome):
+for base in (TestCalibrationJourney, TestCampaigns, TestTabs):
     for name in dir(TestJourney):
         if name.startswith("test_") and name not in base.__dict__:
             setattr(base, name, None)

@@ -33,6 +33,7 @@ from panoramax.logic.photogrammetry import (
 from panoramax.logic.data_model import BUNDLED_MODELS, load_model
 from panoramax.logic.model_layers import create_layers
 from panoramax.processing.geocode import GeocodeAlgorithm
+from panoramax.toolbelt import PlgOptionsManager
 
 
 def picture(name: str, latitude: float):
@@ -103,6 +104,10 @@ class TestJourney(unittest.TestCase):
         )
         geocoder.start()
         self.addCleanup(geocoder.stop)
+        # nothing surveyed before: one test does not bring back another's file
+        for key in ("survey_file", "survey_models", "recent_kinds"):
+            PlgOptionsManager.set_value_from_key(key, "")
+            self.addCleanup(PlgOptionsManager.set_value_from_key, key, "")
         self.controller.set_enabled(True)
         self.addCleanup(QgsProject.instance().removeAllMapLayers)
         self.addCleanup(self.controller.cleanup)

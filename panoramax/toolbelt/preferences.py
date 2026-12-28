@@ -57,7 +57,8 @@ class PlgSettingsStructure:
     heading_calibration: str = ""
     camera_height_calibration: str = ""
     lens_choices: str = ""
-    capture_folder: str = ""  # its GeoPackages are what objects go into
+    survey_file: str = ""  # GeoPackage which receives the objects
+    survey_models: str = ""  # models surveyed, by priority
     recent_kinds: str = ""  # kinds of object captured last
     terrain_altitude: bool = True
     tilt_correction: bool = True

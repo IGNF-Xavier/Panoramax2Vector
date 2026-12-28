@@ -31,11 +31,14 @@ class Kind:
     field: str
     value: object
     vertices: int
+    #: keys of the models it comes from, none for a layer of the user's own
+    models: tuple = ()
 
     @property
     def key(self) -> str:
         """Identity which lasts across projects."""
-        return f"{self.layer_name}|{self.label}"
+        model = f"{self.models[0]}|" if self.models else ""
+        return f"{model}{self.layer_name}|{self.label}"
 
     def fits(self, count: int) -> bool:
         """Whether an object of this kind can still hold that many vertices."""
@@ -86,6 +89,37 @@ def plain(text: str) -> str:
     """Without accents nor case, to search."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def merged(kinds: list, order: list) -> list:
+    """Offer once what several models know, from the first of them.
+
+    :param order: keys of the models, by priority
+    :return: (kind, keys of the other models knowing it) pairs
+    """
+    rank = {key: number for number, key in enumerate(order)}
+
+    def first(kind) -> int:
+        return min(rank.get(key, len(rank)) for key in kind.models)
+
+    best: dict = {}
+    owners: dict = {}
+    for kind in kinds:
+        if kind.models:
+            twin = (plain(kind.label), kind.vertices)
+            best[twin] = min(best.get(twin, len(rank)), first(kind))
+            owners.setdefault(twin, set()).update(kind.models)
+    found = []
+    for kind in kinds:
+        twin = (plain(kind.label), kind.vertices)
+        if not kind.models:  # the user's own layers are never hidden
+            found.append((kind, ()))
+        elif first(kind) == best[twin]:
+            others = owners[twin] - set(kind.models)
+            found.append(
+                (kind, tuple(sorted(others, key=lambda k: rank.get(k, len(rank)))))
+            )
+    return found
 
 
 def table_name(title: str, taken=()) -> str:

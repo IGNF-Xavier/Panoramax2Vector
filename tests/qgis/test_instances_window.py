@@ -1,11 +1,10 @@
-"""The instance window asks everything inside itself."""
+"""The instance browser asks everything inside its dock."""
 
 import unittest
-from unittest import mock
 
 from qgis.testing import start_app
 
-from panoramax.gui.dlg_instances import DlgInstances
+from panoramax.gui.dck_instances import InstancesDock
 from panoramax.model.instance import Instance
 
 start_app()
@@ -30,18 +29,23 @@ class Registry:
         self.known = [item for item in self.known if item.url != url]
 
 
-class TestInstancesWindow(unittest.TestCase):
+class TestInstancesDock(unittest.TestCase):
     def test_add_and_forget_without_another_window(self) -> None:
         registry = Registry()
-        window = DlgInstances(registry)
-        with mock.patch.object(window, "exec", side_effect=AssertionError):
-            window.lne_address.setText("https://bad.example")
-            window.add_instance()
-            self.assertIn("not a Panoramax", window.lbl_status.text())
-            window.lne_address.setText("https://mine.example")
-            window.add_instance()
+        dock = InstancesDock(registry)
+        window = dock.pane
+        self.assertFalse(window.isWindow())
+        chosen = []
+        window.chosen.connect(chosen.append)
+        window.lne_address.setText("https://bad.example")
+        window.add_instance()
+        self.assertIn("not a Panoramax", window.lbl_status.text())
+        window.lne_address.setText("https://mine.example")
+        window.add_instance()
         self.assertEqual(len(registry.known), 2)
         self.assertEqual(window.current_instance().url, "https://mine.example")
+        window.btn_use.click()
+        self.assertEqual([item.url for item in chosen], ["https://mine.example"])
         window.forget_instance()  # asked
         self.assertEqual(len(registry.known), 2)
         window.forget_instance()  # confirmed

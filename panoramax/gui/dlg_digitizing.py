@@ -15,31 +15,39 @@ from qgis.core import (
 )
 from qgis.gui import QgsCollapsibleGroupBox, QgsFieldComboBox, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import QCoreApplication, Qt, pyqtSignal
-from qgis.PyQt.QtGui import QBrush, QColor
+from qgis.PyQt.QtGui import QBrush, QColor, QIcon
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QMenu,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from panoramax.gui.model_dots import dot_icon
 from panoramax.gui.wdg_kinds import KindChooser
-from panoramax.logic.data_model import user_models
+from panoramax.gui.wdg_models import ModelsPage
+from panoramax.gui.wdg_settings import SettingsPage
+from panoramax.gui.wdg_survey import SurveyPage
 from panoramax.logic.digitizing import DigitizingSession, SessionState
 from panoramax.logic.photogrammetry import is_camera_height_plausible
 
 WGS84 = "EPSG:4326"
+
+#: The tabs of the panel, in order.
+TABS = ("capture", "survey", "models", "settings")
 
 #: The one action that moves the capture forward stands out.
 PRIMARY_STYLE = (
@@ -84,16 +92,14 @@ class DlgDigitizing(QWidget):
     calibrateRequested = pyqtSignal()
     calibrationApplied = pyqtSignal()
     calibrationCancelled = pyqtSignal()
-    helpRequested = pyqtSignal()
     calibrationPostponed = pyqtSignal()
-    modelsRequested = pyqtSignal()
+    tabChanged = pyqtSignal(str)  # picked by the user: see TABS
     settingsChanged = pyqtSignal()
     lensChosen = pyqtSignal(str)  # key of the model, empty for none
     lensImportRequested = pyqtSignal()
-    folderRequested = pyqtSignal()
+    surveyRequested = pyqtSignal()
     rechooseRequested = pyqtSignal()
     lensConfirmed = pyqtSignal(str)  # answer about new pictures, empty for none
-    modelRequested = pyqtSignal(str)  # bundled key, empty for a file
     suggestedViewRequested = pyqtSignal()
     saveFormRequested = pyqtSignal()
     topRequested = pyqtSignal()
@@ -105,8 +111,9 @@ class DlgDigitizing(QWidget):
         super().__init__(parent)
         self.setObjectName("PanoramaxDigitizingPanel")
         self._height_asked = False
+        self._asked = ""  # the questions waiting on the capture tab
         self._capturing = self._active = self._by_sight = False
-        self._folder = ""
+        self._summary = ""
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -114,10 +121,44 @@ class DlgDigitizing(QWidget):
     # ------------------------------------------------------------------
 
     def _build_ui(self) -> None:
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        whole = QVBoxLayout(self)
+        whole.setContentsMargins(0, 0, 0, 0)
 
-        # the panel shows either the capture controls or the form of the object
+        # shown on the other tabs while a question waits on the capture one
+        self.lbl_waiting = QLabel(
+            self.tr(
+                "A question about these pictures is waiting: "
+                "<a href='capture'>answer it</a>."
+            )
+        )
+        self.lbl_waiting.setWordWrap(True)
+        self.lbl_waiting.setStyleSheet(BANNER_STYLE_WARNING)
+        self.lbl_waiting.setVisible(False)
+        self.lbl_waiting.linkActivated.connect(self.go_to)
+        whole.addWidget(self.lbl_waiting)
+
+        # everything is a tab of the panel: never a window over QGIS
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        whole.addWidget(self.tabs)
+        capture_page = QWidget()
+        outer = QVBoxLayout(capture_page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.survey = SurveyPage(PRIMARY_STYLE)
+        self.models = ModelsPage()
+        self.settings = SettingsPage()
+        for page, title in zip(
+            (capture_page, self.survey, self.models, self.settings),
+            (self.tr("Capture"), self.tr("Survey"), self.tr("Models"),
+             self.tr("Settings")),
+        ):  # fmt: skip
+            # each tab scrolls by itself, so that the tabs stay in sight
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(page)
+            self.tabs.addTab(scroll, title)
+        self.tabs.currentChanged.connect(lambda _: self._tab_picked())
         self.capture_box = QWidget()
         outer.addWidget(self.capture_box)
         layout = QVBoxLayout(self.capture_box)
@@ -193,12 +234,6 @@ class DlgDigitizing(QWidget):
         self.lens_box.setVisible(False)
         layout.addWidget(self.lens_box)
 
-        self.btn_help = QPushButton(self.tr("Getting started and settings"))
-        self.btn_help.setFlat(True)
-        self.btn_help.setStyleSheet("QPushButton {color: #1f4e8c; text-align: left;}")
-        self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
-        layout.addWidget(self.btn_help)
-
         # -- target layer
         form = QFormLayout()
         self.form_layers = form
@@ -228,46 +263,27 @@ class DlgDigitizing(QWidget):
                 "will be opened once the geometry is complete."
             )
         )
-        # -- where the objects go: one folder, its GeoPackages and nothing else
-        self.folder_row = QWidget()
-        folder = QHBoxLayout(self.folder_row)
-        folder.setContentsMargins(0, 0, 0, 0)
-        self.lbl_folder = QLabel()
-        self.lbl_folder.setWordWrap(True)
-        folder.addWidget(self.lbl_folder, 1)
-        self.btn_add_layers = QPushButton(self.tr("Add layers..."))
-        self.btn_add_layers.setFlat(True)
-        folder.addWidget(self.btn_add_layers)
-        self.btn_change_folder = QPushButton(self.tr("Change..."))
-        self.btn_change_folder.setFlat(True)
-        self.btn_change_folder.clicked.connect(
-            lambda _=False: self.folderRequested.emit()
+        # -- what is surveyed, and the way to change it
+        self.survey_row = QWidget()
+        survey = QHBoxLayout(self.survey_row)
+        survey.setContentsMargins(0, 0, 0, 0)
+        self.lbl_survey = QLabel()
+        self.lbl_survey.setTextFormat(Qt.TextFormat.RichText)
+        self.lbl_survey.setWordWrap(True)
+        survey.addWidget(self.lbl_survey, 1)
+        self.btn_change_survey = QPushButton(self.tr("Change..."))
+        self.btn_change_survey.setFlat(True)
+        self.btn_change_survey.clicked.connect(
+            lambda _=False: self.surveyRequested.emit()
         )
-        folder.addWidget(self.btn_change_folder)
-        self.folder_row.setVisible(False)
-        form.addRow(self.folder_row)
-        # the first screen says what this is, without a window over QGIS
-        self.lbl_intro = QLabel(
-            self.tr(
-                "<b>Aim at an object, then say what it is.</b><ol>"
-                "<li>Choose the folder which receives your objects.</li>"
-                "<li>Click on a street of the map.</li>"
-                "<li>Aim at an object, name it, save.</li></ol>"
-            )
-        )
-        self.lbl_intro.setWordWrap(True)
-        layout.addWidget(self.lbl_intro)
-        self.btn_folder = QPushButton(self.tr("Choose my capture folder..."))
-        self.btn_folder.setStyleSheet(PRIMARY_STYLE)
-        self.btn_folder.setMinimumHeight(30)
-        self.btn_folder.setToolTip(
-            self.tr(
-                "Objects are captured in the GeoPackages of this folder, and only "
-                "there. An empty folder is fine: layers are created in it."
-            )
-        )
-        self.btn_folder.clicked.connect(lambda _=False: self.folderRequested.emit())
-        form.addRow(self.btn_folder)
+        survey.addWidget(self.btn_change_survey)
+        self.survey_row.setVisible(False)
+        form.addRow(self.survey_row)
+        self.btn_survey = QPushButton(self.tr("Choose what I survey..."))
+        self.btn_survey.setStyleSheet(PRIMARY_STYLE)
+        self.btn_survey.setMinimumHeight(30)
+        self.btn_survey.clicked.connect(lambda _=False: self.surveyRequested.emit())
+        form.addRow(self.btn_survey)
 
         form.addRow(self.tr("Target layer"), self.cbo_layer)
 
@@ -275,20 +291,17 @@ class DlgDigitizing(QWidget):
         self.lbl_layer_info.setWordWrap(True)
         form.addRow("", self.lbl_layer_info)
 
-        self.btn_model = QPushButton(self.tr("Create capture layers"))
-        self.btn_model.setToolTip(
-            self.tr(
-                "Create a GeoPackage with ready-to-use layers, from a data model. "
-                "On an existing file, what is missing is added and nothing removed."
-            )
-        )
-        self.model_menu = QMenu(self.btn_model)
-        self.model_menu.aboutToShow.connect(self._fill_model_menu)
-        self.btn_model.setMenu(self.model_menu)
-        self.btn_add_layers.setMenu(self.model_menu)
-        self._fill_model_menu()
-        form.addRow(self.btn_model)
         layout.addLayout(form)
+
+        # -- how objects are aimed at, set in the settings tab
+        self.btn_options = QPushButton()
+        self.btn_options.setFlat(True)
+        self.btn_options.setStyleSheet(
+            "QPushButton {color: #1f4e8c; text-align: left;}"
+        )
+        self.btn_options.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_options.clicked.connect(lambda _=False: self.go_to("settings"))
+        layout.addWidget(self.btn_options)
 
         # -- state, vertices and buttons: filled below, shown above the settings
         actions = QVBoxLayout()
@@ -304,10 +317,7 @@ class DlgDigitizing(QWidget):
         self.lbl_context.setStyleSheet("font-weight: bold;")
         context.addWidget(self.lbl_context)
 
-        # -- settings of the capture, hidden while an object is being captured
-        self.settings_box = QWidget()
-        settings = QVBoxLayout(self.settings_box)
-        settings.setContentsMargins(0, 0, 0, 0)
+        # -- the campaign itself: its height, lens and position
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
@@ -340,6 +350,15 @@ class DlgDigitizing(QWidget):
         self.lbl_height = QLabel()
         self.lbl_height.setWordWrap(True)
         form.addRow("", self.lbl_height)
+        self.btn_use_height = QPushButton(self.tr("Take it from the last vertex"))
+        self.btn_use_height.setToolTip(
+            self.tr(
+                "Take the height deduced from the last vertex located with two "
+                "aims. Only if both aims were on the object foot."
+            )
+        )
+        self.btn_use_height.setVisible(False)
+        form.addRow("", self.btn_use_height)
 
         # -- flat pictures only: a wide lens has to be modelled
         self.lens_row = QWidget()
@@ -380,9 +399,10 @@ class DlgDigitizing(QWidget):
         context.addLayout(form)
         layout.addWidget(self.context_box)
 
-        # -- everything below is optional: keep it folded away by default
+        # -- everything below is optional: it lives in the settings tab
         self.grp_options = QgsCollapsibleGroupBox(self.tr("Options"))
-        self.grp_options.setCollapsed(True)
+        self.grp_options.setSaveCollapsedState(False)
+        self.grp_options.setCollapsed(False)
         form = QFormLayout(self.grp_options)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
@@ -503,15 +523,6 @@ class DlgDigitizing(QWidget):
         )
         form.addRow(self.chk_geocode)
 
-        self.btn_use_height = QPushButton(self.tr("Use last vertex"))
-        self.btn_use_height.setToolTip(
-            self.tr(
-                "Take the height deduced from the last vertex located with two "
-                "aims. Only if both aims were on the object foot."
-            )
-        )
-        form.addRow(self.tr("Camera height"), self.btn_use_height)
-
         self.spin_heading = QDoubleSpinBox()
         self.spin_heading.setRange(-180.0, 180.0)
         self.spin_heading.setSingleStep(0.5)
@@ -555,8 +566,7 @@ class DlgDigitizing(QWidget):
         advanced_layout.addRow(
             self.tr("Shooting position accuracy"), self.spin_position
         )
-        settings.addWidget(self.grp_options)
-        layout.addWidget(self.settings_box)
+        self.settings.options_layout.addWidget(self.grp_options)
 
         # -- state banner
         self.lbl_state = QLabel()
@@ -792,9 +802,12 @@ class DlgDigitizing(QWidget):
         self.spin_camera_height.valueChanged.connect(self.settingsChanged)
         self.btn_use_height.clicked.connect(self.useHeightRequested)
         self.btn_calibrate.clicked.connect(self.calibrateRequested)
+        self.lbl_state.linkActivated.connect(self.go_to)
+        self.settings.tabRequested.connect(self.go_to)
+        for box in (self.chk_single, self.chk_third, self.chk_height):
+            box.toggled.connect(lambda _: self._show_options())
         self.btn_apply_height.clicked.connect(self.calibrationApplied)
         self.btn_stop_calibration.clicked.connect(self.calibrationCancelled)
-        self.btn_help.clicked.connect(self.helpRequested)
         self.chk_height.toggled.connect(self.cbo_height_field.setEnabled)
         self.chk_height.toggled.connect(self.settingsChanged)
         self.spin_angular.valueChanged.connect(self.settingsChanged)
@@ -802,6 +815,7 @@ class DlgDigitizing(QWidget):
         self.spin_position.valueChanged.connect(self.settingsChanged)
         self.cbo_layer.layerChanged.connect(self._on_layer_changed)
         self._on_layer_changed(self.cbo_layer.currentLayer())
+        self._show_options()
 
     # ------------------------------------------------------------------
     # Accessors
@@ -851,10 +865,11 @@ class DlgDigitizing(QWidget):
         self.lbl_context.setText(text)
         self.context_box.setVisible(bool(text) and self.chooser.isHidden())
 
-    def show_kinds(self, kinds: list, recent: list, count: int) -> None:
+    def show_kinds(self, kinds: list, recent: list, count: int, models=()) -> None:
         """Ask what the object is; a count of 0 puts the question away."""
         if count:
-            self.chooser.offer(kinds, recent, count)
+            self.show_tab("capture")
+            self.chooser.offer(kinds, recent, count, models)
         elif not self.chooser.isHidden():
             self.chooser.reset()
         self.chooser.setVisible(bool(count))
@@ -873,20 +888,18 @@ class DlgDigitizing(QWidget):
         self.btn_rechoose.setVisible(bool(chosen))
         self.btn_rechoose.setText(self.tr("{0}: change").format(chosen))
 
-    def show_folder(self, name: str) -> None:
-        """Name the capture folder, empty when none is chosen."""
-        self._folder = name
-        self.lbl_folder.setText(self.tr("Capture folder: {0}").format(name))
+    def show_summary(self, text: str) -> None:
+        """Say what is surveyed, empty when nothing receives objects."""
+        self._summary = text
+        self.lbl_survey.setText(text)
         self._arrange_layers()
 
     def _arrange_layers(self) -> None:
-        """Show what helps to get layers, and to pick one when that is needed."""
+        """Show what is surveyed, and a layer to pick when that is needed."""
         empty = self.target_layer() is None
         busy = self._capturing
-        chosen = bool(self._folder)
-        self.folder_row.setVisible(chosen and not busy)
-        self.btn_folder.setVisible(not chosen and not busy)
-        self.lbl_intro.setVisible(not chosen and not busy and empty)
+        self.survey_row.setVisible(bool(self._summary) and not busy)
+        self.btn_survey.setVisible(not self._summary and not busy)
         for widget in (self.cbo_layer, self.lbl_layer_info):
             shown = not empty and not self._by_sight
             widget.setVisible(shown)
@@ -894,17 +907,59 @@ class DlgDigitizing(QWidget):
             if label is not None:
                 label.setVisible(shown)
         self.btn_start.setVisible(not (self._active or empty or self._by_sight))
-        # once there are layers, a quiet button beside the folder adds more
-        self.btn_add_layers.setVisible(not empty)
-        self.btn_model.setVisible(not busy and (empty or not chosen))
-        self.btn_model.setFlat(not empty)
-        if not empty:
-            text = self.tr("Add layers...")
-        elif chosen:
-            text = self.tr("Create layers in this folder")
+        self.btn_options.setVisible(not busy)
+        self._show_options()
+
+    def _show_options(self) -> None:
+        """Say how objects are aimed at, the settings being on another tab."""
+        if self.single_aim():
+            parts = [self.tr("Single aim")]
+        elif self.chk_third.isChecked():
+            parts = [self.tr("Three aims")]
         else:
-            text = self.tr("Create capture layers")
-        self.btn_model.setText(text)
+            parts = [self.tr("Two aims")]
+        if self.measure_height():
+            parts.append(self.tr("height measured"))
+        self.btn_options.setText(
+            self.tr("{0} \u00b7 Change in the settings...").format(", ".join(parts))
+        )
+
+    def offer_vertex_height(self, offered: bool) -> None:
+        """Offer the camera height deduced from the last vertex."""
+        self.btn_use_height.setEnabled(offered)
+        self.btn_use_height.setVisible(offered)
+
+    def tab(self) -> str:
+        """Name of the tab on screen, one of TABS."""
+        return TABS[self.tabs.currentIndex()]
+
+    def show_tab(self, name: str) -> None:
+        """Bring a tab to the front, without reporting it as a choice made."""
+        self.tabs.blockSignals(True)
+        self.tabs.setCurrentIndex(TABS.index(name))
+        self.tabs.blockSignals(False)
+        self._show_waiting()
+
+    def go_to(self, name: str) -> None:
+        """Follow a link to another tab, as if the user had picked it."""
+        self.tabs.setCurrentIndex(TABS.index(name))
+
+    def _tab_picked(self) -> None:
+        self._show_waiting()
+        self.tabChanged.emit(self.tab())
+
+    def _show_waiting(self) -> None:
+        self.lbl_waiting.setVisible(bool(self._asked) and self.tab() != "capture")
+
+    def survey_open(self) -> bool:
+        return self.tab() == "survey"
+
+    def open_survey(self, shown: bool) -> None:
+        """Go to the choice of what is surveyed, or leave it for the capture."""
+        if shown:
+            self.show_tab("survey")
+        elif self.survey_open():
+            self.show_tab("capture")
 
     def ask_lens(self, question: str, proposed: str | None = None) -> None:
         """Ask which lens took new pictures; an empty question hides the box.
@@ -956,25 +1011,6 @@ class DlgDigitizing(QWidget):
         self.spin_camera_height.setValue(float(value))
         self.spin_camera_height.blockSignals(False)
 
-    def _fill_model_menu(self) -> None:
-        """Bundled models, then the user's own, then their management."""
-        self.model_menu.clear()
-
-        def add(label: str, key: str) -> None:
-            action = self.model_menu.addAction(label)
-            action.triggered.connect(
-                lambda _=False, key=key: self.modelRequested.emit(key)
-            )
-
-        add(self.tr("Street furniture..."), "mobilier")
-        add(self.tr("PCRS 2.0 (street base map)..."), "pcrs")
-        for name, path in user_models():
-            add(f"{name}...", str(path))
-        self.model_menu.addSeparator()
-        add(self.tr("From a model file..."), "")
-        manage = self.model_menu.addAction(self.tr("Import or edit models..."))
-        manage.triggered.connect(lambda _=False: self.modelsRequested.emit())
-
     def ask_calibration(self, question: str) -> None:
         """Ask to calibrate for new pictures; an empty question hides the box."""
         self.lbl_campaign.setText(question)
@@ -988,6 +1024,30 @@ class DlgDigitizing(QWidget):
         self.campaign_box.setVisible(shown)
         # the question says it already
         self.lbl_height.setVisible(not shown)
+        self._signal_question()
+
+    def _signal_question(self) -> None:
+        """A question waits on the capture tab: mark it, bring it up when new.
+
+        Only settings and the list of models give way: an edit of a model and
+        the choice of what is surveyed keep their tab, under the mark.
+        """
+        asked = "".join(
+            label.text()
+            for box, label in (
+                (self.lens_box, self.lbl_lens_question),
+                (self.campaign_box, self.lbl_campaign),
+            )
+            if not box.isHidden()
+        )
+        self.tabs.setTabIcon(0, dot_icon(["#fb8c00"]) if asked else QIcon())
+        new, self._asked = asked and asked != self._asked, asked
+        if new and (
+            self.tab() == "settings"
+            or (self.tab() == "models" and self.models.editor() is None)
+        ):
+            self.show_tab("capture")
+        self._show_waiting()
 
     def set_height_status(self, text: str, level: str = "info") -> None:
         """Say where the camera height comes from."""
@@ -1025,6 +1085,7 @@ class DlgDigitizing(QWidget):
     def show_calibration(
         self, steps: str, measures: str, can_apply: bool, can_add: bool = False
     ) -> None:
+        self.show_tab("capture")
         self.capture_box.setVisible(False)
         self.calibration_box.setVisible(True)
         self.lbl_steps.setText(steps)
@@ -1034,7 +1095,7 @@ class DlgDigitizing(QWidget):
 
     def hide_calibration(self) -> None:
         self.calibration_box.setVisible(False)
-        self.capture_box.setVisible(not self.form_box.isVisibleTo(self))
+        self.capture_box.setVisible(self.form_box.isHidden())
 
     def calibration_width(self) -> float:
         return self.spin_width.value()
@@ -1080,6 +1141,7 @@ class DlgDigitizing(QWidget):
         self.btn_top.setVisible(height)
         self.lbl_form_error.setVisible(False)
         self.form_holder.addWidget(form)
+        self.show_tab("capture")
         self.capture_box.setVisible(False)
         self.form_box.setVisible(True)
 
@@ -1197,15 +1259,13 @@ class DlgDigitizing(QWidget):
         self.cbo_layer.setEnabled(not busy)
         self.chk_height.setEnabled(not busy)
         self.chk_third.setEnabled(not busy)
-        self.settings_box.setVisible(not busy)
-        self.btn_help.setVisible(not busy)
         self._capturing = busy
         self._active = active
         self.btn_cancel.setText(
             self.tr("Abort") if busy else self.tr("Stop capturing")
         )
         last = session.last_vertex
-        self.btn_use_height.setEnabled(
+        self.offer_vertex_height(
             last is not None
             and len(last.sightings) > 1
             and last.camera_height is not None

@@ -22,11 +22,11 @@ from panoramax.__about__ import (
     __title__,
     __uri_homepage__,
 )
+from panoramax.gui.dck_instances import InstancesDock
 from panoramax.gui.picture_links import PictureLinks
 from panoramax.gui.digitizing_controller import DigitizingController
 from panoramax.gui.dlg_authentication import AuthenticationDialog
 from panoramax.gui.dlg_digitizing import DlgDigitizing
-from panoramax.gui.dlg_instances import DlgInstances
 from panoramax.gui.dlg_second_view import DlgSecondView
 from panoramax.gui.dlg_settings import PlgOptionsFactory
 from panoramax.gui.panoramax_map_tool import PanoramaxMapTool
@@ -86,6 +86,7 @@ class PluginPanoramaxPlugin:
         self.cbx_instance = None
         self.action_instances = None
         self.action_instance_widget = None
+        self.instances_dock = None
 
     def initGui(self):
         """Set up plugin UI elements."""
@@ -122,8 +123,9 @@ class PluginPanoramaxPlugin:
             self.tr("Help"),
             self.iface.mainWindow(),
         )
+        # the documentation: the preferences window would be a modal one
         self.action_help.triggered.connect(
-            lambda: self.iface.showOptionsDialog(currentPage=f"mOptionsPage{__title__}")
+            lambda: QDesktopServices.openUrl(QUrl(__uri_homepage__))
         )
         # map tool
         self.map_tool = PanoramaxMapTool(self.iface.mapCanvas(), self.iface)
@@ -133,6 +135,9 @@ class PluginPanoramaxPlugin:
         # Digitize objects seen in the pictures
         # both live inside the picture viewer, as panes of a single panel
         self.dlg_digitizing = DlgDigitizing()
+        self.dlg_digitizing.settings.instancesRequested.connect(
+            self.display_dlg_instances
+        )
         self.dlg_second_view = DlgSecondView()
         self.map_tool.dlg_image_viewer.embed_digitizing(
             panel=self.dlg_digitizing, second_view=self.dlg_second_view
@@ -190,9 +195,7 @@ class PluginPanoramaxPlugin:
         self.action_welcome = QAction(
             self.tr("Getting started..."), self.iface.mainWindow()
         )
-        self.action_welcome.triggered.connect(
-            lambda: self.digitizing_controller.show_welcome()
-        )
+        self.action_welcome.triggered.connect(self.show_getting_started)
         self.iface.addPluginToMenu(__title__, self.action_welcome)
         self.iface.addPluginToMenu(__title__, self.action_instances)
         self.iface.addPluginToMenu(__title__, self.action_help)
@@ -281,6 +284,10 @@ class PluginPanoramaxPlugin:
 
     def unload(self):
         """Cleans up when plugin is disabled/uninstalled."""
+        if self.instances_dock is not None:
+            self.iface.removeDockWidget(self.instances_dock)
+            self.instances_dock.deleteLater()
+            self.instances_dock = None
         self.picture_links.unregister()
         if self.translator:
             QCoreApplication.removeTranslator(self.translator)
@@ -365,18 +372,36 @@ class PluginPanoramaxPlugin:
         self.apply_instance(url, self.cbx_instance.itemText(index))
 
     def display_dlg_instances(self) -> None:
-        """Open the instance browser."""
-        settings = PlgOptionsManager().get_plg_settings()
-        dialog = DlgInstances(
-            registry=self.instance_registry,
-            current_url=settings.instance_url,
-            parent=self.iface.mainWindow(),
-        )
-        if dialog.exec() and dialog.selected_instance is not None:
-            instance = dialog.selected_instance
-            self.apply_instance(instance.url, instance.display_name)
+        """Show the instance browser, docked in QGIS."""
+        url = PlgOptionsManager().get_plg_settings().instance_url
+        if self.instances_dock is None:
+            self.instances_dock = InstancesDock(
+                registry=self.instance_registry,
+                current_url=url,
+                parent=self.iface.mainWindow(),
+            )
+            self.instances_dock.pane.chosen.connect(self.on_instance_chosen)
+            # an instance added or forgotten there shows in the toolbar
+            self.instances_dock.visibilityChanged.connect(
+                lambda _: self.populate_instance_combo()
+            )
+            self.iface.addDockWidget(
+                Qt.DockWidgetArea.RightDockWidgetArea, self.instances_dock
+            )
         else:
-            self.populate_instance_combo()
+            self.instances_dock.pane.set_current(url)
+        self.instances_dock.show()
+        self.instances_dock.raise_()
+
+    def on_instance_chosen(self, instance) -> None:
+        self.instances_dock.hide()
+        self.apply_instance(instance.url, instance.display_name)
+
+    def show_getting_started(self) -> None:
+        """Open the capture panel on its settings tab."""
+        self.action_digitize.setChecked(True)
+        self.toggle_digitizing(True)
+        self.digitizing_controller.show_settings()
 
     def apply_instance(self, url: str, name: str) -> None:
         """Persist the selected instance and reload everything that depends on it.
@@ -395,6 +420,8 @@ class PluginPanoramaxPlugin:
         settings_manager.set_value_from_key("instance_url", url)
         settings_manager.set_value_from_key("instance_name", name)
         self.populate_instance_combo()
+        if self.dlg_digitizing is not None:
+            self.dlg_digitizing.settings.refresh()
 
         if url != previous:
             # picture identifiers are instance specific: a capture in progress
