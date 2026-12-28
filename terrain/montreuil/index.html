@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hauteurs à vérifier : Montreuil</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1b2430;--soft:#5b6675;--blue:#1f4e8c;--line:#dde3ea}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--soft:#9aa7b6;--blue:#8fbaf0;--line:#2c3643}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:22px;color:var(--blue);margin:4px 0 8px}
+h2{font-size:17px;margin:28px 0 10px;color:var(--blue)}
+h3{font-size:16px;margin:0 0 10px}
+h3 span{display:inline-block;min-width:26px;text-align:center;border-radius:13px;background:var(--blue);color:var(--card);margin-right:6px}
+article,.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
+img{display:block;width:100%;height:auto;border-radius:8px}
+.what{margin:10px 0}
+.what em{color:var(--soft)}
+.values{display:flex;gap:12px;margin-bottom:10px}
+.values div{flex:1;min-width:0}
+small{display:block;color:var(--soft)}
+strong{font-size:24px}
+.alt{color:var(--soft);font-weight:500}
+label{display:block;color:var(--soft);font-size:14px}
+input{width:100%;font-size:22px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus{border-color:var(--blue);outline:none}
+.gap{margin:8px 0;min-height:1.45em}
+.links{display:flex;gap:18px;margin:6px 0 0}
+a{color:var(--blue)}
+button{width:100%;font-size:16px;padding:12px;border:0;border-radius:8px;background:var(--blue);color:var(--card)}
+textarea{width:100%;margin-top:8px;font:13px monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+</style>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<main>
+<h1>Montreuil, boulevard Rouget de Lisle</h1>
+<div class="box">
+<p>Mesure du <strong style="font-size:inherit">repère bleu au repère jaune</strong>, à la verticale. Tape la valeur : l'écart s'affiche.</p>
+<p><em>Extension</em> : calcul avec le terrain LiDAR HD. Attends-toi à ± 10 %. Quelques objets ont pu changer depuis la prise de vue.</p>
+<p>Hauteur de caméra déduite d'un passage piéton : <strong style="font-size:inherit">1,70 m</strong>. Les positions des objets sont données à 4 m près.</p>
+<p id="summary" aria-live="polite"></p>
+</div>
+<h2>Vers le 28 Rue Victor Hugo</h2>
+<article data-id="mtr01" data-calc="1.290" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>1</span> Conteneur à déchets enterré</h3>
+<img src="o_mtr01.jpg" alt="Conteneur à déchets enterré : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la borne de dépôt <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,29 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,38 m</strong></div>
+</div>
+<label for="m_mtr01">Mesuré au mètre (m)</label>
+<input id="m_mtr01" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,29">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860483&mlon=2.439521#map=20/48.860483/2.439521">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=3127fa10-35f9-4547-ab24-e5c861f25eb9">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr02" data-calc="0.990" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>2</span> Conteneur à déchets enterré</h3>
+<img src="o_mtr02.jpg" alt="Conteneur à déchets enterré : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la borne de dépôt <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,99 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,08 m</strong></div>
+</div>
+<label for="m_mtr02">Mesuré au mètre (m)</label>
+<input id="m_mtr02" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,99">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860492&mlon=2.439531#map=20/48.860492/2.439531">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=3127fa10-35f9-4547-ab24-e5c861f25eb9">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr03" data-calc="1.030" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>3</span> Conteneur à déchets enterré</h3>
+<img src="o_mtr03.jpg" alt="Conteneur à déchets enterré : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la borne de dépôt <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,03 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,11 m</strong></div>
+</div>
+<label for="m_mtr03">Mesuré au mètre (m)</label>
+<input id="m_mtr03" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,03">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860501&mlon=2.439551#map=20/48.860501/2.439551">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=3127fa10-35f9-4547-ab24-e5c861f25eb9">Photo du 11/08/2026</a></p>
+</article><h2>Vers le 2 Rue Mériel</h2>
+<article data-id="mtr04" data-calc="1.110" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>4</span> Potelet</h3>
+<img src="o_mtr04.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,11 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,24 m</strong></div>
+</div>
+<label for="m_mtr04">Mesuré au mètre (m)</label>
+<input id="m_mtr04" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,11">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860457&mlon=2.439459#map=20/48.860457/2.439459">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=f69e7d13-8c0b-42d2-8300-82f5febaf41c">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr05" data-calc="3.020" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>5</span> Panneau d'information</h3>
+<img src="o_mtr05.jpg" alt="Panneau d'information : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du panneau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>3,02 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">3,29 m</strong></div>
+</div>
+<label for="m_mtr05">Mesuré au mètre (m)</label>
+<input id="m_mtr05" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 3,02">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860468&mlon=2.439495#map=20/48.860468/2.439495">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=f69e7d13-8c0b-42d2-8300-82f5febaf41c">Photo du 11/08/2026</a></p>
+</article><h2>Vers le 32 Boulevard Rouget de Lisle</h2>
+<article data-id="mtr06" data-calc="3.270" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>6</span> Panneau d'information</h3>
+<img src="o_mtr06.jpg" alt="Panneau d'information : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du panneau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>3,27 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">3,36 m</strong></div>
+</div>
+<label for="m_mtr06">Mesuré au mètre (m)</label>
+<input id="m_mtr06" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 3,27">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860341&mlon=2.439354#map=20/48.860341/2.439354">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=cc618223-1653-4e6b-9aa8-0210187f72a3">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr07" data-calc="0.910" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>7</span> Corbeille</h3>
+<img src="o_mtr07.jpg" alt="Corbeille : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la corbeille <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,91 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,96 m</strong></div>
+</div>
+<label for="m_mtr07">Mesuré au mètre (m)</label>
+<input id="m_mtr07" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,91">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860358&mlon=2.439336#map=20/48.860358/2.439336">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=cc618223-1653-4e6b-9aa8-0210187f72a3">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr08" data-calc="2.890" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>8</span> Panneau de signalisation</h3>
+<img src="o_mtr08.jpg" alt="Panneau de signalisation : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du panneau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>2,89 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">3,03 m</strong></div>
+</div>
+<label for="m_mtr08">Mesuré au mètre (m)</label>
+<input id="m_mtr08" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 2,89">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860359&mlon=2.439381#map=20/48.860359/2.439381">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=cc618223-1653-4e6b-9aa8-0210187f72a3">Photo du 11/08/2026</a></p>
+</article><h2>Vers le 29 Boulevard Rouget de Lisle</h2>
+<article data-id="mtr09" data-calc="2.700" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>9</span> Abri voyageurs</h3>
+<img src="o_mtr09.jpg" alt="Abri voyageurs : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus du toit de l'abri <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>2,70 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">2,80 m</strong></div>
+</div>
+<label for="m_mtr09">Mesuré au mètre (m)</label>
+<input id="m_mtr09" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 2,70">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859985&mlon=2.438888#map=20/48.859985/2.438888">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=643fb953-c95f-4b5b-9299-41d629e4e744">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr10" data-calc="0.970" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>10</span> Corbeille</h3>
+<img src="o_mtr10.jpg" alt="Corbeille : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la corbeille <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,97 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,97 m</strong></div>
+</div>
+<label for="m_mtr10">Mesuré au mètre (m)</label>
+<input id="m_mtr10" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,97">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860012&mlon=2.438935#map=20/48.860012/2.438935">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=643fb953-c95f-4b5b-9299-41d629e4e744">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr11" data-calc="3.430" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>11</span> Panneau d'information</h3>
+<img src="o_mtr11.jpg" alt="Panneau d'information : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du panneau <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>3,43 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">3,48 m</strong></div>
+</div>
+<label for="m_mtr11">Mesuré au mètre (m)</label>
+<input id="m_mtr11" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 3,43">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.860054&mlon=2.438994#map=20/48.860054/2.438994">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=643fb953-c95f-4b5b-9299-41d629e4e744">Photo du 11/08/2026</a></p>
+</article><h2>Vers le 50 Boulevard Rouget de Lisle</h2>
+<article data-id="mtr12" data-calc="1.060" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>12</span> Potelet</h3>
+<img src="o_mtr12.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Potelet penché : hauteur verticale du sommet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,06 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,09 m</strong></div>
+</div>
+<label for="m_mtr12">Mesuré au mètre (m)</label>
+<input id="m_mtr12" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,06">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859426&mlon=2.438140#map=20/48.859426/2.438140">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr13" data-calc="0.940" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>13</span> Corbeille</h3>
+<img src="o_mtr13.jpg" alt="Corbeille : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la corbeille <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,94 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,97 m</strong></div>
+</div>
+<label for="m_mtr13">Mesuré au mètre (m)</label>
+<input id="m_mtr13" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,94">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859432&mlon=2.438209#map=20/48.859432/2.438209">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr14" data-calc="1.090" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>14</span> Potelet</h3>
+<img src="o_mtr14.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,09 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,12 m</strong></div>
+</div>
+<label for="m_mtr14">Mesuré au mètre (m)</label>
+<input id="m_mtr14" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,09">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859442&mlon=2.438242#map=20/48.859442/2.438242">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr15" data-calc="1.110" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>15</span> Potelet</h3>
+<img src="o_mtr15.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>1,11 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">1,14 m</strong></div>
+</div>
+<label for="m_mtr15">Mesuré au mètre (m)</label>
+<input id="m_mtr15" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1,11">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.859450&mlon=2.438253#map=20/48.859450/2.438253">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=0c3a53bc-2e1a-4fac-934a-5d4a142ab89e">Photo du 11/08/2026</a></p>
+</article><h2>Vers le 58 Boulevard Rouget de Lisle</h2>
+<article data-id="mtr16" data-calc="0.830" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>16</span> Potelet</h3>
+<img src="o_mtr16.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,83 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,80 m</strong></div>
+</div>
+<label for="m_mtr16">Mesuré au mètre (m)</label>
+<input id="m_mtr16" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,83">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858930&mlon=2.437618#map=20/48.858930/2.437618">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr17" data-calc="0.850" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>17</span> Potelet</h3>
+<img src="o_mtr17.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,85 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,83 m</strong></div>
+</div>
+<label for="m_mtr17">Mesuré au mètre (m)</label>
+<input id="m_mtr17" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,85">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858938&mlon=2.437635#map=20/48.858938/2.437635">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr18" data-calc="0.770" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>18</span> Banc</h3>
+<img src="o_mtr18.jpg" alt="Banc : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du banc <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,77 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,77 m</strong></div>
+</div>
+<label for="m_mtr18">Mesuré au mètre (m)</label>
+<input id="m_mtr18" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,77">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858951&mlon=2.437625#map=20/48.858951/2.437625">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr19" data-calc="0.840" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>19</span> Potelet</h3>
+<img src="o_mtr19.jpg" alt="Potelet : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au sommet du potelet <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,84 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,82 m</strong></div>
+</div>
+<label for="m_mtr19">Mesuré au mètre (m)</label>
+<input id="m_mtr19" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,84">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858946&mlon=2.437653#map=20/48.858946/2.437653">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
+</article>
+<article data-id="mtr20" data-calc="0.930" data-cam="1.7" data-camp="2026-08-11">
+<h3><span>20</span> Corbeille</h3>
+<img src="o_mtr20.jpg" alt="Corbeille : repère bleu au pied, repère jaune en haut" loading="lazy">
+<p class="what">Du sol au dessus de la corbeille <em>(bleu → jaune)</em></p>
+<div class="values">
+<div><small>Extension</small><strong>0,93 m</strong></div>
+<div><small>Sol supposé plat</small><strong class="alt">0,93 m</strong></div>
+</div>
+<label for="m_mtr20">Mesuré au mètre (m)</label>
+<input id="m_mtr20" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 0,93">
+<p class="gap" aria-live="polite"></p>
+<p class="links"><a href="https://www.openstreetmap.org/?mlat=48.858965&mlon=2.437655#map=20/48.858965/2.437655">Sur la carte</a>
+<a href="https://explore.panoramax.fr?pic=4bd365f4-5e24-4577-a6e5-a2d5927359c2">Photo du 11/08/2026</a></p>
+</article>
+<div class="box">
+<button type="button" id="copy">Copier mes mesures</button>
+<textarea id="dump" rows="6" readonly hidden></textarea>
+</div>
+<p><a href="fiche_hauteurs.pdf">Version PDF à imprimer</a></p>
+<p><small>Photos : Panoramax, nassigny, licence etalab-2.0. Terrain : IGN, Géoplateforme. Carte : OpenStreetMap.</small></p>
+</main>
+<script>
+const KEY = "fiche-hauteurs-montreuil";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const fr = (v) => v.toFixed(2).replace(".", ",");
+const num = (t) => { const v = parseFloat(String(t).replace(",", ".")); return v > 0 && v < 20 ? v : null; };
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
+function update() {
+  const camps = {};
+  document.querySelectorAll("article[data-id]").forEach((card) => {
+    const value = num(card.querySelector("input").value);
+    const out = card.querySelector(".gap");
+    if (value === null) { out.textContent = ""; return; }
+    const calc = +card.dataset.calc, cam = +card.dataset.cam, gap = calc - value;
+    const implied = cam * value / calc;
+    out.textContent = "Écart : " + (gap > 0 ? "+" : "") + fr(gap) + " m (" + Math.round(100 * gap / value) + " %). Caméra qui l'expliquerait : " + fr(implied) + " m.";
+    (camps[card.dataset.camp.slice(0, 4)] ||= []).push(implied);
+  });
+  document.getElementById("summary").textContent = Object.entries(camps)
+    .map(([year, a]) => "D'après " + a.length + (a.length > 1 ? " mesures" : " mesure") + ", caméra " + year + " : " + fr(median(a)) + " m.").join(" ");
+}
+document.querySelectorAll("input").forEach((input) => {
+  if (saved[input.id]) input.value = saved[input.id];
+  input.addEventListener("input", () => {
+    saved[input.id] = input.value;
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    update();
+  });
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const lines = [...document.querySelectorAll("article")].map((card, i) => {
+    const input = card.querySelector("input");
+    return input.id.slice(2) + " ; calculé " + (card.dataset.calc ? fr(+card.dataset.calc) : "-") + " ; mesuré " + (input.value || "-");
+  });
+  const dump = document.getElementById("dump");
+  dump.value = lines.join("\n");
+  dump.hidden = false;
+  try { await navigator.clipboard.writeText(dump.value); document.getElementById("copy").textContent = "Copié"; }
+  catch (e) { dump.select(); }
+});
+update();
+</script>
+</body>
+</html>
