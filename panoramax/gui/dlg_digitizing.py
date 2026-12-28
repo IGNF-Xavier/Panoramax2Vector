@@ -34,6 +34,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax.gui.wdg_kinds import KindChooser
 from panoramax.logic.data_model import user_models
 from panoramax.logic.digitizing import DigitizingSession, SessionState
 from panoramax.logic.photogrammetry import is_camera_height_plausible
@@ -87,6 +88,11 @@ class DlgDigitizing(QWidget):
     calibrationPostponed = pyqtSignal()
     modelsRequested = pyqtSignal()
     settingsChanged = pyqtSignal()
+    lensChosen = pyqtSignal(str)  # key of the model, empty for none
+    lensImportRequested = pyqtSignal()
+    folderRequested = pyqtSignal()
+    rechooseRequested = pyqtSignal()
+    lensConfirmed = pyqtSignal(str)  # answer about new pictures, empty for none
     modelRequested = pyqtSignal(str)  # bundled key, empty for a file
     suggestedViewRequested = pyqtSignal()
     saveFormRequested = pyqtSignal()
@@ -98,6 +104,9 @@ class DlgDigitizing(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("PanoramaxDigitizingPanel")
+        self._height_asked = False
+        self._capturing = self._active = self._by_sight = False
+        self._folder = ""
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -114,6 +123,17 @@ class DlgDigitizing(QWidget):
         layout = QVBoxLayout(self.capture_box)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
+
+        # -- what the object aimed at is, chosen among everything
+        self.chooser = KindChooser()
+        self.chooser.setVisible(False)
+        layout.addWidget(self.chooser)
+        self.btn_rechoose = QPushButton()
+        self.btn_rechoose.setVisible(False)
+        self.btn_rechoose.clicked.connect(
+            lambda _=False: self.rechooseRequested.emit()
+        )
+        layout.addWidget(self.btn_rechoose)
 
         # -- asked when the pictures of a new campaign come on screen
         self.campaign_box = QWidget()
@@ -139,6 +159,40 @@ class DlgDigitizing(QWidget):
         self.campaign_box.setVisible(False)
         layout.addWidget(self.campaign_box)
 
+        # -- asked when flat pictures of a new campaign carry no lens model
+        self.lens_box = QWidget()
+        self.lens_box.setObjectName("lens")
+        self.lens_box.setStyleSheet(
+            "QWidget#lens {background: #fff3e0; border: 1px solid #fb8c00;"
+            " border-radius: 4px;}"
+        )
+        self.lens_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        question = QVBoxLayout(self.lens_box)
+        self.lbl_lens_question = QLabel()
+        self.lbl_lens_question.setWordWrap(True)
+        self.lbl_lens_question.setStyleSheet("QLabel {color: #6d3200;}")
+        question.addWidget(self.lbl_lens_question)
+        answers = QHBoxLayout()
+        self._proposed_lens = ""
+        self.btn_lens_use = QPushButton(self.tr("Use this model"))
+        self.btn_lens_use.clicked.connect(
+            lambda _=False: self.lensConfirmed.emit(self._proposed_lens)
+        )
+        self.btn_lens_import = QPushButton(self.tr("Import..."))
+        self.btn_lens_import.clicked.connect(
+            lambda _=False: self.lensImportRequested.emit()
+        )
+        self.btn_lens_none = QPushButton(self.tr("No correction"))
+        self.btn_lens_none.clicked.connect(
+            lambda _=False: self.lensConfirmed.emit("")
+        )
+        answers.addWidget(self.btn_lens_use, 1)
+        answers.addWidget(self.btn_lens_import)
+        answers.addWidget(self.btn_lens_none)
+        question.addLayout(answers)
+        self.lens_box.setVisible(False)
+        layout.addWidget(self.lens_box)
+
         self.btn_help = QPushButton(self.tr("Getting started and settings"))
         self.btn_help.setFlat(True)
         self.btn_help.setStyleSheet("QPushButton {color: #1f4e8c; text-align: left;}")
@@ -147,6 +201,7 @@ class DlgDigitizing(QWidget):
 
         # -- target layer
         form = QFormLayout()
+        self.form_layers = form
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         self.cbo_layer = QgsMapLayerComboBox()
         if hasattr(Qgis, "LayerFilter"):
@@ -173,6 +228,47 @@ class DlgDigitizing(QWidget):
                 "will be opened once the geometry is complete."
             )
         )
+        # -- where the objects go: one folder, its GeoPackages and nothing else
+        self.folder_row = QWidget()
+        folder = QHBoxLayout(self.folder_row)
+        folder.setContentsMargins(0, 0, 0, 0)
+        self.lbl_folder = QLabel()
+        self.lbl_folder.setWordWrap(True)
+        folder.addWidget(self.lbl_folder, 1)
+        self.btn_add_layers = QPushButton(self.tr("Add layers..."))
+        self.btn_add_layers.setFlat(True)
+        folder.addWidget(self.btn_add_layers)
+        self.btn_change_folder = QPushButton(self.tr("Change..."))
+        self.btn_change_folder.setFlat(True)
+        self.btn_change_folder.clicked.connect(
+            lambda _=False: self.folderRequested.emit()
+        )
+        folder.addWidget(self.btn_change_folder)
+        self.folder_row.setVisible(False)
+        form.addRow(self.folder_row)
+        # the first screen says what this is, without a window over QGIS
+        self.lbl_intro = QLabel(
+            self.tr(
+                "<b>Aim at an object, then say what it is.</b><ol>"
+                "<li>Choose the folder which receives your objects.</li>"
+                "<li>Click on a street of the map.</li>"
+                "<li>Aim at an object, name it, save.</li></ol>"
+            )
+        )
+        self.lbl_intro.setWordWrap(True)
+        layout.addWidget(self.lbl_intro)
+        self.btn_folder = QPushButton(self.tr("Choose my capture folder..."))
+        self.btn_folder.setStyleSheet(PRIMARY_STYLE)
+        self.btn_folder.setMinimumHeight(30)
+        self.btn_folder.setToolTip(
+            self.tr(
+                "Objects are captured in the GeoPackages of this folder, and only "
+                "there. An empty folder is fine: layers are created in it."
+            )
+        )
+        self.btn_folder.clicked.connect(lambda _=False: self.folderRequested.emit())
+        form.addRow(self.btn_folder)
+
         form.addRow(self.tr("Target layer"), self.cbo_layer)
 
         self.lbl_layer_info = QLabel()
@@ -189,27 +285,31 @@ class DlgDigitizing(QWidget):
         self.model_menu = QMenu(self.btn_model)
         self.model_menu.aboutToShow.connect(self._fill_model_menu)
         self.btn_model.setMenu(self.model_menu)
+        self.btn_add_layers.setMenu(self.model_menu)
         self._fill_model_menu()
         form.addRow(self.btn_model)
+        layout.addLayout(form)
 
-        self.chk_single = QCheckBox(self.tr("Single aim (object foot on the ground)"))
-        self.chk_single.setToolTip(
-            self.tr(
-                "Locate a point from one aim at the foot of the object, using "
-                "the camera height and the terrain model. Reliable for close "
-                "objects only."
-            )
-        )
-        form.addRow(self.chk_single)
-        self.chk_pair = QCheckBox(self.tr("Next picture alongside"))
-        self.chk_pair.setChecked(True)
-        self.chk_pair.setToolTip(
-            self.tr(
-                "Show two consecutive pictures of the sequence. The arrows move "
-                "both by one, and each keeps the aims taken in it."
-            )
-        )
-        form.addRow(self.chk_pair)
+        # -- state, vertices and buttons: filled below, shown above the settings
+        actions = QVBoxLayout()
+        layout.addLayout(actions)
+
+        # -- the campaign of the picture on screen: what depends on it
+        self.context_box = QWidget()
+        self.context_box.setVisible(False)
+        context = QVBoxLayout(self.context_box)
+        context.setContentsMargins(0, 0, 0, 0)
+        self.lbl_context = QLabel()
+        self.lbl_context.setWordWrap(True)
+        self.lbl_context.setStyleSheet("font-weight: bold;")
+        context.addWidget(self.lbl_context)
+
+        # -- settings of the capture, hidden while an object is being captured
+        self.settings_box = QWidget()
+        settings = QVBoxLayout(self.settings_box)
+        settings.setContentsMargins(0, 0, 0, 0)
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
         # the height is a proposal: always in sight, and free to be replaced
         height_row = QHBoxLayout()
@@ -240,11 +340,45 @@ class DlgDigitizing(QWidget):
         self.lbl_height = QLabel()
         self.lbl_height.setWordWrap(True)
         form.addRow("", self.lbl_height)
+
+        # -- flat pictures only: a wide lens has to be modelled
+        self.lens_row = QWidget()
+        lens_row = QHBoxLayout(self.lens_row)
+        lens_row.setContentsMargins(0, 0, 0, 0)
+        self.cbo_lens = QComboBox()
+        self.cbo_lens.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.cbo_lens.setMinimumContentsLength(18)
+        self.cbo_lens.setToolTip(
+            self.tr(
+                "Flat picture: a wide lens does not draw like a pinhole. Without the "
+                "right model, aims away from the centre are wrong by several degrees."
+            )
+        )
+        self.cbo_lens.activated.connect(
+            self._on_lens_activated
+        )
+        lens_row.addWidget(self.cbo_lens, 1)
+        self.btn_import_lens = QPushButton(self.tr("Import..."))
+        self.btn_import_lens.setToolTip(
+            self.tr("Add the lens model of your camera, a JSON file.")
+        )
+        self.btn_import_lens.clicked.connect(self.lensImportRequested)
+        lens_row.addWidget(self.btn_import_lens)
+        self.lbl_lens = QLabel(self.tr("Lens"))
+        form.addRow(self.lbl_lens, self.lens_row)
+        self.set_lenses(None)
+
+        self.lbl_position = QLabel()
+        self.lbl_position.setWordWrap(True)
+        form.addRow(self.tr("Shot position"), self.lbl_position)
         self.btn_restore_height = QPushButton()
         self.btn_restore_height.setVisible(False)
         self.btn_restore_height.clicked.connect(self.restoreHeightRequested)
         form.addRow("", self.btn_restore_height)
-        layout.addLayout(form)
+        context.addLayout(form)
+        layout.addWidget(self.context_box)
 
         # -- everything below is optional: keep it folded away by default
         self.grp_options = QgsCollapsibleGroupBox(self.tr("Options"))
@@ -252,6 +386,24 @@ class DlgDigitizing(QWidget):
         form = QFormLayout(self.grp_options)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
+        self.chk_single = QCheckBox(self.tr("Single aim (object foot on the ground)"))
+        self.chk_single.setToolTip(
+            self.tr(
+                "Locate a point from one aim at the foot of the object, using "
+                "the camera height and the terrain model. Reliable for close "
+                "objects only."
+            )
+        )
+        form.addRow(self.chk_single)
+        self.chk_pair = QCheckBox(self.tr("Next picture alongside"))
+        self.chk_pair.setChecked(True)
+        self.chk_pair.setToolTip(
+            self.tr(
+                "Show two consecutive pictures of the sequence. The arrows move "
+                "both by one, and each keeps the aims taken in it."
+            )
+        )
+        form.addRow(self.chk_pair)
         self.chk_height = QCheckBox(self.tr("Measure height (extra aim at the top)"))
         self.chk_height.setToolTip(
             self.tr(
@@ -338,13 +490,15 @@ class DlgDigitizing(QWidget):
         )
         form.addRow(self.chk_autosave)
 
-        self.chk_geocode = QCheckBox(self.tr("Address and municipality (IGN)"))
+        self.chk_geocode = QCheckBox(self.tr("Address and municipality"))
         self.chk_geocode.setChecked(True)
         self.chk_geocode.setToolTip(
             self.tr(
                 "Fill the address, postcode, INSEE code and municipality fields of "
-                "the layer from the Géoplateforme reverse geocoder. The position of "
-                "the object is sent to data.geopf.fr."
+                "the layer: the address of the cadastral parcel from the "
+                "Géoplateforme, OpenStreetMap outside France. The position of the "
+                "object is sent to data.geopf.fr, and outside France to "
+                "nominatim.openstreetmap.org."
             )
         )
         form.addRow(self.chk_geocode)
@@ -393,18 +547,23 @@ class DlgDigitizing(QWidget):
         self.spin_position.setValue(4.0)
         self.spin_position.setSuffix(" m")
         self.spin_position.setToolTip(
-            self.tr("Planimetric accuracy of the shooting positions (GNSS).")
+            self.tr(
+                "Planimetric accuracy assumed for the shooting positions, when a "
+                "picture does not publish its own."
+            )
         )
         advanced_layout.addRow(
             self.tr("Shooting position accuracy"), self.spin_position
         )
-        layout.addWidget(self.grp_options)
+        settings.addWidget(self.grp_options)
+        layout.addWidget(self.settings_box)
 
         # -- state banner
         self.lbl_state = QLabel()
         self.lbl_state.setWordWrap(True)
         self.lbl_state.setStyleSheet(BANNER_STYLE_INFO)
-        layout.addWidget(self.lbl_state)
+        self.lbl_state.setVisible(False)  # until there is something to say
+        actions.addWidget(self.lbl_state)
 
         # -- vertices table
         self.tbl_vertices = QTableWidget(0, 6)
@@ -427,7 +586,7 @@ class DlgDigitizing(QWidget):
             QHeaderView.ResizeMode.ResizeToContents
         )
         self.tbl_vertices.setMaximumHeight(90)
-        layout.addWidget(self.tbl_vertices)
+        actions.addWidget(self.tbl_vertices)
 
         # -- buttons
         buttons = QGridLayout()
@@ -482,7 +641,7 @@ class DlgDigitizing(QWidget):
         buttons.addWidget(self.btn_pin, 5, 0, 1, 2)
         buttons.addWidget(self.btn_unpin, 5, 0, 1, 2)
         self.btn_unpin.setVisible(False)
-        layout.addLayout(buttons)
+        actions.addLayout(buttons)
 
         self.lbl_keys = QLabel(
             self.tr(
@@ -682,6 +841,115 @@ class DlgDigitizing(QWidget):
     def camera_height(self) -> float:
         return self.spin_camera_height.value()
 
+    def _on_lens_activated(self, index: int) -> None:
+        key = self.cbo_lens.itemData(index)
+        if key is not None:  # not the line saying the model is to be confirmed
+            self.lensChosen.emit(key)
+
+    def show_campaign(self, text: str) -> None:
+        """Name the campaign on screen, empty hides what depends on it."""
+        self.lbl_context.setText(text)
+        self.context_box.setVisible(bool(text) and self.chooser.isHidden())
+
+    def show_kinds(self, kinds: list, recent: list, count: int) -> None:
+        """Ask what the object is; a count of 0 puts the question away."""
+        if count:
+            self.chooser.offer(kinds, recent, count)
+        elif not self.chooser.isHidden():
+            self.chooser.reset()
+        self.chooser.setVisible(bool(count))
+        # the list needs the room: the campaign comes back with the capture
+        self.context_box.setVisible(not count and bool(self.lbl_context.text()))
+        if count:
+            self.tbl_vertices.setVisible(False)
+
+    def by_sight(self, active: bool, chosen: str) -> None:
+        """Aiming is the way in: no layer to pick, nor a button to press.
+
+        :param chosen: kind of the object in progress, empty before it is said
+        """
+        self._by_sight = active
+        self._arrange_layers()
+        self.btn_rechoose.setVisible(bool(chosen))
+        self.btn_rechoose.setText(self.tr("{0}: change").format(chosen))
+
+    def show_folder(self, name: str) -> None:
+        """Name the capture folder, empty when none is chosen."""
+        self._folder = name
+        self.lbl_folder.setText(self.tr("Capture folder: {0}").format(name))
+        self._arrange_layers()
+
+    def _arrange_layers(self) -> None:
+        """Show what helps to get layers, and to pick one when that is needed."""
+        empty = self.target_layer() is None
+        busy = self._capturing
+        chosen = bool(self._folder)
+        self.folder_row.setVisible(chosen and not busy)
+        self.btn_folder.setVisible(not chosen and not busy)
+        self.lbl_intro.setVisible(not chosen and not busy and empty)
+        for widget in (self.cbo_layer, self.lbl_layer_info):
+            shown = not empty and not self._by_sight
+            widget.setVisible(shown)
+            label = self.form_layers.labelForField(widget)
+            if label is not None:
+                label.setVisible(shown)
+        self.btn_start.setVisible(not (self._active or empty or self._by_sight))
+        # once there are layers, a quiet button beside the folder adds more
+        self.btn_add_layers.setVisible(not empty)
+        self.btn_model.setVisible(not busy and (empty or not chosen))
+        self.btn_model.setFlat(not empty)
+        if not empty:
+            text = self.tr("Add layers...")
+        elif chosen:
+            text = self.tr("Create layers in this folder")
+        else:
+            text = self.tr("Create capture layers")
+        self.btn_model.setText(text)
+
+    def ask_lens(self, question: str, proposed: str | None = None) -> None:
+        """Ask which lens took new pictures; an empty question hides the box.
+
+        :param proposed: key of the recognised model, None when there is none
+        """
+        self._proposed_lens = proposed or ""
+        self.lbl_lens_question.setText(question)
+        self.btn_lens_use.setVisible(proposed is not None)
+        # nothing to decide when no model is known: only to acknowledge
+        self.btn_lens_none.setText(
+            self.tr("No correction") if proposed is not None else self.tr("OK")
+        )
+        self.lens_box.setVisible(bool(question))
+        self._arrange_questions()
+
+    def set_lenses(
+        self, items: list | None, current: str = "", pending: bool = False
+    ) -> None:
+        """Offer lens models for the flat picture on screen.
+
+        :param items: (key, name) of the models, None for a 360° picture
+        :param current: key of the model in use, empty for none
+        """
+        flat = items is not None
+        self.lbl_lens.setVisible(flat)
+        self.lens_row.setVisible(flat)
+        self.cbo_lens.clear()
+        if not flat:
+            return
+        self.cbo_lens.addItem(self.tr("No correction (ideal lens)"), "")
+        for key, name in items:
+            self.cbo_lens.addItem(name, key)
+            self.cbo_lens.setItemData(
+                self.cbo_lens.count() - 1, name, Qt.ItemDataRole.ToolTipRole
+            )
+        self.cbo_lens.setCurrentIndex(max(0, self.cbo_lens.findData(current)))
+        if pending:
+            self.cbo_lens.insertItem(0, self.tr("To be confirmed"), None)
+            self.cbo_lens.setCurrentIndex(0)
+
+    def set_position_status(self, text: str) -> None:
+        """How well the shot on screen is positioned."""
+        self.lbl_position.setText(text)
+
     def set_camera_height(self, value: float) -> None:
         """Restore a remembered camera height without firing a refresh."""
         self.spin_camera_height.blockSignals(True)
@@ -710,7 +978,16 @@ class DlgDigitizing(QWidget):
     def ask_calibration(self, question: str) -> None:
         """Ask to calibrate for new pictures; an empty question hides the box."""
         self.lbl_campaign.setText(question)
-        self.campaign_box.setVisible(bool(question))
+        self._height_asked = bool(question)
+        self._arrange_questions()
+
+    def _arrange_questions(self) -> None:
+        """A model to confirm comes first: every aim depends on it."""
+        lens_first = not (self.lens_box.isHidden() or self.btn_lens_use.isHidden())
+        shown = self._height_asked and not lens_first
+        self.campaign_box.setVisible(shown)
+        # the question says it already
+        self.lbl_height.setVisible(not shown)
 
     def set_height_status(self, text: str, level: str = "info") -> None:
         """Say where the camera height comes from."""
@@ -853,6 +1130,7 @@ class DlgDigitizing(QWidget):
         self._on_layer_changed(layer)
 
     def _on_layer_changed(self, layer) -> None:
+        self._arrange_layers()
         self.cbo_height_field.setLayer(layer)
         self.cbo_source_field.setLayer(layer)
         # a layer made by the plugin knows where the measures go
@@ -896,6 +1174,11 @@ class DlgDigitizing(QWidget):
         layer = self.target_layer()
         self._describe_layer(layer)
         self.btn_start.setEnabled(not active and layer is not None)
+        self.btn_start.setText(
+            self.tr("Capture in '{0}'").format(layer.name())
+            if layer is not None
+            else self.tr("New object")
+        )
         self.btn_undo.setEnabled(
             active
             and (
@@ -914,7 +1197,10 @@ class DlgDigitizing(QWidget):
         self.cbo_layer.setEnabled(not busy)
         self.chk_height.setEnabled(not busy)
         self.chk_third.setEnabled(not busy)
-        self.btn_model.setVisible(not busy)
+        self.settings_box.setVisible(not busy)
+        self.btn_help.setVisible(not busy)
+        self._capturing = busy
+        self._active = active
         self.btn_cancel.setText(
             self.tr("Abort") if busy else self.tr("Stop capturing")
         )
@@ -940,6 +1226,8 @@ class DlgDigitizing(QWidget):
         for button in (self.btn_undo, self.btn_refine, self.btn_remove):
             button.setVisible(button.isEnabled())
         self.tbl_vertices.setVisible(bool(session.vertices))
+        self.lbl_keys.setVisible(active)
+        self._arrange_layers()
 
     @staticmethod
     def _required_vertices(layer) -> int:

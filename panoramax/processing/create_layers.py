@@ -96,14 +96,25 @@ class CreateLayersAlgorithm(QgsProcessingAlgorithm):
         if not crs.isValid():
             crs = QgsCoordinateReferenceSystem("EPSG:4326")
 
+        try:
+            model = load_model(model_file or BUNDLED_MODELS[MODEL_KEYS[index]])
+        except (ModelError, OSError) as error:
+            raise QgsProcessingException(str(error)) from error
+
+        # only the tables of the model are written: edits of the others can wait
+        tables = {item.table for item in model.layers}
         for layer in QgsProject.instance().mapLayers().values():
-            same = layer.source().split("|")[0]
-            if Path(same) == Path(path) and getattr(layer, "isModified", bool)():
+            source, _, rest = layer.source().partition("|")
+            table = rest.partition("layername=")[2].split("|")[0]
+            if (
+                Path(source) == Path(path)
+                and (not table or table in tables)
+                and getattr(layer, "isModified", bool)()
+            ):
                 raise QgsProcessingException(
                     self.tr("Save your edits of this GeoPackage first.")
                 )
         try:
-            model = load_model(model_file or BUNDLED_MODELS[MODEL_KEYS[index]])
             layers = create_layers(path, crs, model)
         except (ModelError, OSError) as error:
             raise QgsProcessingException(str(error)) from error

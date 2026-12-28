@@ -1,4 +1,5 @@
 import json
+import math
 from functools import partial
 
 from qgis.core import (
@@ -11,9 +12,29 @@ from qgis.PyQt.QtCore import QByteArray, QCoreApplication, QUrl
 from qgis.PyQt.QtGui import QPixmap
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
+from panoramax.logic.nearby import newest
 from panoramax.model.picture import Picture
 from panoramax.model.sequence import Sequence
 from panoramax.toolbelt.log_handler import PlgLogger
+
+
+class Candidates(list):
+    """(picture_id, position) pairs, with the campaign of each picture."""
+
+    def __init__(self, pairs=()) -> None:
+        super().__init__(pairs)
+        #: picture_id -> (day, author, camera model)
+        self.campaigns = {}
+
+
+def _campaign(feature: dict) -> tuple:
+    properties = feature.get("properties") or {}
+    camera = (properties.get("pers:interior_orientation") or {}).get("camera_model")
+    return (
+        str(properties.get("datetime") or "")[:10],
+        str(properties.get("geovisio:producer") or ""),
+        str(camera or (properties.get("exif") or {}).get("Exif.Image.Model") or ""),
+    )
 
 
 def parse_candidates(payload) -> list:
@@ -22,17 +43,22 @@ def parse_candidates(payload) -> list:
     Only what ranking needs is read, so an item with incomplete metadata does
     not discard the whole answer.
     """
-    candidates = []
+    candidates = Candidates()
     for feature in (payload or {}).get("features") or []:
         try:
             lon, lat = feature["geometry"]["coordinates"][:2]
             candidates.append((feature["id"], QgsPointXY(lon, lat)))
-        except (KeyError, TypeError, ValueError):
+            candidates.campaigns[feature["id"]] = _campaign(feature)
+        except (KeyError, TypeError, ValueError, AttributeError):
             continue
     return candidates
 
 
 class ApiClient:
+    #: requests sent and not yet answered. Nothing else holds them: left to the
+    #: garbage collector while in flight, they take QGIS down with them.
+    _in_flight: dict = {}
+
     def __init__(self, base_url=None):
 
         # toolbelt
@@ -125,7 +151,7 @@ class ApiClient:
         :raises Exception: if the API request fails or if no picture is found.
         :raises ValueError: if bbox is not a valid bounding box.
         """
-        pictures = self.search_pictures(bbox, limit=1)
+        pictures = self.search_pictures(bbox, limit=30)
         if not pictures:
             self.log(
                 message=self.tr("No pictures found in the area"),
@@ -133,7 +159,10 @@ class ApiClient:
                 push=True,
             )
             return None
-        return pictures[0]
+        # several campaigns may cover the spot: the latest one by default
+        west, south, east, north = map(float, bbox.split(","))
+        middle = QgsPointXY((west + east) / 2, (south + north) / 2)
+        return newest(pictures, middle)
 
     def search_pictures(self, bbox: str, limit: int = 1) -> list:
         """Search for pictures in a given area.
@@ -220,23 +249,41 @@ class ApiClient:
 
         self._request(url, on_item)
 
-    def _request(self, url: str, done) -> None:
-        """GET without blocking; ``done`` receives the bytes, or ``None``."""
+    def _send(self, url: str, answered):
+        """GET without blocking, holding the request until it is answered.
+
+        :param answered: called with the reply, finished
+        :return: the reply, which the caller may abort
+        """
         request = QNetworkRequest(QUrl(url))
         request.setAttribute(
             QNetworkRequest.Attribute.RedirectPolicyAttribute,
             QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
         )
         reply = QgsNetworkAccessManager.instance().get(request)
+        token = object()
 
         def on_finished() -> None:
+            try:
+                answered(reply)
+            finally:
+                reply.deleteLater()
+                self._in_flight.pop(token, None)
+
+        self._in_flight[token] = (request, reply, on_finished)
+        reply.finished.connect(on_finished)
+        return reply
+
+    def _request(self, url: str, done) -> None:
+        """GET without blocking; ``done`` receives the bytes, or ``None``."""
+
+        def answered(reply) -> None:
             data = None
             if reply.error() == QNetworkReply.NetworkError.NoError:
                 data = bytes(reply.readAll())
-            reply.deleteLater()
             done(data)
 
-        reply.finished.connect(on_finished)
+        self._send(url, answered)
 
     def request_candidates(self, bbox: str, limit: int, callback):
         """List the shots of an area without blocking the interface.
@@ -248,14 +295,36 @@ class ApiClient:
         :return: the pending network reply, which the caller may abort
         """
         url = f"{self.base_url}/api/search?bbox={bbox}&limit={limit}"
-        request = QNetworkRequest(QUrl(url))
-        request.setAttribute(
-            QNetworkRequest.Attribute.RedirectPolicyAttribute,
-            QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+        return self._send(url, partial(self._on_candidates, callback=callback))
+
+    def request_nearby(self, point, radius: float, callback):
+        """The pictures around a point, without blocking the interface.
+
+        :param callback: called with a list of :class:`Picture`, or with
+            ``None`` when the request failed
+        """
+        north = radius / 111320.0
+        east = north / max(0.1, math.cos(math.radians(point.y())))
+        bbox = (
+            f"{point.x() - east:.7f},{point.y() - north:.7f},"
+            f"{point.x() + east:.7f},{point.y() + north:.7f}"
         )
-        reply = QgsNetworkAccessManager.instance().get(request)
-        reply.finished.connect(partial(self._on_candidates, reply, callback))
-        return reply
+        url = f"{self.base_url}/api/search?bbox={bbox}&limit=200"
+        return self._send(url, partial(self._on_nearby, callback=callback))
+
+    def _on_nearby(self, reply, callback) -> None:
+        pictures = None
+        if reply.error() == QNetworkReply.NetworkError.NoError:
+            try:
+                content = json.loads(bytes(reply.readAll()))
+                pictures = [Picture(item) for item in content.get("features", [])]
+            except (ValueError, AttributeError, KeyError, TypeError) as error:
+                self.log(
+                    message=f"Unreadable search response: {error}",
+                    log_level=Qgis.MessageLevel.Warning,
+                )
+        reply.deleteLater()
+        callback(pictures)
 
     def _on_candidates(self, reply, callback) -> None:
         candidates = None

@@ -29,6 +29,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("LICENSE", "licence"),
         ("HEIGHT_ORIGIN", "hauteur_origine"),
         ("REFERENCE", "hauteur_reference"),
+        ("LENS", "objectif"),
     )
     NUMBERS = (
         ("HEIGHT", "hauteur_camera_m"),
@@ -80,6 +81,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             "SPREAD": self.tr("Half spread (m)"),
             "MEASURED": self.tr("Calibrated camera height (m)"),
             "REFERENCE": self.tr("Calibrated on"),
+            "LENS": self.tr("Lens model"),
             "HEADING": self.tr("Heading correction (degrees)"),
         }
         for key, _column in self.TEXTS:

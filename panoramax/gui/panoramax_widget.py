@@ -1,3 +1,5 @@
+import math
+
 from qgis.PyQt.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
 from qgis.PyQt.QtGui import (
     QBrush,
@@ -12,9 +14,8 @@ from qgis.PyQt.QtWidgets import QApplication, QWidget
 
 from panoramax.logic.image_viewer import compute_center_x_for_heading
 from panoramax.logic.photogrammetry import (
-    azimuth_to_pano_x,
-    elevation_to_pano_y,
     pixel_to_angles,
+    project,
 )
 from panoramax.logic.tilt import camera_to_level, level_to_camera
 
@@ -87,6 +88,8 @@ class PanoramaxWidget(QWidget):
         self.heading_offset = 0.0
         self.field_of_view = None
         self.is_360 = True
+        #: lens model of a flat picture, None for an ideal one
+        self.lens = None
         #: (pitch, roll) of the camera, in degrees
         self.tilt = (0.0, 0.0)
 
@@ -96,6 +99,7 @@ class PanoramaxWidget(QWidget):
         self._is_panning = False
         self._aim_markers = []
         self._epipolar_samples = []
+        self._plumb_lines = []
 
     def setPixmap(self, pixmap, field_of_view: int):
         if pixmap is None:
@@ -118,6 +122,23 @@ class PanoramaxWidget(QWidget):
         self.sourceRect = QRect()
         self._apply_zoom()
         self.update()
+
+    def set_lens(self, lens) -> None:
+        """Read a flat picture through a lens model, None to stop."""
+        self.lens = lens
+        self.update()
+
+    def _project(self, azimuth: float, elevation: float):
+        """(pano_x, pano_y) of a direction as the picture shows it, or None."""
+        return project(
+            azimuth,
+            elevation,
+            self.source.width(),
+            self.source.height(),
+            self.field_of_view,
+            self.aiming_heading,
+            None if self.is_360 else self.lens,
+        )
 
     def set_title(self, title: str) -> None:
         """Say which picture this is, in the corner of the view."""
@@ -210,6 +231,17 @@ class PanoramaxWidget(QWidget):
         if self.source is None or self.center is None:
             return None
         width = self.source.width()
+        if self.lens is not None and not self.is_360:
+            azimuth, _ = pixel_to_angles(
+                self.center.x(),
+                self.center.y(),
+                width,
+                self.source.height(),
+                self.field_of_view,
+                self.initial_heading,
+                self.lens,
+            )
+            return azimuth
         angle = (self.center.x() - width * 1.5) / width * self.field_of_view
         return (self.initial_heading + angle) % 360.0
 
@@ -221,19 +253,11 @@ class PanoramaxWidget(QWidget):
         if self.source is None or self.center is None:
             return
         seen_azimuth, seen_elevation = self._as_seen(azimuth, elevation or 0.0)
-        width = self.source.width()
-        pano_x = azimuth_to_pano_x(
-            seen_azimuth, width, self.field_of_view, self.aiming_heading
-        )
-        pano_y = self.center.y()
-        if elevation is not None:
-            pano_y = elevation_to_pano_y(
-                seen_elevation,
-                width,
-                self.source.height(),
-                self.field_of_view,
-                pano_x,
-            )
+        position = self._project(seen_azimuth, seen_elevation)
+        if position is None:  # behind a flat picture
+            return
+        pano_x = position[0]
+        pano_y = self.center.y() if elevation is None else position[1]
         self.moveCenter(pano_x - self.center.x(), pano_y - self.center.y())
 
     def moveCenter(self, dx, dy):
@@ -326,6 +350,15 @@ class PanoramaxWidget(QWidget):
         self._aim_markers = list(markers or [])
         self.update()
 
+    def set_plumb_lines(self, lines) -> None:
+        """Show the vertical above the foot of objects, to aim at their top.
+
+        :param lines: (azimuth, elevation, distance) of each foot, the distance
+            being ``None`` when unknown: there are no height marks then
+        """
+        self._plumb_lines = list(lines or [])
+        self.update()
+
     def set_epipolar_samples(self, samples) -> None:
         """Define the graduated guide showing where the aimed object must be.
 
@@ -339,6 +372,7 @@ class PanoramaxWidget(QWidget):
         """Remove every digitizing decoration from the picture."""
         self._aim_markers = []
         self._epipolar_samples = []
+        self._plumb_lines = []
         self.update()
 
     def widget_to_pano(self, pos):
@@ -379,6 +413,7 @@ class PanoramaxWidget(QWidget):
             self.source.height(),
             self.field_of_view,
             self.aiming_heading,
+            None if self.is_360 else self.lens,
         )
         offset, elevation = camera_to_level(
             azimuth - self.aiming_heading, elevation, *self.tilt
@@ -392,17 +427,17 @@ class PanoramaxWidget(QWidget):
         )
         return (self.aiming_heading + offset) % 360.0, elevation
 
-    def _pano_x_candidates(self, azimuth: float):
-        """Every horizontal position matching an azimuth in the tripled pixmap."""
+    def _pano_candidates(self, azimuth: float, elevation: float):
+        """Every position matching a direction in the tripled pixmap."""
         if self.source is None:
             return []
-        width = self.source.width()
-        base = azimuth_to_pano_x(
-            azimuth, width, self.field_of_view, self.aiming_heading
-        )
+        position = self._project(azimuth, elevation)
+        if position is None:
+            return []
         if not self.is_360:
-            return [base]
-        return [base - width, base, base + width]
+            return [position]
+        width = self.source.width()
+        return [(position[0] + turn, position[1]) for turn in (-width, 0, width)]
 
     # ------------------------------------------------------------------
     # Mouse handling
@@ -481,6 +516,8 @@ class PanoramaxWidget(QWidget):
         qp.drawPixmap(self.rect(), self.pano, self.sourceRect)
         if self._epipolar_samples:
             self._paint_epipolar_guide(qp)
+        if self._plumb_lines:
+            self._paint_plumb_lines(qp)
         if self._aim_markers:
             self._paint_markers(qp)
         if self.title:
@@ -511,19 +548,12 @@ class PanoramaxWidget(QWidget):
         width = self.source.width()
         line = []
         for elevation in GUIDE_ELEVATIONS:
-            seen_azimuth, seen_elevation = self._as_seen(azimuth, elevation)
-            pano_x = azimuth_to_pano_x(
-                seen_azimuth, width, self.field_of_view, self.aiming_heading
-            )
+            projected = self._project(*self._as_seen(azimuth, elevation))
+            if projected is None:
+                return []
+            pano_x, pano_y = projected
             if self.is_360:
                 pano_x += round((reference - pano_x) / width) * width
-            pano_y = elevation_to_pano_y(
-                seen_elevation,
-                width,
-                self.source.height(),
-                self.field_of_view,
-                pano_x,
-            )
             position = self.pano_to_widget(pano_x + shift, pano_y)
             if position is None:
                 return []
@@ -541,12 +571,10 @@ class PanoramaxWidget(QWidget):
         if self.source is None or len(self._epipolar_samples) < 2:
             return
         width = self.source.width()
-        reference = azimuth_to_pano_x(
-            self._as_seen(self._epipolar_samples[0][1], 0.0)[0],
-            width,
-            self.field_of_view,
-            self.aiming_heading,
-        )
+        first = self._project(*self._as_seen(self._epipolar_samples[0][1], 0.0))
+        if first is None:
+            return
+        reference = first[0]
 
         qp.save()
         qp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -588,6 +616,55 @@ class PanoramaxWidget(QWidget):
                 qp.drawText(QPointF(point.x() + 2, 22), label)
         qp.restore()
 
+    def _plumb_point(self, azimuth: float, elevation: float) -> list:
+        """Widget positions showing a direction, one per copy of the picture."""
+        found = []
+        for pano_x, pano_y in self._pano_candidates(*self._as_seen(azimuth, elevation)):
+            position = self.pano_to_widget(pano_x, pano_y)
+            if position is not None:
+                found.append(position)
+        return found
+
+    def _paint_plumb_lines(self, qp: QPainter) -> None:
+        """Draw what stands exactly above each foot, graduated in meters."""
+        if self.source is None:
+            return
+        qp.save()
+        qp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        for azimuth, foot, distance in self._plumb_lines:
+            steps = [foot + (85.0 - foot) * i / 60.0 for i in range(61)]
+            columns = [self._plumb_point(azimuth, elevation) for elevation in steps]
+            for below, above in zip(columns, columns[1:]):
+                for start, end in zip(below, above):
+                    # copies of a panorama never join across the screen
+                    if abs(start.x() - end.x()) > self.width() / 2:
+                        continue
+                    qp.setPen(QPen(QColor(0, 0, 0, 170), 4))
+                    qp.drawLine(start, end)
+                    qp.setPen(QPen(QColor(255, 120, 255), 2, Qt.PenStyle.DashLine))
+                    qp.drawLine(start, end)
+            if not distance:
+                continue
+            ground = distance * math.tan(math.radians(foot))
+            for meters in range(1, 6):
+                elevation = math.degrees(math.atan2(ground + meters, distance))
+                for point in self._plumb_point(azimuth, elevation):
+                    if not (-20 < point.x() < self.width() + 20):
+                        continue
+                    for width, colour in ((5, QColor(0, 0, 0)), (3, QColor(255, 120, 255))):
+                        qp.setPen(QPen(colour, width))
+                        qp.drawLine(
+                            QPointF(point.x() - 7, point.y()),
+                            QPointF(point.x() + 7, point.y()),
+                        )
+                    for shift, colour in ((1, QColor(0, 0, 0)), (0, QColor(255, 255, 255))):
+                        qp.setPen(colour)
+                        qp.drawText(
+                            QPointF(point.x() + 11 + shift, point.y() + 5 + shift),
+                            f"{meters} m",
+                        )
+        qp.restore()
+
     def _paint_markers(self, qp: QPainter) -> None:
         """Draw the aims already performed on the displayed picture."""
         if self.source is None:
@@ -603,14 +680,7 @@ class PanoramaxWidget(QWidget):
             azimuth, elevation = self._as_seen(marker[0], marker[1])
             label = marker[3] if len(marker) > 3 else ""
             color = MARKER_COLORS.get(role, MARKER_COLORS["vertex"])
-            for pano_x in self._pano_x_candidates(azimuth):
-                pano_y = elevation_to_pano_y(
-                    elevation,
-                    self.source.width(),
-                    self.source.height(),
-                    self.field_of_view,
-                    pano_x,
-                )
+            for pano_x, pano_y in self._pano_candidates(azimuth, elevation):
                 position = self.pano_to_widget(pano_x, pano_y)
                 if position is None:
                     continue

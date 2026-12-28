@@ -35,6 +35,8 @@ class TestSuggestionTrigger(unittest.TestCase):
                 command=_Signal(),
                 set_heading_offset=lambda offset: None,
                 set_tilt=lambda pitch, roll: None,
+                set_lens=lambda lens: None,
+                set_plumb_lines=lambda lines: None,
                 set_aim_markers=lambda markers: None,
                 set_epipolar_samples=lambda samples: None,
                 clear_overlay=lambda: None,
@@ -58,6 +60,7 @@ class TestSuggestionTrigger(unittest.TestCase):
             get_previous_geom=lambda: None,
             get_date=lambda: "",
             heading=0.0,
+            get_field_of_view=lambda: 360,
         )
         controller.handle_aim(90.0, 0.0, picture)
         self.assertEqual(len(requests), 1)

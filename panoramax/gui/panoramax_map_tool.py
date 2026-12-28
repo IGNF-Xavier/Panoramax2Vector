@@ -18,13 +18,22 @@ from qgis.core import (
     QgsVectorTileLayer,
 )
 from qgis.gui import QgsMapToolPan, QgsVertexMarker
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import Qt, QUrl, pyqtSignal
+from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtGui import QColor
 
 if typing.TYPE_CHECKING:
     from qgis.core import QgisInterface
     from qgis.gui import QgsMapCanvas
 
+from panoramax.logic.nearby import (
+    AHEAD_DEG,
+    AROUND_M,
+    ahead,
+    angle_between,
+    day_of,
+    per_campaign,
+)
 from panoramax.gui.dlg_image_viewer import DlgImageViewer
 from panoramax.service.api_client import ApiClient
 from panoramax.toolbelt import PlgLogger, PlgOptionsManager
@@ -128,6 +137,10 @@ class PanoramaxMapTool(QgsMapToolPan):
         )
         self.dlg_image_viewer.btn_next.clicked.connect(self.on_btn_next_clicked)
         self.dlg_image_viewer.btn_previous.clicked.connect(self.on_btn_previous_clicked)
+        #: pictures around the one on screen, of all campaigns
+        self.nearby: list = []
+        self.dlg_image_viewer.cbo_dates.activated.connect(self.show_date)
+        self.dlg_image_viewer.btn_straight.clicked.connect(self.go_straight)
         self.dlg_image_viewer.btn_center_map.clicked.connect(
             self.on_btn_center_map_clicked
         )
@@ -607,6 +620,7 @@ class PanoramaxMapTool(QgsMapToolPan):
         if marker_point is None:
             self.clear_markers()
             self.pictureDisplayed.emit(self.current_picture)
+            self.look_around()
             return
 
         self.marker_triangle.setVisible(True)
@@ -633,6 +647,109 @@ class PanoramaxMapTool(QgsMapToolPan):
 
         # let the digitizing workflow know which picture is on screen
         self.pictureDisplayed.emit(self.current_picture)
+        self.look_around()
+
+    # -- several campaigns at the same place ---------------------------------
+
+    def look_around(self) -> None:
+        """Ask for the pictures around the one on screen."""
+        picture = self.current_picture
+        self.nearby = []
+        self.dlg_image_viewer.set_surroundings([])
+
+        def done(pictures) -> None:
+            shown = self.current_picture
+            if pictures is None or shown is None or shown.get_id() != picture.get_id():
+                return
+            self.nearby = pictures
+            self.show_surroundings()
+
+        self.api_client.request_nearby(picture.get_geom(), AROUND_M, done)
+
+    def show_surroundings(self) -> None:
+        current = self.current_picture
+        others = per_campaign(self.nearby, current)
+        dates = sorted([current] + others, key=day_of, reverse=True)
+        straight = self.straight_ahead()
+        self.dlg_image_viewer.set_surroundings(
+            [
+                (
+                    f"{picture.get_date()} · {picture.get_author() or ''}".strip(" ·"),
+                    picture.get_id(),
+                )
+                for picture in dates
+            ],
+            current.get_id(),
+            (
+                self.tr("Go straight on ({0})").format(straight.get_date())
+                if straight is not None
+                else ""
+            ),
+        )
+
+    def travel_bearing(self) -> float | None:
+        """Where the sequence was heading when it reached the picture."""
+        current = self.current_picture
+        bearing = self.compute_bearing(current.previous_geom, current.get_geom())
+        if bearing is None:
+            bearing = self.compute_bearing(current.get_geom(), current.next_geom)
+        return bearing
+
+    def straight_ahead(self):
+        """Another sequence to follow, when this one stops or turns away."""
+        current = self.current_picture
+        travel = self.travel_bearing()
+        if travel is None:
+            return None
+        onward = self.compute_bearing(current.get_geom(), current.next_geom)
+        if current.get_next() and (
+            onward is None or angle_between(onward, travel) <= AHEAD_DEG
+        ):
+            return None
+        return ahead(self.nearby, current, travel)
+
+    def show_picture(self, picture) -> None:
+        self.current_picture = picture
+        self.display_image()
+
+    def open_picture(self, picture_id: str, azimuth=None, elevation=None) -> None:
+        """Show a picture by its id, turned towards what is asked about."""
+
+        def done(picture, pixmap) -> None:
+            if picture is None:  # not served by this instance: the web knows
+                url = f"https://explore.panoramax.fr?pic={picture_id}"
+                QDesktopServices.openUrl(QUrl(url))
+                return
+            self.dlg_image_viewer.show()
+            self.dlg_image_viewer.raise_()
+            self.show_picture(picture)
+            if azimuth is not None:
+                view = self.dlg_image_viewer.pano_widget
+                view.center_on_direction(azimuth, elevation)
+
+        self.request_picture_by_id(picture_id, done)
+
+    def show_date(self, index: int) -> None:
+        """Another campaign, at the same place."""
+        wanted = self.dlg_image_viewer.cbo_dates.itemData(index)
+        picture = next((p for p in self.nearby if p.get_id() == wanted), None)
+        if picture is not None and picture.get_id() != self.current_picture.get_id():
+            self.show_picture(picture)
+
+    def go_straight(self, *_args) -> None:
+        picture = self.straight_ahead()
+        if picture is not None:
+            self.jump(picture)
+
+    def jump(self, picture) -> None:
+        """Go on in another sequence, and say so."""
+        self.show_picture(picture)
+        self.log(
+            message=self.tr("Another campaign: {0}").format(picture.get_date()),
+            log_level=Qgis.MessageLevel.Info,
+            push=True,
+            duration=4,
+        )
 
     def compute_bearing(self, point1, point2):
         """
@@ -703,6 +820,17 @@ class PanoramaxMapTool(QgsMapToolPan):
                 push=True,
                 duration=5,
             )
+            return
+
+        if not new_picture_id:
+            bearing = self.travel_bearing()
+            if bearing is None:
+                return
+            if direction == DlgImageViewer.Direction.PREVIOUS:
+                bearing = (bearing + 180) % 360
+            further = ahead(self.nearby, self.current_picture, bearing)
+            if further is not None:
+                self.jump(further)
             return
 
         self.iface.mainWindow().setCursor(Qt.CursorShape.WaitCursor)

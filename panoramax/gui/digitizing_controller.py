@@ -9,7 +9,10 @@ creates the feature using the attribute form configured on the layer itself.
 
 from __future__ import annotations
 
+import html
+import json
 import math
+import tempfile
 import typing
 from functools import partial
 from pathlib import Path
@@ -24,11 +27,8 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsEditFormConfig,
     QgsGeometry,
-    QgsLineString,
-    QgsMultiPoint,
     QgsPoint,
     QgsPointXY,
-    QgsPolygon,
     QgsProject,
     QgsSettings,
     QgsVectorLayerUtils,
@@ -41,12 +41,23 @@ from qgis.PyQt.QtWidgets import QFileDialog
 
 from panoramax.gui.dlg_models import DlgModels
 from panoramax.gui.dlg_welcome import DlgWelcome
+from panoramax.logic import aims as kept_aims
+from panoramax.logic.catalogue import kinds_of, table_name, type_field
+from panoramax.logic.capture_layers import (
+    identity,
+    in_folder,
+    read_memory,
+    table_of,
+    tables_in,
+    titles_of,
+)
 from panoramax.logic.calibration import (
     CalibrationContext,
     CalibrationLibrary,
     context_from_picture,
 )
 from panoramax.logic.campaigns import (
+    TABLE as CAMPAIGN_TABLE,
     CALIBRATED,
     CHECKED,
     ORIGINS,
@@ -69,6 +80,7 @@ from panoramax.logic.photogrammetry import (
     epipolar_samples,
     expected_direction,
     is_camera_height_plausible,
+    is_panoramic,
     plausible_offset_range,
     spread_suggestions,
     suggest_second_shots,
@@ -86,8 +98,15 @@ from panoramax.logic.data_model import (
     load_model,
     precision_category,
 )
+from panoramax.logic.lens import TAG as LENS_TAG
+from panoramax.logic.lens import all_lenses, from_tag, from_warp_tag, load_lenses
+from panoramax.logic.local_crs import is_suitable, local_crs
 from panoramax.logic.locate import Located
-from panoramax.logic.model_layers import open_layers
+from panoramax.logic.model_layers import (
+    add_value,
+    ensure_capture_fields,
+    open_layers,
+)
 from panoramax.logic.terrain import elevations
 from panoramax.service.altimetry import AltimetryClient
 from panoramax.processing.runner import run_algorithm
@@ -131,6 +150,11 @@ COLOR_VERTEX = QColor(26, 35, 126)
 COLOR_SUGGESTION = QColor(0, 150, 136)
 
 
+def picture_url(picture_id) -> str:
+    """Where anybody can look at a picture."""
+    return f"https://explore.panoramax.fr?pic={picture_id}"
+
+
 class DigitizingController(QObject):
     """Drives a digitizing session from the Panoramax picture viewer."""
 
@@ -156,12 +180,16 @@ class DigitizingController(QObject):
         self.session.solver = self.solve
         self.enabled = False
         self.heading_offset = 0.0
+        #: picture whose lens model is being asked for
+        self._lens_asked = None
         self.calibration_library = CalibrationLibrary()
         self.calibration_key = None
         # camera heights, kept per session like the heading corrections
         self.height_library = CalibrationLibrary()
         self.height_key = None
         self.altimetry = AltimetryClient()
+        #: lens models of flat pictures, the plugin's and the user's
+        self.lenses = all_lenses()
         self.suggested: list = []
         self._suggested_index = -1
         self._suggested_for = None
@@ -261,12 +289,24 @@ class DigitizingController(QObject):
         self.panel.finishRequested.connect(self.finish_feature)
         self.panel.cancelRequested.connect(self.abort_feature)
         self.panel.settingsChanged.connect(self.apply_settings)
+        self.panel.lensChosen.connect(self.choose_lens)
+        self.panel.lensImportRequested.connect(self.ask_lens_file)
+        self.panel.lensConfirmed.connect(self.confirm_lens)
         self.panel.cbo_layer.layerChanged.connect(lambda _: self.refresh())
         # the GeoPackage of the layer may already know the campaign on screen
         self.panel.cbo_layer.layerChanged.connect(
             lambda _: self.refresh_camera_height()
         )
         self.panel.modelRequested.connect(self.ask_model_path)
+        self.panel.folderRequested.connect(self.ask_folder)
+        self.session.vertexAdded.connect(self.check_campaigns)
+        #: the object was started by aiming: what it is gets said afterwards
+        self.by_sight = False
+        self.chosen = None
+        self.panel.chooser.chosen.connect(self.choose_kind)
+        self.panel.chooser.typeWanted.connect(self.create_type)
+        self.panel.chooser.layerWanted.connect(self.create_layer)
+        self.panel.rechooseRequested.connect(self.forget_kind)
         self.panel.helpRequested.connect(self.show_welcome)
         self.panel.modelsRequested.connect(self.show_models)
         self.welcome = None
@@ -277,6 +317,11 @@ class DigitizingController(QObject):
         self.panel.saveFormRequested.connect(self.save_form)
         self.panel.closeFormRequested.connect(self.close_form)
         QgsProject.instance().layersWillBeRemoved.connect(self.on_layers_removed)
+        # the tree, not the project: a layer counts once it has its place there
+        QgsProject.instance().layerTreeRoot().addedChildren.connect(
+            self.on_layers_changed
+        )
+        QgsProject.instance().layersRemoved.connect(self.on_layers_changed)
 
         self.session.terrain = self.ground_elevations
 
@@ -315,7 +360,11 @@ class DigitizingController(QObject):
             self._neighbour_id = None
             self.second_view.clear()
             self.viewer.set_second_view_visible(False)
+        if self.enabled:
+            self.load_folder()
+        self.on_layers_changed()
         self.refresh()
+        self.show_lens()
 
     def apply_settings(self) -> None:
         """Push the panel options into the session and the views."""
@@ -445,6 +494,7 @@ class DigitizingController(QObject):
         the acquisition recorded, then the value of another day with the same
         rig, and only then the default.
         """
+        self.show_campaign()
         current = context_from_picture(self.current_picture)
         recorded = self.known_height(current)
         self.campaign = campaign_code(current)
@@ -779,9 +829,296 @@ class DigitizingController(QObject):
         )
 
     def apply_tilt(self) -> None:
-        """Give each view the attitude of the camera of its picture."""
-        self.viewer.pano_widget.set_tilt(*self.tilt_of(self.current_picture))
-        self.second_view.pano_widget.set_tilt(*self.tilt_of(self.second_view.picture))
+        """Give each view the camera of its picture: attitude and lens."""
+        for widget, picture in (
+            (self.viewer.pano_widget, self.current_picture),
+            (self.second_view.pano_widget, self.second_view.picture),
+        ):
+            widget.set_tilt(*self.tilt_of(picture))
+            widget.set_lens(self.lens_of(picture))
+
+    def show_position_accuracy(self) -> None:
+        """Say how well the shot on screen is positioned."""
+        picture = self.current_picture
+        value = getattr(picture, "position_accuracy", None)
+        if picture is None:
+            text = ""
+        elif value is None:
+            text = self.tr("not published: {0:.1f} m assumed").format(
+                self.panel.position_accuracy()
+            )
+        elif picture.rtk_fix:
+            text = self.tr("± {0:.2f} m (fixed RTK)").format(value)
+        else:
+            text = self.tr("± {0:.1f} m, published with the picture").format(value)
+        self.panel.set_position_status(text)
+
+    # ------------------------------------------------------------------
+    # Lenses of flat pictures
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _flat(picture) -> bool:
+        return picture is not None and not is_panoramic(
+            picture.get_field_of_view() or 80
+        )
+
+    @staticmethod
+    def _lens_ratio(picture) -> float:
+        sensor = picture.sensor or (0, 0)
+        return round(sensor[0] / sensor[1], 2) if sensor[1] else 0
+
+    def _lens_setting(self, picture) -> str:
+        """Under which name the lens of these pictures is remembered.
+
+        By campaign: the same camera may have been set to another mode on
+        another day.
+        """
+        key = f"{context_from_picture(picture).key}|{self._lens_ratio(picture)}"
+        # a model associated with pictures which have none does not override
+        # the one others carry
+        if getattr(picture, "stretched", False):
+            return f"{key}|warp"
+        return f"{key}|tag" if from_tag(getattr(picture, "lens_tag", "")) else key
+
+    def _rig_setting(self, picture) -> str:
+        """Under which name the last model of a camera is remembered."""
+        rig = context_from_picture(picture).rig_key
+        return f"rig:{rig}|{self._lens_ratio(picture)}"
+
+    def _lens_choices(self) -> dict:
+        try:
+            choices = json.loads(PlgOptionsManager.get_plg_settings().lens_choices)
+        except (TypeError, ValueError):
+            return {}
+        return choices if isinstance(choices, dict) else {}
+
+    def lens_of(self, picture):
+        """Lens model of a picture.
+
+        The one chosen by the operator for its campaign, else the one sent with
+        the picture. A model recognised from the camera is only proposed: nothing
+        is applied to pictures without a model until it is confirmed.
+        """
+        if not self._flat(picture):
+            return None
+        choice = self._lens_choices().get(self._lens_setting(picture))
+        if getattr(picture, "stretched", False):
+            # no lens model can stand for the warp the picture carries
+            return (
+                None if choice == "" else from_warp_tag(getattr(picture, "warp_tag", ""))
+            )
+        own = from_tag(getattr(picture, "lens_tag", ""))
+        if choice is None or choice == LENS_TAG:
+            return own
+        if not choice:
+            return None  # no correction was asked for
+        return next((item for item in self.lenses if item.key == choice), own)
+
+    def lens_pending(self, picture) -> bool:
+        """Whether a recognised model waits for the operator's answer."""
+        return self.lens_unanswered(picture) and self.lens_recognised(picture)
+
+    def lens_unanswered(self, picture) -> bool:
+        """Whether nothing says yet which lens took these pictures."""
+        if (
+            not self._flat(picture)
+            or getattr(picture, "stretched", False)
+            or from_tag(getattr(picture, "lens_tag", ""))
+        ):
+            return False
+        choice = self._lens_choices().get(self._lens_setting(picture))
+        if choice is None:
+            return True
+        # the chosen model has been removed since
+        return bool(choice) and not any(item.key == choice for item in self.lenses)
+
+    def lens_recognised(self, picture) -> bool:
+        """Whether a model was made for the camera and shape of a picture."""
+        if getattr(picture, "stretched", False):
+            return from_warp_tag(getattr(picture, "warp_tag", "")) is not None
+        sensor = picture.sensor or (0, 0)
+        camera = picture.get_camera_model()
+        return any(item.fits(camera, *sensor) for item in self.lenses)
+
+    def lens_label(self, picture) -> str | None:
+        """What objects and campaigns keep of the lens, None for a 360° picture."""
+        if not self._flat(picture):
+            return None
+        lens = self.lens_of(picture)
+        if lens:
+            return lens.name
+        if getattr(picture, "stretched", False) and not self.lens_recognised(picture):
+            return self.tr("Stretched picture, not corrected")
+        if self.lens_recognised(picture):
+            return self.tr("No correction (ideal lens)")
+        return self.tr("No lens model recognised")
+
+    def lens_candidates(self, picture) -> list:
+        """Models made for the camera and shape of a picture, likeliest first."""
+        sensor = picture.sensor or (0, 0)
+        camera = picture.get_camera_model()
+        before = self._lens_choices().get(self._rig_setting(picture))
+        path = geopackage_of(self.panel.target_layer())
+        code = campaign_code(context_from_picture(picture))
+        recorded = (read_campaign(path, code) or {}).get("objectif") if path else None
+        # the sort is stable: imported models stay ahead of the bundled ones
+        return sorted(
+            (item for item in self.lenses if item.fits(camera, *sensor)),
+            key=lambda item: (
+                item.name != recorded,
+                item.key != before,
+                (item.width, item.height) != tuple(sensor),
+            ),
+        )
+
+    def picture_optics(self, picture) -> str:
+        """What a picture says of its camera, for the operator to judge a model."""
+        camera = picture.get_camera_model()
+        maker = getattr(picture, "manufacturer", "")
+        if maker and not camera.lower().startswith(maker.lower()):
+            camera = f"{maker} {camera}".strip()
+        parts = [camera or self.tr("unknown camera")]
+        sensor = picture.sensor
+        if sensor:
+            parts.append(f"{sensor[0]} × {sensor[1]} px")
+        focal = getattr(picture, "focal_length", None)
+        if focal:
+            parts.append(f"{focal:g} mm")
+        equivalent = getattr(picture, "focal_35mm", None)
+        if equivalent:
+            parts.append(self.tr("{0} mm in 35 mm terms").format(f"{equivalent:g}"))
+        zoom = getattr(picture, "digital_zoom", None)
+        if zoom and zoom > 1.01:
+            parts.append(
+                self.tr("digital zoom {0}: a lens model does not apply").format(
+                    f"{zoom:.2g}"
+                )
+            )
+        return ", ".join(parts)
+
+    def ask_about_lens(self, picture=None) -> None:
+        """Ask to confirm the lens of flat pictures of a campaign without model."""
+        picture = picture or self.current_picture
+        if not (self.enabled and self.lens_unanswered(picture)):
+            self._lens_asked = None
+            self.panel.ask_lens("")
+            return
+        self._lens_asked = picture
+        context = context_from_picture(picture)
+        candidates = self.lens_candidates(picture)
+        optics = html.escape(self.picture_optics(picture))
+        if candidates:
+            text = self.tr(
+                "<b>Lens of the campaign of {0}</b> ({1}): {2}.<br>Recognised: "
+                "<b>{3}</b>. Is it right? Otherwise choose on the 'Lens' line."
+            ).format(
+                context.day,
+                html.escape(context.author),
+                optics,
+                html.escape(candidates[0].name),
+            )
+        else:
+            text = self.tr(
+                "<b>Lens not recognised</b> ({0}).<br>Distortion is not corrected; "
+                "you can go on."
+            ).format(optics)
+        self.panel.ask_lens(text, candidates[0].key if candidates else None)
+
+    def show_lens(self) -> None:
+        """List the models which may apply to the picture on screen."""
+        picture = self.current_picture
+        if not self._flat(picture):
+            self.panel.set_lenses(None)
+            self.ask_about_lens()
+            return
+        if getattr(picture, "stretched", False):
+            warp = from_warp_tag(getattr(picture, "warp_tag", ""))
+            text = self.tr("From the picture: {0}")
+            self.panel.set_lenses(
+                [(LENS_TAG, text.format(warp.name))] if warp else [],
+                LENS_TAG if self.lens_of(picture) else "",
+            )
+            self.ask_about_lens()
+            return
+        sensor = picture.sensor or (0, 0)
+        camera = picture.get_camera_model()
+        ordered = sorted(
+            self.lenses,
+            key=lambda lens: (not lens.fits(camera, *sensor), lens.name.lower()),
+        )
+        lens = self.lens_of(picture)
+        items = [(item.key, item.name) for item in ordered]
+        own = from_tag(getattr(picture, "lens_tag", ""))
+        if own:
+            items.insert(
+                0, (LENS_TAG, self.tr("From the picture: {0}").format(own.name))
+            )
+        self.panel.set_lenses(
+            items, lens.key if lens else "", self.lens_pending(picture)
+        )
+
+        self.ask_about_lens()
+
+    def choose_lens(self, key: str, picture=None) -> None:
+        """Remember the model of the campaign of a picture and apply it."""
+        picture = picture or self.current_picture
+        if not self._flat(picture):
+            return
+        choices = self._lens_choices()
+        choices[self._lens_setting(picture)] = key
+        if key != LENS_TAG:
+            choices[self._rig_setting(picture)] = key
+        PlgOptionsManager.set_value_from_key("lens_choices", json.dumps(choices))
+        self.apply_tilt()
+        self.show_lens()
+        self.refresh_overlay()
+        self.write_campaign(
+            self.panel.target_layer(),
+            context_from_picture(picture),
+            {"lens": self.lens_label(picture)},
+        )
+
+    def confirm_lens(self, key: str) -> None:
+        """Answer to the question about new pictures."""
+        picture = self._lens_asked
+        if picture is None:
+            return
+        self.choose_lens(key, picture)
+        self.panel.set_message(self.tr("Lens of the campaign noted: you can aim."))
+
+    def ask_lens_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self.panel,
+            self.tr("Import a lens model"),
+            "",
+            self.tr("Lens model") + " (*.json)",
+        )
+        if path:
+            self.add_lens(path)
+
+    def add_lens(self, path: str) -> bool:
+        """Import a lens model and use it for the picture on screen."""
+        try:
+            results, _ = run_algorithm("import_lens", {"INPUT": path})
+        except QgsProcessingException as error:
+            self.panel.set_message(str(error), "warning")
+            return False
+        self.lenses = all_lenses()
+        # of the cameras of the file, the one made for the picture asked about
+        imported = load_lenses(results["OUTPUT"])
+        picture = self._lens_asked or self.current_picture
+        sensor = (picture.sensor if picture else None) or (0, 0)
+        camera = picture.get_camera_model() if picture else ""
+        used = next(
+            (lens for lens in imported if lens.fits(camera, *sensor)), imported[0]
+        )
+        self.choose_lens(used.key, picture)
+        self.show_lens()
+        self.panel.set_message(
+            self.tr("Lens model added: {0}.").format(results["NAME"])
+        )
+        return True
 
     def ground_elevations(self, points: list) -> tuple[list, str]:
         """Terrain altitude of WGS84 points.
@@ -805,7 +1142,8 @@ class DigitizingController(QObject):
         """Compute a position with the Processing algorithm of the plugin."""
         aims = QgsVectorLayer(
             "Point?crs=EPSG:4326&field=object_id:string&field=picture_id:string"
-            "&field=azimuth:double&field=elevation:double&field=tilt_known:boolean",
+            "&field=azimuth:double&field=elevation:double&field=tilt_known:boolean"
+            "&field=position_accuracy:double",
             "aims",
             "memory",
         )
@@ -820,6 +1158,7 @@ class DigitizingController(QObject):
                     float(sighting.azimuth),
                     float(sighting.elevation),
                     bool(sighting.tilt_known),
+                    sighting.position_accuracy,
                 ]
             )
             features.append(feature)
@@ -856,6 +1195,8 @@ class DigitizingController(QObject):
         """Called by the map tool every time a new picture is shown."""
         self.drop_suggested_view()
         self.apply_tilt()
+        self.show_lens()
+        self.show_position_accuracy()
         self.refresh_camera_height()
         self.refresh_calibration_status()
         self.update_pair()
@@ -1089,6 +1430,7 @@ class DigitizingController(QObject):
             return
         self.apply_settings()
         self.drop_suggested_view()
+        self.by_sight, self.chosen = False, None
         self.session.single_point = self.is_single_point(layer)
         self.session.start()
         # the instruction is above the pictures: repeat it only without any
@@ -1098,6 +1440,198 @@ class DigitizingController(QObject):
             else self.tr("Click on the map to display a picture, then aim."),
             "info",
         )
+
+    # -- by sight: aim first, say what it is afterwards --------------------
+
+    def capture_layers(self) -> list:
+        """The layers made to receive captured objects, as listed by QGIS."""
+        root = QgsProject.instance().layerTreeRoot()
+        layers = [
+            node.layer()
+            for node in root.findLayers()
+            if isinstance(node.layer(), QgsVectorLayer) and node.layer().isSpatial()
+        ]
+        folder = self.capture_folder()
+        if folder is None:  # none chosen: the layers made for the capture
+            return [x for x in layers if x.fields().lookupField("url_photo") >= 0]
+        return [x for x in layers if in_folder(x, folder)]
+
+    def capture_kinds(self) -> list:
+        return kinds_of(self.capture_layers())
+
+    def start_by_sight(self) -> None:
+        """A new object, of a kind not said yet."""
+        self.apply_settings()
+        self.drop_suggested_view()
+        self.by_sight, self.chosen = True, None
+        self.session.single_point = False
+        self.session.start()
+        self.panel.set_message("", "info")
+
+    def show_kinds(self) -> None:
+        """Put the question once something is located, until it is answered."""
+        if not self.by_sight and not self.session.is_active:
+            count = 0
+        else:
+            count = len(self.session.vertices)
+        asking = (
+            self.by_sight
+            and self.chosen is None
+            and self.form is None
+            and self.calibrating is None
+            and self.session.state is not SessionState.AWAIT_APEX
+        )
+        self.panel.chooser.set_type_layers(
+            [
+                (layer.id(), layer.name())
+                for layer in self.capture_layers()
+                if type_field(layer) >= 0
+            ]
+        )
+        self.panel.show_kinds(
+            self.capture_kinds() if asking and count else [],
+            self.recent_kinds(),
+            count if asking else 0,
+        )
+
+    def recent_kinds(self) -> list:
+        text = PlgOptionsManager.get_plg_settings().recent_kinds
+        return list(read_memory(text).get("keys", []))
+
+    def choose_kind(self, kind) -> None:
+        """The object is of this kind: its layer takes it from here."""
+        layer = QgsProject.instance().mapLayer(kind.layer_id)
+        if layer is None or not self.session.vertices:
+            return
+        if not layer.isEditable() and not layer.startEditing():
+            self.panel.set_message(
+                self.tr("The target layer could not be switched to edit mode."),
+                "error",
+            )
+            return
+        keys = [kind.key] + [k for k in self.recent_kinds() if k != kind.key]
+        PlgOptionsManager.set_value_from_key(
+            "recent_kinds", json.dumps({"keys": keys[:8]})
+        )
+        self.chosen = kind
+        self.panel.select_layer(layer)
+        if kind.vertices == 1:
+            self.session.cancel_pending()  # a point has no next vertex
+            self.session.single_point = True
+            self.finish_feature()
+        else:
+            self.panel.set_message(
+                self.tr("{0}: aim at the next point, then 'Finish'.").format(
+                    kind.label
+                ),
+                "info",
+            )
+            self.refresh()
+
+    def forget_kind(self) -> None:
+        """Back to the list, keeping the vertices."""
+        self.chosen = None
+        self.session.single_point = False
+        self.panel.set_message("", "info")
+        self.refresh()
+
+    def create_type(self, label: str, layer_id: str) -> None:
+        """A kind asked for in the chooser."""
+        layer = QgsProject.instance().mapLayer(layer_id)
+        if layer is None:
+            return
+        self.panel.chooser.close_form()
+        self.add_new_type(layer, label)
+
+    def add_new_type(self, layer, label: str) -> None:
+        """A kind the lists lack, then taken for the object at hand."""
+        index = type_field(layer)
+        value = add_value(layer, index, label)
+        kind = next(
+            kind
+            for kind in kinds_of([layer])
+            if kind.value == value
+        )
+        if kind.fits(len(self.session.vertices)) and self.session.vertices:
+            self.choose_kind(kind)
+        else:
+            self.show_kinds()
+
+    def create_layer(self, title: str, geometry: str) -> None:
+        """A layer asked for in the chooser, which says why it cannot be."""
+        self.panel.set_message("", "info")
+        if self.add_new_layer(title, geometry) is None:
+            self.panel.chooser.fail(
+                self.panel.lbl_state.text()
+                or self.tr("This layer could not be created.")
+            )
+        else:
+            self.panel.chooser.close_form()
+
+    def add_new_layer(self, title: str, geometry: str):
+        """A layer the model lacks, beside the others in their GeoPackage."""
+        model_layer = next(
+            (layer for layer in self.capture_layers() if table_of(layer)), None
+        )
+        if model_layer is None:
+            return None
+        path = table_of(model_layer)[0]
+        table = table_name(title, {name for name, _source in tables_in(path)})
+        content = {
+            "name": title,
+            "layers": [
+                {
+                    "table": table,
+                    "title": title,
+                    "geometry": geometry,
+                    "fields": [
+                        {
+                            "name": "type",
+                            "type": "string",
+                            "label": "Type",
+                            "values": [title],
+                        },
+                        {
+                            "name": "etat",
+                            "type": "string",
+                            "label": "État",
+                            "values": ["neuf", "bon", "moyen", "dégradé"],
+                        },
+                        {
+                            "name": "observation",
+                            "type": "string",
+                            "label": "Observation",
+                        },
+                    ],
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            model_file = Path(folder) / f"{table}.json"
+            model_file.write_text(json.dumps(content), encoding="utf-8")
+            try:
+                run_algorithm(
+                    "create_layers",
+                    {
+                        "MODEL_FILE": str(model_file),
+                        "CRS": model_layer.crs(),
+                        "OUTPUT": path,
+                    },
+                )
+            except (ModelError, QgsProcessingException) as error:
+                self.panel.set_message(str(error), "error")
+                return None
+        layer = QgsVectorLayer(f"{path}|layername={table}", title, "ogr")
+        project = QgsProject.instance()
+        parent = project.layerTreeRoot().findLayer(model_layer.id()).parent()
+        project.addMapLayer(layer, False)
+        parent.addLayer(layer)
+        kind = kinds_of([layer])[0]
+        if kind.fits(len(self.session.vertices)) and self.session.vertices:
+            self.choose_kind(kind)
+        else:
+            self.show_kinds()
+        return layer
 
     def unpin(self) -> None:
         """Forget the pinned picture: the second view follows the sequence again."""
@@ -1113,16 +1647,18 @@ class DigitizingController(QObject):
         """Drop the object being captured."""
         self.stop_calibration()
         self.close_form()
+        self.by_sight, self.chosen = False, None
         self.session.abort()
         self.unpin()
-        self.panel.set_message(
-            (
-                ""
-                if self.enabled and self.current_picture is not None
-                else self.tr("Click on 'New object' to start a capture.")
-            ),
-            "info",
-        )
+        if self.enabled and self.current_picture is not None:
+            text = ""
+        elif self.capture_kinds():
+            text = self.tr("Display a picture, then aim at an object.")
+        elif self.panel.target_layer() is None:
+            text = ""  # no "New object" button: the panel offers to get layers
+        else:
+            text = self.tr("Click on 'New object' to start a capture.")
+        self.panel.set_message(text, "info")
 
     def on_command(self, name: str) -> None:
         """A key pressed on a picture does what the matching button does."""
@@ -1159,6 +1695,37 @@ class DigitizingController(QObject):
         """A click in the pinned view."""
         self.handle_aim(azimuth, elevation, self.second_view.picture)
 
+    def _can_aim(self, picture) -> bool:
+        """Whether a click on this picture can be an aim; say why when not."""
+        if picture is None:
+            reason = self.tr(
+                "No picture is displayed yet. Click on the map to open one, "
+                "then aim at the object."
+            )
+        elif (
+            not self.session.is_active
+            and self.calibrating is None
+            and not self.capture_kinds()
+        ):
+            if self.panel.target_layer() is None:
+                reason = self.tr(
+                    "No layer receives objects yet: choose your folder or create "
+                    "layers in the panel."
+                )
+            else:
+                reason = self.tr("Click on 'New object' before aiming at the picture.")
+        elif self.lens_pending(picture):
+            # a recognised model is to be confirmed first
+            self.ask_about_lens(picture)
+            reason = self.tr(
+                "First say which lens took these pictures (question above): "
+                "the aim depends on it."
+            )
+        else:
+            return True
+        self.panel.set_message(reason, "warning")
+        return False
+
     def handle_aim(self, azimuth: float, elevation: float, picture) -> None:
         """Turn a click into a sighting, or explain why it cannot be one."""
         if not self.enabled:
@@ -1167,21 +1734,10 @@ class DigitizingController(QObject):
             if not self.measuring_top and not self.checking:
                 return
         # never fail silently: a click that does nothing is impossible to debug
-        if picture is None:
-            self.panel.set_message(
-                self.tr(
-                    "No picture is displayed yet. Click on the map to open one, "
-                    "then aim at the object."
-                ),
-                "warning",
-            )
+        if not self._can_aim(picture):
             return
         if not self.session.is_active and self.calibrating is None:
-            self.panel.set_message(
-                self.tr("Click on 'New object' before aiming at the picture."),
-                "warning",
-            )
-            return
+            self.start_by_sight()
         self.log(
             message=(
                 f"Aim in {picture.get_id()[:8]}: azimuth {azimuth:.1f} deg, "
@@ -1198,9 +1754,17 @@ class DigitizingController(QObject):
             elevation=elevation,
             picture_date=self.picture_date(picture),
             tilt_known=bool(getattr(picture, "has_tilt", lambda: False)()),
+            position_accuracy=getattr(picture, "position_accuracy", None),
         )
         self._aimed[sighting.picture_id] = {
             "context": context_from_picture(picture),
+            "lens": self.lens_label(picture),
+            "shot": str(
+                getattr(picture, "date_local", None)
+                or getattr(picture, "date", "")
+                or ""
+            )
+            or self.picture_date(picture),
             "instance": str(getattr(picture, "instance_name", "") or ""),
             "license": str(getattr(picture, "license_name", "") or ""),
             "height": round(self.session.camera_height, 2),
@@ -1233,6 +1797,22 @@ class DigitizingController(QObject):
                 (self.second_view.pano_widget, self.second_view.picture),
             ):
                 self.turn_to_work(view, shown, own_aims=False)
+
+    def check_campaigns(self, vertex) -> None:
+        """Warn when a point mixes campaigns: their GNSS do not agree."""
+        keys = {
+            self._aimed[sighting.picture_id]["context"].key
+            for sighting in vertex.sightings
+            if sighting.picture_id in self._aimed
+        }
+        if len(keys) < 2:
+            return
+        text = self.tr(
+            "These aims come from two campaigns, whose GPS may differ by several "
+            "metres: better aim twice in the same one."
+        )
+        vertex.notes.append(text)
+        self.panel.set_message(text, "warning")
 
     def remind_height(self) -> None:
         """Once per campaign, when a single aim relies on an unchecked height."""
@@ -1334,10 +1914,16 @@ class DigitizingController(QObject):
             and not vertex.checks
         )
 
+    @property
+    def undecided(self) -> bool:
+        """An object located by sight, not yet said what it is."""
+        return self.by_sight and self.chosen is None
+
     def ready_to_describe(self) -> bool:
         """Whether a point is complete and trustworthy enough to open its form."""
         return (
             self.form is None
+            and not self.undecided  # no layer has a claim on it yet
             and self.panel.chk_autosave.isChecked()
             and self.is_single_point(self.panel.target_layer())
             and self.session.state is SessionState.AWAIT_FIRST
@@ -1350,6 +1936,8 @@ class DigitizingController(QObject):
         layer = self.panel.target_layer()
         if layer is None or not self.session.vertices or self.form is not None:
             return
+        if self.undecided:
+            return
 
         try:
             geometry = self.build_geometry(layer)
@@ -1357,6 +1945,7 @@ class DigitizingController(QObject):
             self.panel.set_message(str(error), "error")
             return
 
+        ensure_capture_fields(layer)
         if not layer.isEditable() and not layer.startEditing():
             self.panel.set_message(
                 self.tr("The target layer is not editable."), "error"
@@ -1393,8 +1982,52 @@ class DigitizingController(QObject):
                 self.tr("single aim") if aims == 1 else self.tr("{} aims").format(aims)
             ),
             "date_photo": first.picture_date,
-            "url_photo": f"https://explore.panoramax.fr?pic={first.picture_id}",
+            "url_photo": picture_url(first.picture_id),
+            "photos_sources": json.dumps(self.photos_used()),
+            "objectif": self.lenses_applied(),
+            "visees": self.aims_record(),
         }
+
+    def photos_used(self) -> list:
+        """The pictures aimed at, each with when it was taken."""
+        photos = {}
+        for vertex in self.session.vertices:
+            for sighting in vertex.sightings:
+                aimed = self._aimed.get(sighting.picture_id) or {}
+                photos.setdefault(
+                    sighting.picture_id,
+                    {
+                        "photo": sighting.picture_id,
+                        "url": picture_url(sighting.picture_id),
+                        "prise_de_vue": aimed.get("shot") or sighting.picture_date,
+                        # where the object is, seen from there
+                        "azimut": round(sighting.azimuth, 1),
+                        "site": round(sighting.elevation, 1),
+                    },
+                )
+        return list(photos.values())
+
+    def lenses_applied(self) -> str | None:
+        """The lens of each picture aimed at, None when all are 360°."""
+        labels = []
+        for vertex in self.session.vertices:
+            for sighting in vertex.sightings:
+                label = (self._aimed.get(sighting.picture_id) or {}).get("lens")
+                if label and label not in labels:
+                    labels.append(label)
+        return " ; ".join(labels) or None
+
+    def aims_record(self) -> str:
+        """The aims of the object in progress, as kept with it."""
+        vertices = self.session.vertices
+        aimed = self._aimed.get(vertices[0].sightings[0].picture_id) or {}
+        return kept_aims.record(
+            vertices,
+            self.session.camera_height,
+            self.heading_offset,
+            aimed.get("lens"),
+            aimed.get("instance", ""),
+        )
 
     def fill_feature(self, layer, feature) -> None:
         """Values proposed in the form before the operator sees it."""
@@ -1424,6 +2057,8 @@ class DigitizingController(QObject):
         put("dateLeve", QDate.fromString(measures["date_photo"][:10], "dd/MM/yyyy"))
         for name, value in self.location(fields).items():
             put(name, value)
+        if self.chosen is not None and self.chosen.layer_id == layer.id():
+            put(self.chosen.field, self.chosen.value)
 
     def location(self, fields) -> dict:
         """Address and municipality of the object, when the layer has room."""
@@ -1536,7 +2171,7 @@ class DigitizingController(QObject):
         fields = self.form_layer.fields()
         values = {
             name: measures[name]
-            for name in ("precision_m", "methode")
+            for name in ("precision_m", "methode", "objectif")
             if fields.lookupField(name) >= 0
         }
         if fields.lookupField("precisionPlanimetrique") >= 0:
@@ -1614,6 +2249,14 @@ class DigitizingController(QObject):
         feature = self._saved_feature
         if self.moved:  # the form kept the geometry it was opened with
             layer.changeGeometry(feature.id(), self.build_geometry(layer))
+        # checks and a top measured from the form came after it was filled
+        for name, value in (
+            (kept_aims.FIELD, self.aims_record()),
+            ("objectif", self.lenses_applied()),
+        ):
+            index = layer.fields().lookupField(name)
+            if index >= 0:
+                layer.changeAttributeValue(feature.id(), index, value)
         self._drop_form()
         self.after_saved(layer, feature)
 
@@ -1631,6 +2274,9 @@ class DigitizingController(QObject):
         if self.form is None:
             return
         self._drop_form()
+        if self.by_sight:  # not saved: what it is may have been wrong
+            self.chosen = None
+            self.session.single_point = False
         self.refresh()
 
     def set_aiming(self, enabled: bool) -> None:
@@ -1649,6 +2295,15 @@ class DigitizingController(QObject):
         else:
             origin = aimed.get("origin", "default")
         heading = self.calibration_library.get(context)
+        lens = aimed.get("lens")
+        current = self.current_picture
+        if (
+            lens is None
+            and self._flat(current)
+            and not self.lens_pending(current)
+            and campaign_code(context_from_picture(current)) == campaign_code(context)
+        ):
+            lens = self.lens_label(current)
         row = {
             "CAMPAIGN": campaign_code(context),
             "DATE": context.day,
@@ -1663,6 +2318,7 @@ class DigitizingController(QObject):
             "HEADING": heading.offset if heading is not None else None,
             "INSTANCE": aimed.get("instance"),
             "LICENSE": aimed.get("license"),
+            "LENS": lens,
         }
         return {key: value for key, value in row.items() if value is not None}
 
@@ -1718,6 +2374,9 @@ class DigitizingController(QObject):
         if heights:
             self._known_height = heights[-1]
         count = len(self.session.vertices)
+        self.chosen = None
+        if self.by_sight:
+            self.session.single_point = False
         self.session.start()
         self.panel.set_message(
             self.tr(
@@ -1746,8 +2405,14 @@ class DigitizingController(QObject):
             )
             if not model_file:
                 return
-        folder = QgsProject.instance().absolutePath() or QDir.homePath()
         name = Path(model_file).stem.replace(".", "_")
+        kept = self.capture_folder()
+        if kept is not None and kept.is_dir():
+            # the folder is the place: no file to ask for
+            self.create_model(str(kept / f"{name}.gpkg"), model_file)
+            self.refresh()
+            return
+        folder = QgsProject.instance().absolutePath() or QDir.homePath()
         path, _ = QFileDialog.getSaveFileName(
             self.panel,
             self.tr("Create capture layers"),
@@ -1760,6 +2425,111 @@ class DigitizingController(QObject):
                 path if path.lower().endswith(".gpkg") else path + ".gpkg", model_file
             )
 
+    # -- the capture folder: one place, and nothing else receives objects ----
+
+    def capture_folder(self) -> Path | None:
+        text = PlgOptionsManager.get_plg_settings().capture_folder
+        return Path(text) if text else None
+
+    def ask_folder(self) -> None:
+        current = (
+            self.capture_folder()
+            or QgsProject.instance().absolutePath()
+            or QDir.homePath()
+        )
+        path = QFileDialog.getExistingDirectory(
+            self.panel, self.tr("Capture folder"), str(current)
+        )
+        if path:
+            self.set_folder(path)
+
+    def set_folder(self, path) -> list:
+        """Take the layers of a folder for the only targets of the capture."""
+        self.abort_feature()  # an object in progress belonged to the previous one
+        PlgOptionsManager.set_value_from_key(
+            "capture_folder", str(Path(path)) if path else ""
+        )
+        layers = self.load_folder()
+        self.on_layers_changed()
+        self.refresh()
+        if layers:
+            self.panel.set_message(self.ready_text(), "info")
+        return layers
+
+    def load_folder(self) -> list:
+        """Add to the project the layers of the folder it does not have yet."""
+        folder = self.capture_folder()
+        if folder is None or not folder.is_dir():
+            return []
+        project = QgsProject.instance()
+        loaded = {
+            identity(*table_of(layer))
+            for layer in project.mapLayers().values()
+            if table_of(layer)
+        }
+        root, group = project.layerTreeRoot(), None
+        for path in sorted(folder.glob("*.gpkg")):
+            tables = tables_in(path)
+            titles = titles_of({name for name, _source in tables})
+            for name, source in tables:
+                if name == CAMPAIGN_TABLE or identity(path, name) in loaded:
+                    continue
+                layer = QgsVectorLayer(source, titles.get(name, name), "ogr")
+                if not layer.isValid() or not layer.isSpatial():
+                    continue
+                if group is None:
+                    group = root.findGroup(folder.name) or root.insertGroup(
+                        0, folder.name
+                    )
+                project.addMapLayer(layer, False)
+                group.addLayer(layer)
+        layers = self.capture_layers()
+        if layers and self.panel.target_layer() not in layers:
+            self.panel.select_layer(layers[0])
+        return layers
+
+    def ready_text(self) -> str:
+        """What to do next, once there are layers to fill."""
+        if self.current_picture is None:
+            return self.tr("Ready: click on a street of the map to see its picture.")
+        return self.tr("Capture layers ready: aim at an object in a picture.")
+
+    def capture_crs(self) -> QgsCoordinateReferenceSystem:
+        """The system of the project, or one suited to where the pictures are."""
+        project = QgsProject.instance()
+        if is_suitable(project.crs()):
+            return project.crs()
+        picture = self.current_picture
+        if picture is not None:
+            point = picture.get_geom()
+        else:
+            canvas = self.iface.mapCanvas()
+            to_wgs84 = QgsCoordinateTransform(
+                canvas.mapSettings().destinationCrs(),
+                QgsCoordinateReferenceSystem(WGS84),
+                project,
+            )
+            point = to_wgs84.transform(canvas.center())
+        return local_crs(point.x(), point.y())
+
+    def on_layers_changed(self, *_args) -> None:
+        """Keep the panel in step with what can receive objects."""
+        folder = self.capture_folder()
+        name, others = "", []
+        if folder is not None:
+            name = folder.name or str(folder)
+            if not folder.is_dir():
+                name = self.tr("{0} (not found)").format(name)
+            others = [
+                layer
+                for layer in QgsProject.instance().mapLayers().values()
+                if not in_folder(layer, folder)
+            ]
+        self.panel.cbo_layer.setExceptedLayerList(others)
+        self.panel.show_folder(name)
+        if self.enabled:
+            self.refresh()
+
     def show_welcome(self) -> None:
         """The getting started screen."""
         if self.welcome is None:
@@ -1771,7 +2541,7 @@ class DigitizingController(QObject):
         """Import, edit and use data models."""
         DlgModels(self, self.iface.mainWindow()).exec()
 
-    def create_model(self, path: str, model_file: str = "") -> list:
+    def create_model(self, path: str, model_file: str = "", crs=None) -> list:
         """Add the layers of a model to the project and select the first."""
         project = QgsProject.instance()
         model_file = model_file or str(BUNDLED_MODELS["mobilier"])
@@ -1781,11 +2551,7 @@ class DigitizingController(QObject):
                 "create_layers",
                 {
                     "MODEL_FILE": model_file,
-                    "CRS": (
-                        project.crs()
-                        if project.crs().isValid()
-                        else QgsCoordinateReferenceSystem(WGS84)
-                    ),
+                    "CRS": crs or self.capture_crs(),
                     "OUTPUT": path,
                 },
             )
@@ -1812,10 +2578,7 @@ class DigitizingController(QObject):
             group.addLayer(layer)
             added.append(layer)
         self.panel.select_layer(added[0])
-        self.panel.set_message(
-            self.tr("Capture layers ready: choose one, then 'New object'."),
-            "info",
-        )
+        self.panel.set_message(self.ready_text(), "info")
         return added
 
     @staticmethod
@@ -1848,30 +2611,15 @@ class DigitizingController(QObject):
             else:
                 points.append(QgsPoint(projected.x(), projected.y()))
 
-        geometry_type = layer.geometryType()
-        if geometry_type == QgsWkbTypes.GeometryType.PointGeometry:
-            if QgsWkbTypes.isMultiType(layer.wkbType()):
-                cloud = QgsMultiPoint()
-                for point in points:
-                    cloud.addGeometry(point)
-                return QgsGeometry(cloud)
-            geometry = QgsGeometry(points[0])
-        elif geometry_type == QgsWkbTypes.GeometryType.LineGeometry:
-            if len(points) < 2:
-                raise ValueError(self.tr("A line needs at least two vertices."))
-            geometry = QgsGeometry(QgsLineString(points))
-        else:
-            if len(points) < 3:
-                raise ValueError(self.tr("A polygon needs at least three vertices."))
-            ring = QgsLineString(points)
-            ring.close()
-            polygon = QgsPolygon()
-            polygon.setExteriorRing(ring)
-            geometry = QgsGeometry(polygon)
-
-        if QgsWkbTypes.isMultiType(layer.wkbType()):
-            geometry.convertToMultiType()
-        return geometry
+        try:
+            return kept_aims.assemble(points, layer.wkbType())
+        except ValueError as error:
+            message = (
+                self.tr("A line needs at least two vertices.")
+                if str(error) == "line"
+                else self.tr("A polygon needs at least three vertices.")
+            )
+            raise ValueError(message) from error
 
     # ------------------------------------------------------------------
     # Feedback
@@ -1879,13 +2627,45 @@ class DigitizingController(QObject):
 
     def refresh(self) -> None:
         """Refresh the panel, the picture overlay and the map decorations."""
-        self.session.single_point = self.is_single_point(self.panel.target_layer())
+        self.session.single_point = not self.undecided and self.is_single_point(
+            self.panel.target_layer()
+        )
         self.panel.refresh(self.session)
+        self.panel.by_sight(
+            (self.by_sight or not self.session.is_active)
+            and bool(self.capture_kinds()),
+            self.chosen.label
+            if self.chosen is not None and self.chosen.vertices > 1
+            else "",
+        )
+        self.show_kinds()
+        if self.undecided:
+            self.panel.btn_finish.setVisible(False)  # the list is the way on
         if self.session.last_vertex is None and self._known_height is not None:
             self.panel.btn_use_height.setEnabled(True)
         self.refresh_overlay()
         self.refresh_rubber_bands()
         self.refresh_suggestions()
+        self.show_campaign()
+
+    def show_campaign(self) -> None:
+        """Which campaign the height and the lens below are about."""
+        picture = self.current_picture
+        if picture is not None and self.panel.lbl_state.text() == self.tr(
+            "Ready: click on a street of the map to see its picture."
+        ):
+            self.panel.set_message("", "info")
+        if picture is None or not self.enabled:
+            self.panel.show_campaign("")
+            return
+        context = context_from_picture(picture)
+        parts = [context.day, context.author, context.camera_model]
+        self.panel.show_campaign(
+            self.tr("Campaign: {0}").format(
+                " · ".join(str(part) for part in parts if part)
+                or self.tr("unknown")
+            )
+        )
 
     def refresh_overlay(self) -> None:
         """Draw the aims and the epipolar guide on both views."""
@@ -1893,7 +2673,9 @@ class DigitizingController(QObject):
         if unpin is not None:
             unpin.setEnabled(self.pinned)
             unpin.setVisible(self.pinned)
-            self.panel.btn_pin.setVisible(not self.pinned)
+            self.panel.btn_pin.setVisible(
+                not self.pinned and self.current_picture is not None
+            )
         self.decorate(
             self.viewer.pano_widget,
             self.current_picture,
@@ -1951,6 +2733,7 @@ class DigitizingController(QObject):
                 markers.append((sighting.azimuth, sighting.elevation, "first", label))
 
         widget.set_aim_markers(markers)
+        widget.set_plumb_lines(self.plumb_lines(picture_id))
 
         samples = []
         if (
@@ -1976,6 +2759,27 @@ class DigitizingController(QObject):
 
         set_hint(self.current_hint(picture_id))
 
+    def plumb_lines(self, picture_id: str) -> list:
+        """(azimuth, elevation, distance) of the feet a top is expected above."""
+        if self.calibrating is not None:
+            if self.panel.on_object() and len(self.calibrating) == 1:
+                foot = self.calibrating[0]
+                if foot.picture_id == picture_id:
+                    return [(foot.azimuth, foot.elevation, None)]
+            return []
+        if self.measuring_top:
+            vertices = self.session.vertices
+        elif self.session.state is SessionState.AWAIT_APEX:
+            vertices = self.session.vertices[-1:]
+        else:
+            return []
+        return [
+            (sighting.azimuth, sighting.elevation, vertex.result.distances[index])
+            for vertex in vertices
+            for index, sighting in enumerate(vertex.sightings)
+            if sighting.picture_id == picture_id
+        ]
+
     def form_hint(self) -> str:
         """Instruction displayed while calibrating, or while a form is open."""
         if self.calibrating is not None:
@@ -1991,6 +2795,41 @@ class DigitizingController(QObject):
             "turned and zoomed."
         )
 
+    def idle_hint(self) -> str:
+        """Instruction above a picture while no object is in progress."""
+        if self.capture_kinds():
+            return self.tr("Aim at the foot of an object.")
+        if self.panel.target_layer() is None:
+            return self.tr("First create the layers which will receive the objects.")
+        return self.tr("Digitizing mode: click on 'New object' to start.")
+
+    def first_hint(self) -> str:
+        """What to do while no aim is waiting for its second."""
+        if self.session.vertices and self.undecided:
+            return self.tr(
+                "Located. Say what it is in the panel, or add an aim to check it."
+            )
+        if self.session.vertices and self.session.single_point:
+            return self.tr(
+                "Point located. Press Enter to fill in its form, or add an aim "
+                "to check it."
+            )
+        if self.session.vertices and self.session.single_aim:
+            return self.tr(
+                "Vertex {} captured. Aim at the foot of the next one, or finish "
+                "the object from the panel."
+            ).format(len(self.session.vertices))
+        if self.session.vertices:
+            return self.tr(
+                "Vertex {} captured. Aim at the next vertex, or finish the "
+                "object from the panel."
+            ).format(len(self.session.vertices))
+        if self.session.single_aim:
+            return self.tr(
+                "Aim at the foot of the object, where it meets the ground."
+            )
+        return self.tr("Aim at the object to capture (first sighting).")
+
     def current_hint(self, picture_id: str = "") -> str:
         """Instruction displayed above a picture.
 
@@ -1999,28 +2838,9 @@ class DigitizingController(QObject):
         if self.calibrating is not None or self.form is not None:
             return self.form_hint()
         if not self.session.is_active:
-            return self.tr("Digitizing mode: click on 'New object' to start.")
+            return self.idle_hint()
         if self.session.state is SessionState.AWAIT_FIRST:
-            if self.session.vertices and self.session.single_point:
-                return self.tr(
-                    "Point located. Press Enter to fill in its form, or add an aim "
-                    "to check it."
-                )
-            if self.session.vertices and self.session.single_aim:
-                return self.tr(
-                    "Vertex {} captured. Aim at the foot of the next one, or finish "
-                    "the object from the panel."
-                ).format(len(self.session.vertices))
-            if self.session.vertices:
-                return self.tr(
-                    "Vertex {} captured. Aim at the next vertex, or finish the "
-                    "object from the panel."
-                ).format(len(self.session.vertices))
-            if self.session.single_aim:
-                return self.tr(
-                    "Aim at the foot of the object, where it meets the ground."
-                )
-            return self.tr("Aim at the object to capture (first sighting).")
+            return self.first_hint()
         if self.session.state is SessionState.AWAIT_SECOND:
             pending = self.session.pending
             if pending is not None and picture_id:
@@ -2293,7 +3113,9 @@ class DigitizingController(QObject):
             self.iface.mapCanvas().mapSettings().destinationCrs(),
             QgsProject.instance(),
         )
-        reliable = [item for item in suggestions if item.is_reliable]
+        reliable = self.of_the_same_campaign(
+            pending, [item for item in suggestions if item.is_reliable]
+        )
         spread = spread_suggestions(reliable, MAX_SUGGESTIONS_SHOWN)
         for suggestion in spread:
             self.band_suggestions.addPoint(transform.transform(suggestion.origin))
@@ -2302,6 +3124,20 @@ class DigitizingController(QObject):
             item for item in spread if item.picture_id != self._neighbour_id
         ]
         self.panel.set_suggestions(len(self.suggested), self._suggested_index)
+
+    def of_the_same_campaign(self, pending: Sighting, suggestions: list) -> list:
+        """Those shot with the first aim: two campaigns disagree by metres.
+
+        The others are offered only when that campaign has nothing to show.
+        """
+        aimed = self._aimed.get(pending.picture_id)
+        campaigns = getattr(self._candidates, "campaigns", {})
+        if not aimed or not campaigns:
+            return suggestions
+        context = aimed["context"]
+        wanted = (context.day, context.author, context.camera_model)
+        same = [s for s in suggestions if campaigns.get(s.picture_id) == wanted]
+        return same or suggestions
 
     @staticmethod
     def _suggestion_search_bbox(origin: QgsPointXY) -> str:
@@ -2321,6 +3157,10 @@ class DigitizingController(QObject):
         self._cancel_search()
         try:
             QgsProject.instance().layersWillBeRemoved.disconnect(self.on_layers_removed)
+            QgsProject.instance().layerTreeRoot().addedChildren.disconnect(
+                self.on_layers_changed
+            )
+            QgsProject.instance().layersRemoved.disconnect(self.on_layers_changed)
         except (TypeError, RuntimeError):
             pass
         canvas = self.iface.mapCanvas()

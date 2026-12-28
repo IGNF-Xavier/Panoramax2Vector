@@ -44,6 +44,7 @@ COLUMNS = (
     ("hauteur_etalonnee_m", DOUBLE),
     ("hauteur_reference", STRING),
     ("correction_cap_deg", DOUBLE),
+    ("objectif", STRING),
     ("mise_a_jour", STRING),
 )
 

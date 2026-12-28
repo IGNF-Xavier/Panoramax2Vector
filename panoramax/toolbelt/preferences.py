@@ -56,6 +56,9 @@ class PlgSettingsStructure:
     heading_offset: float = 0.0
     heading_calibration: str = ""
     camera_height_calibration: str = ""
+    lens_choices: str = ""
+    capture_folder: str = ""  # its GeoPackages are what objects go into
+    recent_kinds: str = ""  # kinds of object captured last
     terrain_altitude: bool = True
     tilt_correction: bool = True
     pair_view: bool = True

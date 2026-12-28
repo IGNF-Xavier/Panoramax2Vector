@@ -26,7 +26,7 @@ from panoramax.logic.photogrammetry import (
     TriangulationError,
     TriangulationResult,
     camera_height_above_base,
-    is_camera_height_plausible,
+    is_below_ground,
     triangulate_many,
 )
 
@@ -61,6 +61,64 @@ def _altitudes(terrain, points: list) -> tuple[list, str]:
         return unknown
 
 
+#: two rays passing closer than this above one another are taken as agreeing
+MIN_VERTICAL_GAP_M = 0.35
+#: part of the accuracy of a position which two neighbour shots do not share
+RELATIVE_POSITION_ERROR = 0.2
+#: error on the angle of an aim whose picture does not declare the camera tilt
+UNKNOWN_TILT_DEG = 2.0
+#: slope between two shooting positions, assumed when there is no terrain model
+ASSUMED_SLOPE = 0.03
+
+
+def vertical_disagreement(
+    sightings: list,
+    distances: tuple,
+    ground: list,
+    angular_accuracy: float,
+    position_accuracy: float,
+) -> tuple[float, float]:
+    """How far the rays pass above one another, and how far they may.
+
+    Two rays always cross on the map, but each also says how high the aimed
+    detail stands. The height of the camera cancels between two shots of the
+    same camera, so a difference shows an aim which is not on the same detail,
+    or a shooting position which is wrong.
+
+    :param ground: terrain altitude under each shot, ``None`` where unknown
+    :return: (gap, tolerance) in meters, of the pair farthest beyond it
+    """
+    flat = any(altitude is None for altitude in ground)
+    heights, errors = [], []
+    for sighting, distance, altitude in zip(sightings, distances, ground):
+        slope = math.tan(math.radians(sighting.elevation))
+        angle = angular_accuracy + (0.0 if sighting.tilt_known else UNKNOWN_TILT_DEG)
+        heights.append((0.0 if flat else altitude) + distance * slope)
+        errors.append((slope, distance * math.radians(angle) * (1 + slope * slope)))
+
+    shared = max(0.05, RELATIVE_POSITION_ERROR * position_accuracy)
+    worst = (0.0, MIN_VERTICAL_GAP_M)
+    for first in range(len(sightings)):
+        for second in range(first + 1, len(sightings)):
+            relief = 0.1
+            if flat:
+                east, north = LocalFrame(sightings[first].origin).to_enu(
+                    sightings[second].origin
+                )
+                relief += ASSUMED_SLOPE * math.hypot(east, north)
+            sigma = math.sqrt(
+                errors[first][1] ** 2
+                + errors[second][1] ** 2
+                + (shared * (errors[first][0] - errors[second][0])) ** 2
+                + relief**2
+            )
+            tolerance = max(MIN_VERTICAL_GAP_M, 2.0 * sigma)
+            gap = abs(heights[first] - heights[second])
+            if gap - tolerance > worst[0] - worst[1]:
+                worst = (gap, tolerance)
+    return worst
+
+
 def locate(
     sightings: list,
     angular_accuracy: float,
@@ -72,8 +130,15 @@ def locate(
 
     :param sightings: one or more aims at the same point
     :param camera_height: height of the camera above the ground, for one aim
+    :param position_accuracy: accuracy assumed for the shots which publish none
     :param terrain: callable returning (altitudes, source) for a list of points
     """
+    published = [sighting.position_accuracy for sighting in sightings]
+    if any(value is not None for value in published):
+        # the least precise shot bounds the position
+        position_accuracy = max(
+            position_accuracy if value is None else value for value in published
+        )
     if len(sightings) == 1:
         return _on_ground(
             sightings[0], angular_accuracy, position_accuracy, camera_height, terrain
@@ -87,12 +152,25 @@ def locate(
     except TriangulationError as error:
         return Located(error=str(error))
 
-    located = Located(result=result, notes=list(result.warnings))
     distances = result.distances
     closest = distances.index(min(distances))
-    (below_camera, below_object), source = _altitudes(
-        terrain, [sightings[closest].origin, result.point]
+    altitudes, source = _altitudes(
+        terrain, [sighting.origin for sighting in sightings] + [result.point]
     )
+    below_camera, below_object = altitudes[closest], altitudes[-1]
+
+    gap, tolerance = vertical_disagreement(
+        sightings, distances, altitudes[:-1], angular_accuracy, position_accuracy
+    )
+    if gap > tolerance:
+        result.warnings.append(
+            _tr(
+                "The aims contradict each other: they cross on the map but pass "
+                "{:.1f} m above one another. Check that they are on the same detail."
+            ).format(gap)
+        )
+
+    located = Located(result=result, notes=list(result.warnings))
     located.ground_elevation = below_object
     located.ground_source = source if below_object is not None else ""
 
@@ -105,7 +183,7 @@ def locate(
         if below_camera is not None and below_object is not None:
             height += below_object - below_camera
         located.camera_height = height
-        if not is_camera_height_plausible(height):
+        if is_below_ground(height):
             located.notes.append(
                 _tr(
                     "Unusual camera height deduced ({:.1f} m): the two aims may not be on "

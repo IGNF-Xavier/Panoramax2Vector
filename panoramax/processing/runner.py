@@ -16,7 +16,9 @@ from panoramax.processing.calibrate_camera_height import (
 )
 from panoramax.processing.create_layers import CreateLayersAlgorithm
 from panoramax.processing.geocode import GeocodeAlgorithm
+from panoramax.processing.import_lens import ImportLensAlgorithm
 from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
+from panoramax.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
 from panoramax.processing.register_campaign import RegisterCampaignAlgorithm
 
 #: The algorithms the interface runs: the very classes the toolbox offers.
@@ -26,6 +28,8 @@ ALGORITHMS = {
     "geocode": GeocodeAlgorithm,
     "calibrate_camera_height": CalibrateCameraHeightAlgorithm,
     "register_campaign": RegisterCampaignAlgorithm,
+    "import_lens": ImportLensAlgorithm,
+    "recompute_from_aims": RecomputeFromAimsAlgorithm,
 }
 
 

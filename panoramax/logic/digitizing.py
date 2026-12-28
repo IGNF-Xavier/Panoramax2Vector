@@ -28,6 +28,9 @@ from panoramax.logic.photogrammetry import (
 
 #: Camera height assumed until the operator measures or sets it.
 DEFAULT_CAMERA_HEIGHT_M: float = 2.0
+#: a top this far beside the vertical of the foot is reported
+LEANING_M = 0.15
+LEANING_PART = 0.08
 
 
 class SessionState(Enum):
@@ -330,10 +333,19 @@ class DigitizingSession(QObject):
             accuracy = height * vertex.radial / distance + distance * math.radians(
                 self.angular_accuracy
             )
-        self.message.emit(
-            self.tr("Height measured: {:.2f} m (± {:.2f} m).").format(height, accuracy),
-            False,
+        text = self.tr("Height measured: {:.2f} m (± {:.2f} m).").format(
+            height, accuracy
         )
+        # how far the aim at the top passes beside the vertical of the foot
+        turn = (sighting.azimuth - vertex.sightings[index].azimuth + 180) % 360 - 180
+        aside = distance * abs(math.sin(math.radians(turn)))
+        leaning = aside > max(LEANING_M, LEANING_PART * height)
+        if leaning:
+            text += " " + self.tr(
+                "The top is {:.1f} m aside from the vertical of the foot: leaning "
+                "object, or another detail."
+            ).format(aside)
+        self.message.emit(text, leaning)
         return True
 
     # -- undo --------------------------------------------------------------

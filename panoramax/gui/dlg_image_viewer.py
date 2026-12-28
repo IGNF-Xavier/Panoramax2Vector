@@ -7,11 +7,15 @@ from qgis.core import QgsApplication
 from qgis.PyQt import uic
 from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtWidgets import QPushButton
+from qgis.PyQt.QtWidgets import QHBoxLayout
+from qgis.PyQt.QtWidgets import QComboBox
 from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFrame,
     QLabel,
     QScrollArea,
+    QSizePolicy,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -57,6 +61,30 @@ class DlgImageViewer(QDockWidget):
         self.digitizing_hint.setVisible(False)
         self.verticalLayout.insertWidget(0, self.digitizing_hint)
 
+        # other campaigns at this place, and the way on when a sequence stops
+        self.around_row = QWidget()
+        around = QHBoxLayout(self.around_row)
+        around.setContentsMargins(0, 0, 0, 0)
+        around.addWidget(QLabel(self.tr("Pictures taken here:")))
+        self.cbo_dates = QComboBox()
+        self.cbo_dates.setToolTip(
+            self.tr(
+                "The latest is shown first. An older one tells what was there before."
+            )
+        )
+        around.addWidget(self.cbo_dates)
+        self.btn_straight = QPushButton()
+        self.btn_straight.setToolTip(
+            self.tr("This sequence stops or turns: go on in another one.")
+        )
+        around.addWidget(self.btn_straight)
+        around.addStretch(1)
+        self.around_row.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
+        )
+        self.around_row.setVisible(False)
+        self.verticalLayout.insertWidget(1, self.around_row)
+
         #: docked above or below the map: everything is laid out in width
         self.wide = False
         self._infos = None
@@ -94,6 +122,8 @@ class DlgImageViewer(QDockWidget):
         top_layout = QVBoxLayout(top)
         top_layout.setContentsMargins(0, 0, 0, 0)
         top_layout.addWidget(self.digitizing_hint)
+        self.verticalLayout.removeWidget(self.around_row)
+        top_layout.addWidget(self.around_row)
         top_layout.addWidget(self.view_splitter, 10)
         self.verticalLayout.removeItem(self.gridLayout)
         top_layout.addLayout(self.gridLayout)
@@ -111,7 +141,8 @@ class DlgImageViewer(QDockWidget):
         self.main_splitter.setStretchFactor(1, 2)
         self.digitizing_scroll.setVisible(False)
 
-        self.verticalLayout.addWidget(self.main_splitter)
+        # every spare pixel of height belongs to the pictures and the panel
+        self.verticalLayout.addWidget(self.main_splitter, 10)
 
     def apply_dock_area(self, area) -> None:
         """Lay the panel out to suit where it is docked."""
@@ -190,6 +221,24 @@ class DlgImageViewer(QDockWidget):
         :rtype: None
         """
         self.pano_widget.setPixmap(pixmap, field_of_view)
+
+    def set_surroundings(
+        self, dates: list, current: str = "", straight: str = ""
+    ) -> None:
+        """Offer the other campaigns of the place.
+
+        :param dates: (label, picture id), one per campaign
+        :param current: id of the picture on screen
+        :param straight: label of the way on, empty when the sequence goes on
+        """
+        self.cbo_dates.clear()
+        for label, picture_id in dates:
+            self.cbo_dates.addItem(label, picture_id)
+        self.cbo_dates.setCurrentIndex(max(0, self.cbo_dates.findData(current)))
+        self.cbo_dates.setEnabled(len(dates) > 1)
+        self.btn_straight.setText(straight)
+        self.btn_straight.setVisible(bool(straight))
+        self.around_row.setVisible(len(dates) > 1 or bool(straight))
 
     def set_content_infos(self, picture_infos: Picture, pictures_count: int = 0):
         """

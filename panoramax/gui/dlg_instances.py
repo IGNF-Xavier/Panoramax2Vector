@@ -14,10 +14,8 @@ from qgis.PyQt.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
     QHeaderView,
-    QInputDialog,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -39,6 +37,7 @@ class DlgInstances(QDialog):
         super().__init__(parent)
         self.registry = registry
         self.current_url = (current_url or "").rstrip("/")
+        self._forgetting = ""  # address whose removal was asked once
         self.selected_instance: Instance | None = None
 
         self.setWindowTitle(self.tr("Panoramax instances"))
@@ -112,21 +111,28 @@ class DlgInstances(QDialog):
         self.lbl_status.setWordWrap(True)
         layout.addWidget(self.lbl_status)
 
-        buttons_row = QHBoxLayout()
-        self.btn_add = QPushButton(self.tr("Add an instance..."))
+        # the address is typed here: no window over this one
+        add_row = QHBoxLayout()
+        self.lne_address = QLineEdit()
+        self.lne_address.setPlaceholderText(
+            self.tr("Address of another instance, https://my-panoramax.fr")
+        )
+        add_row.addWidget(self.lne_address, 1)
+        self.btn_add = QPushButton(self.tr("Add"))
         self.btn_add.setIcon(QIcon(QgsApplication.iconPath("mActionAdd.svg")))
         self.btn_add.setToolTip(
             self.tr("Register a Panoramax server that is not federated.")
         )
+        self.btn_add.setAutoDefault(False)
+        add_row.addWidget(self.btn_add)
         self.btn_remove = QPushButton(self.tr("Forget"))
+        self.btn_remove.setAutoDefault(False)
         self.btn_remove.setIcon(
             QIcon(QgsApplication.iconPath("mActionRemove.svg"))
         )
         self.btn_remove.setEnabled(False)
-        buttons_row.addWidget(self.btn_add)
-        buttons_row.addWidget(self.btn_remove)
-        buttons_row.addStretch(1)
-        layout.addLayout(buttons_row)
+        add_row.addWidget(self.btn_remove)
+        layout.addLayout(add_row)
 
         self.button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -139,7 +145,8 @@ class DlgInstances(QDialog):
         # -- wiring
         self.lne_filter.textChanged.connect(self.apply_filter)
         self.btn_refresh.clicked.connect(self.refresh)
-        self.btn_add.clicked.connect(self.add_instance)
+        self.btn_add.clicked.connect(lambda _=False: self.add_instance())
+        self.lne_address.returnPressed.connect(self.add_instance)
         self.btn_remove.clicked.connect(self.forget_instance)
         self.tbl_instances.itemSelectionChanged.connect(self.on_selection_changed)
         self.tbl_instances.doubleClicked.connect(self.accept)
@@ -212,6 +219,8 @@ class DlgInstances(QDialog):
 
     def on_selection_changed(self) -> None:
         instance = self.current_instance()
+        self._forgetting = ""
+        self.btn_remove.setText(self.tr("Forget"))
         self.btn_remove.setEnabled(bool(instance and instance.is_custom))
         if instance and instance.description:
             self.lbl_status.setText(instance.description)
@@ -221,48 +230,47 @@ class DlgInstances(QDialog):
     # ------------------------------------------------------------------
 
     def add_instance(self) -> None:
-        """Ask for a URL, check it really is a Panoramax server, register it."""
-        url, accepted = QInputDialog.getText(
-            self,
-            self.tr("Add a Panoramax instance"),
-            self.tr("Address of the instance (for example https://my-panoramax.fr):"),
-        )
-        if not accepted or not url.strip():
+        """Check the address typed really is a Panoramax server, register it."""
+        url = self.lne_address.text().strip()
+        if not url:
+            self.lne_address.setFocus()
             return
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             instance = self.registry.probe(url)
         except ValueError as error:
-            QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, self.tr("Unreachable instance"), str(error))
+            self.lbl_status.setText(str(error))
             return
         finally:
             QApplication.restoreOverrideCursor()
 
         self.registry.add_custom_instance(instance)
         self.current_url = instance.url
+        self.lne_address.clear()
         self.populate()
         self.lbl_status.setText(
             self.tr("{} added.").format(instance.display_name)
         )
 
     def forget_instance(self) -> None:
-        """Remove a hand-registered instance."""
+        """Remove a hand-registered instance, on a second press."""
         instance = self.current_instance()
         if instance is None or not instance.is_custom:
             return
-        confirmation = QMessageBox.question(
-            self,
-            self.tr("Forget this instance"),
-            self.tr("Remove {} from the list?").format(instance.display_name),
-        )
-        if confirmation != QMessageBox.StandardButton.Yes:
+        if self._forgetting != instance.url:
+            self._forgetting = instance.url
+            self.btn_remove.setText(self.tr("Confirm the removal"))
+            self.lbl_status.setText(
+                self.tr("Remove {} from the list?").format(instance.display_name)
+            )
             return
         self.registry.remove_custom_instance(instance.url)
         self.populate()
 
     def accept(self) -> None:
+        if self.lne_address.hasFocus():
+            return
         instance = self.current_instance()
         if instance is None:
             return

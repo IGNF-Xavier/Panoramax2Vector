@@ -22,6 +22,7 @@ from panoramax.__about__ import (
     __title__,
     __uri_homepage__,
 )
+from panoramax.gui.picture_links import PictureLinks
 from panoramax.gui.digitizing_controller import DigitizingController
 from panoramax.gui.dlg_authentication import AuthenticationDialog
 from panoramax.gui.dlg_digitizing import DlgDigitizing
@@ -126,6 +127,8 @@ class PluginPanoramaxPlugin:
         )
         # map tool
         self.map_tool = PanoramaxMapTool(self.iface.mapCanvas(), self.iface)
+        # "Photo 1" in the form of an object shows it here, not in a browser
+        self.picture_links = PictureLinks(self.show_linked_picture)
 
         # Digitize objects seen in the pictures
         # both live inside the picture viewer, as panes of a single panel
@@ -245,6 +248,13 @@ class PluginPanoramaxPlugin:
                 self.action_digitize.setChecked(False)
                 self.toggle_digitizing(False)
 
+    def show_linked_picture(self, picture_id, azimuth, elevation) -> None:
+        """A picture asked for by the form or an action of an object."""
+        if not self.action_viewer.isChecked():
+            self.action_viewer.setChecked(True)
+            self.activate_map_tool(True)
+        self.map_tool.open_picture(picture_id, azimuth, elevation)
+
     def toggle_digitizing(self, checked: bool) -> None:
         """Show or hide the digitizing workflow.
 
@@ -268,13 +278,10 @@ class PluginPanoramaxPlugin:
         self.digitizing_controller.set_enabled(checked)
         # refresh with whatever picture is already on screen
         self.digitizing_controller.on_picture_displayed()
-        if checked and not PlgOptionsManager().get_plg_settings().welcome_seen:
-            # the first time, say what this is and what it needs
-            PlgOptionsManager.set_value_from_key("welcome_seen", True)
-            self.digitizing_controller.show_welcome()
 
     def unload(self):
         """Cleans up when plugin is disabled/uninstalled."""
+        self.picture_links.unregister()
         if self.translator:
             QCoreApplication.removeTranslator(self.translator)
         # -- Clean up menu

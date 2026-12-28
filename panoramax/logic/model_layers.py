@@ -11,7 +11,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from qgis import core
 from qgis.core import (
+    Qgis,
+    QgsAction,
+    QgsAttributeEditorField,
     QgsCategorizedSymbolRenderer,
     QgsCoordinateReferenceSystem,
     QgsDefaultValue,
@@ -30,8 +34,12 @@ from qgis.core import (
 )
 from qgis.PyQt.QtGui import QColor
 
+from panoramax.logic.catalogue import values_of
 from panoramax.logic.data_model import DataModel, ModelField, ModelLayer
 from panoramax.logic.field_types import BOOLEAN, DATE, DOUBLE, INTEGER, STRING
+
+#: QGIS 3.30 and later: text and expressions inside a form
+QgsAttributeEditorTextElement = getattr(core, "QgsAttributeEditorTextElement", None)
 
 _TYPES = {
     "string": STRING,
@@ -56,10 +64,16 @@ MEASURED_FIELDS = (
     ModelField("methode", "string", "Méthode"),
     ModelField("date_photo", "string", "Date de la photo"),
     ModelField("url_photo", "string", "Photo"),
+    ModelField("photos_sources", "string", "Photos sources"),
     ModelField("source", "string", "Source"),
     ModelField("campagne", "string", "Campagne photo"),
     ModelField("hauteur_camera_m", "number", "Hauteur de caméra (m)"),
+    ModelField("objectif", "string", "Objectif"),
+    ModelField("visees", "string", "Visées"),
 )
+
+#: Fields a layer made by an earlier version does not have yet.
+ADDED_FIELDS = ("objectif", "visees", "photos_sources")
 
 PALETTE = (
     "#1e88e5",
@@ -123,6 +137,7 @@ def create_layers(
             if not layer.isValid():
                 raise OSError(f"{item.table} cannot be read back from {path}")
             _configure(layer, all_fields(item))
+            photo_links(layer)
             _symbolise(layer, item)
             _save_style(layer)
         elif _complete(layer, item):
@@ -196,6 +211,35 @@ def _configure(layer: QgsVectorLayer, fields: tuple) -> None:
     layer.setEditFormConfig(config)
 
 
+def ensure_capture_fields(layer: QgsVectorLayer) -> bool:
+    """Give a layer of an earlier version the fields added since.
+
+    Only a GeoPackage layer the plugin made, without unsaved edits.
+
+    :return: whether a field was added
+    """
+    fields = layer.fields()
+    if (
+        layer.providerType() != "ogr"
+        or ".gpkg" not in layer.source().lower()
+        or layer.isEditable()
+        or fields.lookupField("campagne") < 0
+    ):
+        return False
+    missing = tuple(
+        item
+        for item in MEASURED_FIELDS
+        if item.name in ADDED_FIELDS and fields.lookupField(item.name) < 0
+    )
+    if not missing or not layer.dataProvider().addAttributes(
+        [QgsField(item.name, STRING) for item in missing]
+    ):
+        return False
+    layer.updateFields()
+    _configure(layer, missing)
+    return True
+
+
 def _complete(layer: QgsVectorLayer, item: ModelLayer) -> bool:
     """Add what a newer model brings. Return whether anything changed."""
     fields = all_fields(item)
@@ -208,6 +252,8 @@ def _complete(layer: QgsVectorLayer, item: ModelLayer) -> bool:
             raise OSError(f"{item.table}: new fields cannot be added")
         layer.updateFields()
         _configure(layer, tuple(missing))
+    if any(field.name == "photos_sources" for field in missing):
+        photo_links(layer)
     changed = bool(missing)
 
     for field in fields:
@@ -238,6 +284,30 @@ def _complete(layer: QgsVectorLayer, item: ModelLayer) -> bool:
     return changed
 
 
+def add_value(layer: QgsVectorLayer, index: int, label: str):
+    """Add a kind to the list of a field, and keep it in the GeoPackage.
+
+    :return: the value stored for this label, the existing one if it is there
+    """
+    current = values_of(layer, index)
+    for known, code in current:
+        if known.casefold() == label.casefold():
+            return code
+    codes = [str(code) for _label, code in current]
+    value = label
+    if codes and all(code.isdigit() for code in codes):  # a coded list
+        value = str(max(int(code) for code in codes) + 1).zfill(len(codes[0]))
+    layer.setEditorWidgetSetup(index, _value_map(current + [(label, value)]))
+    renderer = layer.renderer()
+    if isinstance(renderer, QgsCategorizedSymbolRenderer) and (
+        renderer.classAttribute() == layer.fields()[index].name()
+    ):
+        symbol = _symbol(layer, PALETTE[len(current) % len(PALETTE)])
+        renderer.addCategory(QgsRendererCategory(value, symbol, label))
+    _save_style(layer)
+    return value
+
+
 def _symbol(layer: QgsVectorLayer, colour: str) -> QgsSymbol:
     geometry = layer.geometryType()
     symbol = QgsSymbol.defaultSymbol(geometry)
@@ -250,6 +320,79 @@ def _symbol(layer: QgsVectorLayer, colour: str) -> QgsSymbol:
     elif geometry == QgsWkbTypes.GeometryType.LineGeometry:
         symbol.setWidth(1.0)
     return symbol
+
+
+#: The pictures of an object, one line each, built from the list it keeps. The
+#: first link opens the picture in the plugin, the last one on the web.
+PHOTO_TABLE = """[% CASE WHEN coalesce("photos_sources", '') = '' THEN '' ELSE
+'<table cellspacing="8"><tr><th align="left">Voir dans QGIS</th>'
+|| '<th align="left">Prise de vue</th><th align="left">Sur le web</th></tr>'
+|| array_to_string(array_foreach(
+     generate_series(1, array_length(from_json("photos_sources"))),
+     with_variable('photo', array_get(from_json("photos_sources"), @element - 1),
+       with_variable('quand', coalesce(map_get(@photo, 'prise_de_vue'), ''),
+         '<tr><td><a href="panoramaxqgis:' || map_get(@photo, 'photo')
+         || '?azimut=' || coalesce(to_string(map_get(@photo, 'azimut')), '')
+         || '&amp;site=' || coalesce(to_string(map_get(@photo, 'site')), '')
+         || '">Photo ' || to_string(@element) || '</a></td><td>'
+         || CASE WHEN substr(@quand, 5, 1) = '-' THEN
+              substr(@quand, 9, 2) || '/' || substr(@quand, 6, 2) || '/'
+              || substr(@quand, 1, 4) || ' ' || substr(@quand, 12, 8)
+            ELSE @quand END
+         || '</td><td><a href="' || map_get(@photo, 'url')
+         || '">Panoramax</a></td></tr>'))), '')
+|| '</table>' END %]"""
+
+
+def _photo_action(description: str, command: str) -> QgsAction:
+    kind = getattr(QgsAction, "OpenUrl", None)
+    if kind is None:
+        kind = Qgis.AttributeActionType.OpenUrl
+    action = QgsAction(kind, description, command)
+    action.setActionScopes({"Feature", "Canvas", "Field"})
+    return action
+
+
+def photo_links(layer: QgsVectorLayer) -> None:
+    """Make the pictures of an object one click away: form and attribute table.
+
+    The form shows them as a table. It needs QGIS 3.30: before, the list stays
+    readable as text and the actions of the layer open the pictures.
+    """
+    actions = layer.actions()
+    for number in (1, 2, 3):
+        photo = f'array_get(from_json("photos_sources"), {number - 1})'
+        actions.addAction(
+            _photo_action(
+                f"Voir la photo {number} dans QGIS",
+                f"[% 'panoramaxqgis:' || map_get({photo}, 'photo') %]",
+            )
+        )
+    first = 'array_get(from_json("photos_sources"), 0)'
+    actions.addAction(
+        _photo_action(
+            "Voir la photo 1 sur Panoramax", f"[% map_get({first}, 'url') %]"
+        )
+    )
+
+    if QgsAttributeEditorTextElement is None:
+        return
+    config = layer.editFormConfig()
+    generated = config.layout() != Qgis.AttributeFormLayout.DragAndDrop
+    if generated:
+        config.setLayout(Qgis.AttributeFormLayout.DragAndDrop)
+    # asked for only now: changing the layout copies the configuration
+    root = config.invisibleRootContainer()
+    if generated:
+        root.clear()
+        for index, field in enumerate(layer.fields()):
+            # the pictures are shown as a table below; the aims are for programs
+            if field.name() not in ("fid", "url_photo", "photos_sources", "visees"):
+                root.addChildElement(QgsAttributeEditorField(field.name(), index, root))
+    table = QgsAttributeEditorTextElement("Photos sources", root)
+    table.setText(PHOTO_TABLE)
+    root.addChildElement(table)
+    layer.setEditFormConfig(config)
 
 
 def _symbolise(layer: QgsVectorLayer, item: ModelLayer) -> None:

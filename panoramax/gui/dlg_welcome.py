@@ -8,6 +8,7 @@ import urllib.parse
 
 import qgis.utils
 from qgis.core import QgsProject, QgsRasterLayer, QgsVectorLayer
+from qgis.gui import QgsCollapsibleGroupBox
 from qgis.PyQt.QtCore import QCoreApplication, Qt, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
@@ -19,8 +20,10 @@ from qgis.PyQt.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
 from panoramax.__about__ import __uri_homepage__
@@ -77,6 +80,7 @@ class DlgWelcome(QDialog):
         self.setWindowTitle(self.tr("Panoramax: getting started"))
         self.setMinimumWidth(620)
         self._build_ui()
+        self.layout().setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
@@ -85,10 +89,9 @@ class DlgWelcome(QDialog):
             self.tr(
                 "<h3>Capture the objects seen in street-level pictures</h3>"
                 "<ol>"
-                "<li><b>Click on the map</b>: the nearest picture opens below it.</li>"
-                "<li><b>Aim at the object</b> in two pictures, or once at its foot.</li>"
-                "<li><b>Fill in its form</b>: position, altitude, height and address "
-                "are computed for you.</li>"
+                "<li><b>Click on the map</b>: the latest picture there opens.</li>"
+                "<li><b>Aim at an object</b> in two pictures.</li>"
+                "<li><b>Say what it is</b>, check its form, save.</li>"
                 "</ol>"
                 "Accuracy follows the GNSS of the pictures, often 3 to 5 m."
             )
@@ -96,11 +99,9 @@ class DlgWelcome(QDialog):
         intro.setWordWrap(True)
         outer.addWidget(intro)
 
-        setup = QGroupBox(self.tr("Your setup"))
-        grid = QGridLayout(setup)
         self.status = {}
 
-        def row(key: str, title: str, *buttons) -> None:
+        def row(grid, key: str, title: str, *buttons) -> None:
             line = grid.rowCount()
             name = QLabel(title)
             name.setWordWrap(True)
@@ -115,32 +116,44 @@ class DlgWelcome(QDialog):
                 box.addWidget(button)
             grid.addLayout(box, line, 2)
 
+        where = QGroupBox(self.tr("Where do your objects go?"))
+        box = QVBoxLayout(where)
+        grid = QGridLayout()
+        self.btn_folder = QPushButton(self.tr("Choose my capture folder..."))
+        self.btn_folder.setDefault(True)
+        row(grid, "layers", self.tr("Capture folder"), self.btn_folder)
+        grid.setColumnStretch(1, 1)
+        box.addLayout(grid)
+        self.create_row = QWidget()
+        create = QHBoxLayout(self.create_row)
+        create.setContentsMargins(0, 0, 0, 0)
+        create.addWidget(QLabel(self.tr("Create layers:")))
         self.btn_furniture = QPushButton(self.tr("Street furniture"))
         self.btn_furniture.setToolTip(self.tr("The default model."))
         self.btn_pcrs = QPushButton("PCRS 2.0")
         self.btn_models = QPushButton(self.tr("Other models..."))
-        row(
-            "layers",
-            self.tr("Capture layers"),
-            self.btn_furniture,
-            self.btn_pcrs,
-            self.btn_models,
-        )
-        self.btn_ortho = QPushButton(self.tr("Add to the project"))
-        row("ortho", self.tr("IGN orthophoto background"), self.btn_ortho)
-        self.btn_check = QPushButton(self.tr("Check"))
-        row("services", self.tr("Pictures, terrain and address services"), self.btn_check)
-        row("processing", self.tr("QGIS Processing"))
-        grid.setColumnStretch(1, 1)
-        nothing = QLabel(
-            self.tr("Nothing else to install: no Python library, no external software.")
-        )
-        nothing.setStyleSheet(IDLE_STYLE)
-        grid.addWidget(nothing, grid.rowCount(), 0, 1, 3)
-        outer.addWidget(setup)
+        for button in (self.btn_furniture, self.btn_pcrs, self.btn_models):
+            create.addWidget(button)
+        create.addStretch(1)
+        box.addWidget(self.create_row)
+        outer.addWidget(where)
 
-        settings = QGroupBox(self.tr("Main settings"))
-        box = QVBoxLayout(settings)
+        options = QgsCollapsibleGroupBox(self.tr("Background, services and settings"))
+        options.setCollapsed(True)
+        more = QVBoxLayout(options)
+        grid = QGridLayout()
+        self.btn_ortho = QPushButton(self.tr("Add to the project"))
+        row(grid, "ortho", self.tr("IGN orthophoto background"), self.btn_ortho)
+        self.btn_check = QPushButton(self.tr("Check"))
+        row(
+            grid,
+            "services",
+            self.tr("Pictures, terrain and address services"),
+            self.btn_check,
+        )
+        row(grid, "processing", self.tr("QGIS Processing"))
+        grid.setColumnStretch(1, 1)
+        more.addLayout(grid)
         panel = self.controller.panel
         self.mirrors = []
         for target, label, help_text in (
@@ -157,7 +170,10 @@ class DlgWelcome(QDialog):
             (
                 panel.chk_geocode,
                 self.tr("Address and municipality"),
-                self.tr("filled in the form; positions are sent to data.geopf.fr"),
+                self.tr(
+                    "filled in the form; positions are sent to data.geopf.fr, outside "
+                    "France to OpenStreetMap"
+                ),
             ),
             (
                 panel.chk_tilt,
@@ -169,17 +185,18 @@ class DlgWelcome(QDialog):
             check.toggled.connect(target.setChecked)
             target.toggled.connect(check.setChecked)
             self.mirrors.append((check, target))
-            box.addWidget(check)
+            more.addWidget(check)
         height = QLabel(
             self.tr(
-                "<b>Camera height</b>: single aims depend on it. Enter it if you "
-                "know it, or calibrate it on a pedestrian crossing or a measured "
-                "object ('Calibrate...' button of the panel)."
+                "<b>Camera height and lens</b> are asked for each campaign, when "
+                "its pictures come on screen. The height can be calibrated on a "
+                "pedestrian crossing or a measured object."
             )
         )
         height.setWordWrap(True)
-        box.addWidget(height)
-        outer.addWidget(settings)
+        more.addWidget(height)
+        outer.addWidget(options)
+        outer.addStretch(1)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         self.btn_docs = buttons.addButton(
@@ -191,6 +208,7 @@ class DlgWelcome(QDialog):
         self.btn_docs.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl(__uri_homepage__))
         )
+        self.btn_folder.clicked.connect(self._folder)
         self.btn_furniture.clicked.connect(lambda: self._create("mobilier"))
         self.btn_pcrs.clicked.connect(lambda: self._create("pcrs"))
         self.btn_models.clicked.connect(self._models)
@@ -210,12 +228,19 @@ class DlgWelcome(QDialog):
     def refresh(self) -> None:
         """Say what is in place and what is missing."""
         project = QgsProject.instance()
-        layers = has_capture_layers(project)
-        self._set(
-            "layers",
-            layers,
-            self.tr("in the project") if layers else self.tr("to create"),
-        )
+        folder = self.controller.capture_folder()
+        layers = self.controller.capture_layers()
+        if layers:
+            text = self.tr("{0} layer(s) ready").format(len(layers))
+            if folder is not None:
+                text = f"{folder.name}: {text}"
+        elif folder is not None:
+            text = self.tr("{0}: empty, create layers below").format(folder.name)
+        else:
+            text = self.tr("to choose")
+        self._set("layers", bool(layers), text)
+        self.create_row.setVisible(folder is not None and not layers)
+        self.adjustSize()
         ortho = has_ortho(project)
         self._set(
             "ortho", ortho, self.tr("in the project") if ortho else self.tr("optional")
@@ -266,9 +291,16 @@ class DlgWelcome(QDialog):
         self.controller.ask_model_path(key)
         self.refresh()
 
-    def _models(self) -> None:
-        self.controller.show_models()
+    def _folder(self) -> None:
+        before = self.controller.capture_folder()
+        self.controller.ask_folder()
         self.refresh()
+        if self.controller.capture_folder() != before:
+            self.close()  # the panel takes it from here
+
+    def _models(self) -> None:
+        self.close()  # one window at a time
+        self.controller.show_models()
 
     def _add_ortho(self) -> None:
         if not add_ortho(QgsProject.instance()):

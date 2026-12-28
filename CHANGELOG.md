@@ -15,6 +15,45 @@ Unreleased
 ### Removed
 
 -->
+## 1.4.0-exp - 2026-12-28
+
+### Added
+
+- Lens models for flat pictures, in the OpenSfM `cameras.json` format: read from the `camera:distortion` tag of a picture, else from an imported file (including those of StreetCam2Panoramax) or a bundled model: GoPro HERO11, and six cameras derived from Lensfun (CC BY-SA 3.0).
+- Warning when two aims cross on the map but pass above one another.
+- Plumb guide above the aimed foot, graduated in meters, and a warning when the top is aside from it.
+- Aims kept with each object (`visees` field), and a Processing algorithm to compute objects again from them.
+- For flat pictures without a lens model, the model recognised from the camera is proposed and confirmed once per campaign; each object says which one was applied (`objectif` field).
+- Stretched pictures (SuperView, HyperView) are read with their `camera:warp` tag.
+- Capture folder: objects go into the GeoPackages of one folder, loaded by themselves.
+- Aim first, then say what it is, from the whole list of types of all layers; new types and new layers can be added from there.
+- Camera height, calibration and lens are shown with the campaign of the picture on screen.
+- Shorter getting started screen, opened on request only: the panel itself says
+  the three moves of the first use.
+- No chain of windows: a new type, a new layer, a list of a model or the address
+  of an instance are typed in place; the model editor opens inside the model
+  window, and a deletion is confirmed on its own button.
+- The latest picture opens first; the other dates of the place are one choice away.
+- At the end of a sequence, or where it turns, the walk goes on in another one.
+- A warning when a point mixes two campaigns, and suggested views taken from
+  the campaign of the first aim.
+- Every picture aimed at is kept with its date and time (`photos_sources`, a
+  list of URLs), shown as a table in the form: one link opens the picture in
+  the plugin, turned to the object, the other on Panoramax. Actions do the same
+  from the attribute table.
+- Fixed: QGIS could crash while pictures were downloading, on 3.44 and 4.4.
+- Fixed: the pictures and the panel use the whole height of the dock.
+- Fixed: 'New layer' was refused as long as captured objects were not saved.
+- Fixed: aiming twice at a detail above the ground, a sign for instance, no
+  longer says that the aims may not be on the same point.
+- New layers no longer take a Web Mercator or geographic project system: Lambert-93, the official system of French overseas territories, or the UTM zone.
+- Accuracy published with each picture, RTK included, used instead of the assumed one.
+- Address and municipality outside France, from OpenStreetMap.
+
+### Changed
+
+- In France the address is the one of the cadastral parcel the object stands in front of, no longer the nearest one.
+
 ## 1.3.0-exp - 2026-12-28
 
 ### Added

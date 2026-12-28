@@ -101,7 +101,8 @@ class LocateFromAimsAlgorithm(QgsProcessingAlgorithm):
             "Input: points at the shooting positions with the fields object_id, "
             "picture_id, azimuth (degrees from north), elevation (degrees, negative "
             "downwards), tilt_known and optionally apex_elevation, a second angle "
-            "towards the top of the object, which gives its height. One aim is intersected with the terrain, two "
+            "towards the top of the object, which gives its height, and "
+            "position_accuracy, the accuracy of each shot in meters. One aim is intersected with the terrain, two "
             "or more with each other. Objects that cannot be located have no "
             "geometry and a reason in the 'error' field."
         )
@@ -193,6 +194,7 @@ class LocateFromAimsAlgorithm(QgsProcessingAlgorithm):
         )
         has_tilt = source.fields().lookupField("tilt_known") >= 0
         has_top = source.fields().lookupField("apex_elevation") >= 0
+        has_accuracy = source.fields().lookupField("position_accuracy") >= 0
         objects: dict = {}
         tops: dict = {}
         for feature in source.getFeatures():
@@ -210,6 +212,12 @@ class LocateFromAimsAlgorithm(QgsProcessingAlgorithm):
                     azimuth=float(feature["azimuth"]),
                     elevation=float(feature["elevation"]),
                     tilt_known=bool(feature["tilt_known"]) if has_tilt else True,
+                    position_accuracy=(
+                        float(feature["position_accuracy"])
+                        if has_accuracy
+                        and feature["position_accuracy"] not in (None, NULL)
+                        else None
+                    ),
                 )
             )
 

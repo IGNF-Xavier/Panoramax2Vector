@@ -31,6 +31,7 @@ from panoramax.logic.height_calibration import (
 )
 from panoramax.model.picture import _camera_height
 from panoramax.processing.runner import run_algorithm
+from panoramax.toolbelt import PlgOptionsManager
 from tests.qgis.test_journey import ONE, TWO, TestJourney
 
 start_app()
@@ -164,6 +165,29 @@ class TestModels(unittest.TestCase):
         )
         self.assertEqual(window.lst.count(), len(BUNDLED_MODELS) + 2)
 
+    def test_one_window_to_edit_and_delete(self) -> None:
+        window = DlgModels(controller=None)
+        window.duplicate()
+        editor = window.stack.currentWidget()
+        self.assertIsInstance(editor, DlgModelEditor)
+        self.assertFalse(editor.isWindow())
+        editor.txt_name.setText("")
+        editor.save()  # refused, said in the window
+        self.assertFalse(editor.lbl_error.isHidden())
+        editor.txt_name.setText("Le mien")
+        editor.txt_list.setText("Etats")
+        editor.ask_list()
+        self.assertIn("etats", editor.list_names())
+        editor.save()
+        self.assertEqual(window.stack.currentIndex(), 0)
+        self.assertEqual(window.current()[0].stem, "Le_mien")
+        kept = window.lst.count()
+        window.delete()  # asked
+        self.assertEqual(window.lst.count(), kept)
+        self.assertEqual(window.btn_delete.text(), "Confirm the deletion")
+        window.delete()  # confirmed
+        self.assertEqual(window.lst.count(), kept - 1)
+
 
 def shot(day: str) -> SimpleNamespace:
     """A picture of the operator's campaign of one day.
@@ -244,8 +268,16 @@ class TestCampaigns(TestJourney):
         self.panel.chk_autosave.setChecked(True)
         author = shot("2024-08-18")
         self.controller.map_tool.current_picture = author
+        second = SimpleNamespace(
+            **{
+                **vars(TWO),
+                "author": author.author,
+                "camera_model": author.camera_model,
+                "date": author.date,
+            }
+        )
         self.controller.handle_aim(70.0, -16.0, author)
-        self.controller.handle_aim(110.0, -16.0, TWO)
+        self.controller.handle_aim(110.0, -16.0, second)
         self.controller.form.changeAttribute("type", "Potelet")
         self.controller.save_form()
         layer.commitChanges()
@@ -254,6 +286,20 @@ class TestCampaigns(TestJourney):
         self.assertEqual(feature["campagne"], code)
         row = read_campaign(geopackage_of(layer), code)
         self.assertEqual(row["auteur"], "tdelmas")
+
+    def test_two_campaigns_on_one_point_are_pointed_out(self) -> None:
+        layer = self.model()["mobilier"]
+        self.start(layer)
+        self.panel.chk_autosave.setChecked(True)
+        first = shot("2024-08-18")
+        self.controller.map_tool.current_picture = first
+        self.controller.handle_aim(70.0, -16.0, first)
+        self.controller.handle_aim(110.0, -16.0, TWO)
+        # not stored unasked, and the operator may still do it
+        self.assertIsNone(self.controller.form)
+        self.assertIn("campaigns", self.panel.lbl_state.text())
+        self.assertFalse(self.panel.btn_finish.isHidden())
+        self.assertTrue(self.panel.btn_finish.isEnabled())
 
 
 class TestKnownHeight(TestJourney):

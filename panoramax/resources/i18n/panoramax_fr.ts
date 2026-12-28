@@ -53,20 +53,30 @@
       <source>Photo {} / {}</source>
       <translation>Photo {} / {}</translation>
     </message>
+    <message>
+      <source>The latest is shown first. An older one tells what was there before.</source>
+      <translation>La plus récente s'affiche d'abord. Une plus ancienne montre ce qui s'y trouvait avant.</translation>
+    </message>
+    <message>
+      <source>This sequence stops or turns: go on in another one.</source>
+      <translation>Cette séquence s'arrête ou tourne : continuer dans une autre.</translation>
+    </message>
+    <message>
+      <source>Pictures taken here:</source>
+      <translation>Prises de vue ici :</translation>
+    </message>
   </context>
 <context>
     <name>GuiCommonUtils</name>
     <message>
-        <location filename="../../gui/gui_commons.py" line="78"/>
-        <source> content has been copied into the clipboard.</source>
-        <translation type="unfinished"></translation>
+      <source>Double-click me to copy my content into the clipboard.</source>
+      <translation>Double-cliquez pour copier le contenu dans le presse-papiers.</translation>
     </message>
     <message>
-        <location filename="../../gui/gui_commons.py" line="104"/>
-        <source>Double-click me to copy my content into the clipboard.</source>
-        <translation type="unfinished"></translation>
+      <source> content has been copied into the clipboard.</source>
+      <translation> : contenu copié dans le presse-papiers.</translation>
     </message>
-</context>
+  </context>
 <context>
     <name>PanoramaxMapTool</name>
     <message>
@@ -144,6 +154,14 @@
     <message>
       <source>Picture {} has neither an azimuth nor a computable road bearing: aiming would be unreliable.</source>
       <translation>La photo {} n'a ni azimut ni direction de trajet calculable : la visée ne serait pas fiable.</translation>
+    </message>
+    <message>
+      <source>Go straight on ({0})</source>
+      <translation>Continuer tout droit ({0})</translation>
+    </message>
+    <message>
+      <source>Another campaign: {0}</source>
+      <translation>Autre campagne : {0}</translation>
     </message>
   </context>
 <context>
@@ -679,6 +697,190 @@
       <source>Camera height not checked: the distance depends on it. The 'Calibrate...' button next to it takes a few clicks.</source>
       <translation>Hauteur de caméra non vérifiée : la distance en dépend. Le bouton « Étalonner... » à côté d'elle prend quelques clics.</translation>
     </message>
+    <message>
+      <source>Import a lens model</source>
+      <translation>Importer un modèle d'objectif</translation>
+    </message>
+    <message>
+      <source>Lens model</source>
+      <translation>Modèle d'objectif</translation>
+    </message>
+    <message>
+      <source>No correction (ideal lens)</source>
+      <translation>Sans correction (objectif idéal)</translation>
+    </message>
+    <message>
+      <source>Lens model added: {0}.</source>
+      <translation>Modèle d'objectif ajouté : {0}.</translation>
+    </message>
+    <message>
+      <source>not published: {0:.1f} m assumed</source>
+      <translation>non publiée : {0:.1f} m supposés</translation>
+    </message>
+    <message>
+      <source>± {0:.2f} m (fixed RTK)</source>
+      <translation>± {0:.2f} m (RTK fixé)</translation>
+    </message>
+    <message>
+      <source>± {0:.1f} m, published with the picture</source>
+      <translation>± {0:.1f} m, publiée avec la photo</translation>
+    </message>
+    <message>
+      <source>From the picture: {0}</source>
+      <translation>Envoyé avec la photo : {0}</translation>
+    </message>
+    <message>
+      <source>No lens model recognised</source>
+      <translation>Aucun modèle d'objectif reconnu</translation>
+    </message>
+    <message>
+      <source>Lens of the campaign noted: you can aim.</source>
+      <translation>Objectif de la campagne noté : vous pouvez viser.</translation>
+    </message>
+    <message>
+      <source>unknown camera</source>
+      <translation>appareil inconnu</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Lens of this campaign&lt;/b&gt; ({0}, {1}).&lt;br&gt;Its pictures carry no lens model. They say: {2}.</source>
+      <translation>&lt;b&gt;Objectif de cette campagne&lt;/b&gt; ({0}, {1}).&lt;br&gt;Ses photos ne portent pas de modèle d'objectif. Elles disent : {2}.</translation>
+    </message>
+    <message>
+      <source>No model is known for this camera and this picture shape. You can go on: the objects will say so. To correct the distortion, import its cameras.json.</source>
+      <translation>Aucun modèle n'est connu pour cet appareil et ce format d'image. Vous pouvez continuer : les objets le signaleront. Pour corriger la distorsion, importez son cameras.json.</translation>
+    </message>
+    <message>
+      <source>First say which lens took these pictures (question above): the aim depends on it.</source>
+      <translation>Dites d'abord quel objectif a pris ces photos (question ci-dessus) : la visée en dépend.</translation>
+    </message>
+    <message>
+      <source>{0} mm in 35 mm terms</source>
+      <translation>{0} mm en équivalent 35 mm</translation>
+    </message>
+    <message>
+      <source>digital zoom {0}: a lens model does not apply</source>
+      <translation>zoom numérique {0} : un modèle d'objectif ne convient pas</translation>
+    </message>
+    <message>
+      <source>Recognised model: &lt;b&gt;{0}&lt;/b&gt;. Is it the right one? Another one can be chosen on the 'Lens' line.</source>
+      <translation>Modèle reconnu : &lt;b&gt;{0}&lt;/b&gt;. Est-ce le bon ? Un autre se choisit à la ligne « Objectif ».</translation>
+    </message>
+    <message>
+      <source>Stretched picture, not corrected</source>
+      <translation>Image étirée, non corrigée</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Lens of the campaign of {0}&lt;/b&gt; ({1}): {2}.&lt;br&gt;Recognised: &lt;b&gt;{3}&lt;/b&gt;. Is it right? Otherwise choose on the 'Lens' line.</source>
+      <translation>&lt;b&gt;Objectif de la campagne du {0}&lt;/b&gt; ({1}) : {2}.&lt;br&gt;Reconnu : &lt;b&gt;{3}&lt;/b&gt;. Est-ce le bon ? Sinon, choisissez à la ligne « Objectif ».</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Lens not recognised&lt;/b&gt; ({0}).&lt;br&gt;Distortion is not corrected; you can go on.</source>
+      <translation>&lt;b&gt;Objectif non reconnu&lt;/b&gt; ({0}).&lt;br&gt;La distorsion n'est pas corrigée ; vous pouvez continuer.</translation>
+    </message>
+    <message>
+      <source>Open my layers...</source>
+      <translation>Ouvrir mes couches...</translation>
+    </message>
+    <message>
+      <source>This file holds no layer with geometry.</source>
+      <translation>Ce fichier ne contient aucune couche avec géométrie.</translation>
+    </message>
+    <message>
+      <source>{0}: {1} layer(s) out of {2}. Missing: {3}.</source>
+      <translation>{0} : {1} couche(s) sur {2}. Il manque : {3}.</translation>
+    </message>
+    <message>
+      <source>New type</source>
+      <translation>Nouveau type</translation>
+    </message>
+    <message>
+      <source>Name of the new type:</source>
+      <translation>Nom du nouveau type :</translation>
+    </message>
+    <message>
+      <source>In which layer?</source>
+      <translation>Dans quelle couche ?</translation>
+    </message>
+    <message>
+      <source>New layer</source>
+      <translation>Nouvelle couche</translation>
+    </message>
+    <message>
+      <source>Name of the new layer:</source>
+      <translation>Nom de la nouvelle couche :</translation>
+    </message>
+    <message>
+      <source>Points</source>
+      <translation>Points</translation>
+    </message>
+    <message>
+      <source>Lines</source>
+      <translation>Lignes</translation>
+    </message>
+    <message>
+      <source>Areas</source>
+      <translation>Surfaces</translation>
+    </message>
+    <message>
+      <source>Geometry:</source>
+      <translation>Géométrie :</translation>
+    </message>
+    <message>
+      <source>Capture layers ready: aim at an object in a picture.</source>
+      <translation>Couches prêtes : visez un objet dans une photo.</translation>
+    </message>
+    <message>
+      <source>Display a picture, then aim at an object.</source>
+      <translation>Affichez une photo, puis visez un objet.</translation>
+    </message>
+    <message>
+      <source>Aim at the foot of an object.</source>
+      <translation>Visez le pied d'un objet.</translation>
+    </message>
+    <message>
+      <source>Campaign: {0}</source>
+      <translation>Campagne : {0}</translation>
+    </message>
+    <message>
+      <source>unknown</source>
+      <translation>inconnue</translation>
+    </message>
+    <message>
+      <source>{0}: aim at the next point, then 'Finish'.</source>
+      <translation>{0} : visez le point suivant, puis « Terminer ».</translation>
+    </message>
+    <message>
+      <source>Capture folder</source>
+      <translation>Dossier de saisie</translation>
+    </message>
+    <message>
+      <source>{0} (not found)</source>
+      <translation>{0} (introuvable)</translation>
+    </message>
+    <message>
+      <source>These aims come from two campaigns, whose GPS may differ by several metres: better aim twice in the same one.</source>
+      <translation>Ces visées viennent de deux campagnes, dont les GPS peuvent différer de plusieurs mètres : mieux vaut viser deux fois dans la même.</translation>
+    </message>
+    <message>
+      <source>Ready: click on a street of the map to see its picture.</source>
+      <translation>Prêt : cliquez sur une rue de la carte pour voir sa photo.</translation>
+    </message>
+    <message>
+      <source>Located. Say what it is in the panel, or add an aim to check it.</source>
+      <translation>Positionné. Dites ce que c'est dans le panneau, ou ajoutez une visée pour contrôler.</translation>
+    </message>
+    <message>
+      <source>This layer could not be created.</source>
+      <translation>Cette couche n'a pas pu être créée.</translation>
+    </message>
+    <message>
+      <source>First create the layers which will receive the objects.</source>
+      <translation>Créez d'abord les couches qui recevront les objets.</translation>
+    </message>
+    <message>
+      <source>No layer receives objects yet: choose your folder or create layers in the panel.</source>
+      <translation>Aucune couche ne reçoit encore les objets : choisissez votre dossier ou créez des couches dans le panneau.</translation>
+    </message>
   </context>
   <context>
     <name>DlgDigitizing</name>
@@ -1074,6 +1276,118 @@
       <source>Take an upright object you measured with a tape: a standard only gives a range, models differ. Its foot must be visible.</source>
       <translation>Prenez un objet vertical mesuré au mètre : une norme ne donne qu'une plage, et les modèles varient. Son pied doit être visible.</translation>
     </message>
+    <message>
+      <source>Flat picture: a wide lens does not draw like a pinhole. Without the right model, aims away from the centre are wrong by several degrees.</source>
+      <translation>Photo plate : un objectif grand angle ne dessine pas comme un sténopé. Sans le bon modèle, les visées loin du centre sont fausses de plusieurs degrés.</translation>
+    </message>
+    <message>
+      <source>Import...</source>
+      <translation>Importer…</translation>
+    </message>
+    <message>
+      <source>Add the lens model of your camera, a JSON file.</source>
+      <translation>Ajouter le modèle d'objectif de votre appareil, un fichier JSON.</translation>
+    </message>
+    <message>
+      <source>Lens</source>
+      <translation>Objectif</translation>
+    </message>
+    <message>
+      <source>Shot position</source>
+      <translation>Position du cliché</translation>
+    </message>
+    <message>
+      <source>Planimetric accuracy assumed for the shooting positions, when a picture does not publish its own.</source>
+      <translation>Précision planimétrique supposée pour les prises de vue, quand une photo ne publie pas la sienne.</translation>
+    </message>
+    <message>
+      <source>No correction (ideal lens)</source>
+      <translation>Sans correction (objectif idéal)</translation>
+    </message>
+    <message>
+      <source>Address and municipality</source>
+      <translation>Adresse et commune</translation>
+    </message>
+    <message>
+      <source>Fill the address, postcode, INSEE code and municipality fields of the layer: the address of the cadastral parcel from the Géoplateforme, OpenStreetMap outside France. The position of the object is sent to data.geopf.fr, and outside France to nominatim.openstreetmap.org.</source>
+      <translation>Remplit les champs adresse, code postal, code INSEE et commune de la couche : l'adresse de la parcelle cadastrale par la Géoplateforme, OpenStreetMap hors de France. La position de l'objet est envoyée à data.geopf.fr, et hors de France à nominatim.openstreetmap.org.</translation>
+    </message>
+    <message>
+      <source>Use this model</source>
+      <translation>Utiliser ce modèle</translation>
+    </message>
+    <message>
+      <source>No correction</source>
+      <translation>Sans correction</translation>
+    </message>
+    <message>
+      <source>To be confirmed</source>
+      <translation>À confirmer</translation>
+    </message>
+    <message>
+      <source>OK</source>
+      <translation>OK</translation>
+    </message>
+    <message>
+      <source>Reopen my layers ({0})</source>
+      <translation>Reprendre mes couches ({0})</translation>
+    </message>
+    <message>
+      <source>Open my layers...</source>
+      <translation>Ouvrir mes couches...</translation>
+    </message>
+    <message>
+      <source>Add the layers of a GeoPackage you already have.</source>
+      <translation>Ajoute les couches d'un GeoPackage que vous avez déjà.</translation>
+    </message>
+    <message>
+      <source>Add the missing ones</source>
+      <translation>Ajouter les manquantes</translation>
+    </message>
+    <message>
+      <source>Keep as is</source>
+      <translation>Continuer ainsi</translation>
+    </message>
+    <message>
+      <source>Other layers...</source>
+      <translation>Autres couches...</translation>
+    </message>
+    <message>
+      <source>Capture in '{0}'</source>
+      <translation>Saisir dans « {0} »</translation>
+    </message>
+    <message>
+      <source>{0}: change</source>
+      <translation>{0} : changer</translation>
+    </message>
+    <message>
+      <source>Change...</source>
+      <translation>Changer...</translation>
+    </message>
+    <message>
+      <source>Choose my capture folder...</source>
+      <translation>Choisir mon dossier de saisie...</translation>
+    </message>
+    <message>
+      <source>Objects are captured in the GeoPackages of this folder, and only there. An empty folder is fine: layers are created in it.</source>
+      <translation>Les objets sont saisis dans les GeoPackage de ce dossier, et nulle part ailleurs. Un dossier vide convient : les couches y sont créées.</translation>
+    </message>
+    <message>
+      <source>Add layers...</source>
+      <translation>Ajouter des couches...</translation>
+    </message>
+    <message>
+      <source>Create layers in this folder</source>
+      <translation>Créer les couches dans ce dossier</translation>
+    </message>
+    <message>
+      <source>Capture folder: {0}</source>
+      <translation>Dossier de saisie : {0}</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Aim at an object, then say what it is.&lt;/b&gt;&lt;ol&gt;&lt;li&gt;Choose the folder which receives your objects.&lt;/li&gt;&lt;li&gt;Click on a street of the map.&lt;/li&gt;&lt;li&gt;Aim at an object, name it, save.&lt;/li&gt;&lt;/ol&gt;</source>
+      <translation>&lt;b&gt;Visez un objet, puis dites ce que c'est.&lt;/b&gt;&lt;ol&gt;&lt;li&gt;Choisissez le dossier qui reçoit vos objets.&lt;/li&gt;&lt;li&gt;Cliquez sur une rue de la carte.&lt;/li&gt;&lt;li&gt;Visez un objet, nommez-le, enregistrez.&lt;/li&gt;&lt;/ol&gt;</translation>
+    </message>
   </context>
   <context>
     <name>DlgSecondView</name>
@@ -1179,6 +1493,10 @@
     <message>
       <source>Position adjusted on {} aims: ± {:.1f} m (before: ± {:.1f} m).</source>
       <translation>Position ajustée sur {} visées : ± {:.1f} m (avant : ± {:.1f} m).</translation>
+    </message>
+    <message>
+      <source>The top is {:.1f} m aside from the vertical of the foot: leaning object, or another detail.</source>
+      <translation>Le sommet est à {:.1f} m de l'aplomb du pied : objet penché, ou autre détail.</translation>
     </message>
   </context>
   <context>
@@ -1325,6 +1643,10 @@
       <source>Computes a position for each object from the aims taken in pictures. Input: points at the shooting positions with the fields object_id, picture_id, azimuth (degrees from north), elevation (degrees, negative downwards), tilt_known and optionally apex_elevation, a second angle towards the top of the object, which gives its height. One aim is intersected with the terrain, two or more with each other. Objects that cannot be located have no geometry and a reason in the 'error' field.</source>
       <translation>Calcule une position pour chaque objet à partir des visées prises dans les photos. Entrée : des points aux positions de prise de vue avec les champs object_id, picture_id, azimuth (degrés depuis le nord), elevation (degrés, négatifs vers le bas), tilt_known et éventuellement apex_elevation, un second angle vers le sommet de l'objet, qui donne sa hauteur. Une visée est croisée avec le terrain, deux ou plus entre elles. Les objets impossibles à positionner n'ont pas de géométrie et indiquent pourquoi dans le champ « error ».</translation>
     </message>
+    <message>
+      <source>Computes a position for each object from the aims taken in pictures. Input: points at the shooting positions with the fields object_id, picture_id, azimuth (degrees from north), elevation (degrees, negative downwards), tilt_known and optionally apex_elevation, a second angle towards the top of the object, which gives its height, and position_accuracy, the accuracy of each shot in meters. One aim is intersected with the terrain, two or more with each other. Objects that cannot be located have no geometry and a reason in the 'error' field.</source>
+      <translation>Calcule la position de chaque objet à partir des visées faites dans les photos. En entrée : des points aux positions de prise de vue avec les champs object_id, picture_id, azimuth (degrés depuis le nord), elevation (degrés, négatifs vers le bas), tilt_known et, en option, apex_elevation, un second angle vers le sommet de l'objet, qui donne sa hauteur, et position_accuracy, la précision de chaque prise de vue en mètres. Une visée est intersectée avec le terrain, deux ou plus entre elles. Les objets impossibles à localiser n'ont pas de géométrie et le champ 'error' dit pourquoi.</translation>
+    </message>
   </context>
   <context>
     <name>GeocodeAlgorithm</name>
@@ -1351,6 +1673,14 @@
     <message>
       <source>{} object(s) could not be geocoded.</source>
       <translation>{} objet(s) n'ont pas pu être géocodés.</translation>
+    </message>
+    <message>
+      <source>Add address and municipality</source>
+      <translation>Ajouter adresse et commune</translation>
+    </message>
+    <message>
+      <source>Fills the fields adresse, code_postal, code_insee and commune. In France the address is the one of the cadastral parcel the object stands in front of, otherwise the nearest one within 50 m, otherwise only the municipality is given (Géoplateforme). Outside France OpenStreetMap answers, one object a second, without INSEE code: its data is under the ODbL licence, to be credited. The position of each object is sent to data.geopf.fr, and outside France to nominatim.openstreetmap.org.</source>
+      <translation>Remplit les champs adresse, code_postal, code_insee et commune. En France, l'adresse est celle de la parcelle cadastrale devant laquelle se trouve l'objet, sinon la plus proche à moins de 50 m, sinon seule la commune est indiquée (Géoplateforme). Hors de France, OpenStreetMap répond, un objet par seconde, sans code INSEE : ses données sont sous licence ODbL, à créditer. La position de chaque objet est envoyée à data.geopf.fr, et hors de France à nominatim.openstreetmap.org.</translation>
     </message>
   </context>
   <context>
@@ -1586,6 +1916,54 @@
       <source>&lt;b&gt;Camera height&lt;/b&gt;: single aims depend on it. Enter it if you know it, or calibrate it on a pedestrian crossing or a measured object ('Calibrate...' button of the panel).</source>
       <translation>&lt;b&gt;Hauteur de caméra&lt;/b&gt; : la visée unique en dépend. Saisissez-la si vous la connaissez, ou étalonnez-la sur un passage piéton ou un objet mesuré (bouton « Étalonner... » du panneau).</translation>
     </message>
+    <message>
+      <source>filled in the form; positions are sent to data.geopf.fr, outside France to OpenStreetMap</source>
+      <translation>remplis dans la fiche ; les positions sont envoyées à data.geopf.fr, hors de France à OpenStreetMap</translation>
+    </message>
+    <message>
+      <source>Reopen</source>
+      <translation>Reprendre</translation>
+    </message>
+    <message>
+      <source>&lt;h3&gt;Capture the objects seen in street-level pictures&lt;/h3&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;Click on the map&lt;/b&gt;: the latest picture there opens.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Aim at an object&lt;/b&gt; in two pictures.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Say what it is&lt;/b&gt;, check its form, save.&lt;/li&gt;&lt;/ol&gt;Accuracy follows the GNSS of the pictures, often 3 to 5 m.</source>
+      <translation>&lt;h3&gt;Saisir les objets vus dans les photos de rue&lt;/h3&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;Cliquez sur la carte&lt;/b&gt; : la photo la plus récente s'ouvre.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Visez un objet&lt;/b&gt; dans deux photos.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Dites ce que c'est&lt;/b&gt;, vérifiez la fiche, enregistrez.&lt;/li&gt;&lt;/ol&gt;La précision suit le GNSS des photos, souvent 3 à 5 m.</translation>
+    </message>
+    <message>
+      <source>Where do your objects go?</source>
+      <translation>Où vont vos objets ?</translation>
+    </message>
+    <message>
+      <source>Choose my capture folder...</source>
+      <translation>Choisir mon dossier de saisie...</translation>
+    </message>
+    <message>
+      <source>Capture folder</source>
+      <translation>Dossier de saisie</translation>
+    </message>
+    <message>
+      <source>Background, services and settings</source>
+      <translation>Fond de carte, services et réglages</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Camera height and lens&lt;/b&gt; are asked for each campaign, when its pictures come on screen. The height can be calibrated on a pedestrian crossing or a measured object.</source>
+      <translation>La &lt;b&gt;hauteur de caméra et l'objectif&lt;/b&gt; sont demandés pour chaque campagne, quand ses photos s'affichent. La hauteur s'étalonne sur un passage piéton ou un objet mesuré.</translation>
+    </message>
+    <message>
+      <source>Create layers:</source>
+      <translation>Créer les couches :</translation>
+    </message>
+    <message>
+      <source>to choose</source>
+      <translation>à choisir</translation>
+    </message>
+    <message>
+      <source>{0} layer(s) ready</source>
+      <translation>{0} couche(s) prête(s)</translation>
+    </message>
+    <message>
+      <source>{0}: empty, create layers below</source>
+      <translation>{0} : vide, créez les couches ci-dessous</translation>
+    </message>
   </context>
   <context>
     <name>DlgModels</name>
@@ -1644,6 +2022,10 @@
     <message>
       <source>{} (bundled)</source>
       <translation>{} (fourni)</translation>
+    </message>
+    <message>
+      <source>Confirm the deletion</source>
+      <translation>Confirmer la suppression</translation>
     </message>
   </context>
   <context>
@@ -1835,6 +2217,10 @@
       <source>Calibrated on</source>
       <translation>Étalonnée sur</translation>
     </message>
+    <message>
+      <source>Lens model</source>
+      <translation>Modèle d'objectif</translation>
+    </message>
   </context>
   <context>
     <name>PluginPanoramaxProvider</name>
@@ -1845,6 +2231,269 @@
     <message>
       <source>Panoramax - Tools</source>
       <translation>Panoramax - Outils</translation>
+    </message>
+  </context>
+  <context>
+    <name>ImportLensAlgorithm</name>
+    <message>
+      <source>Import a lens model</source>
+      <translation>Importer un modèle d'objectif</translation>
+    </message>
+    <message>
+      <source>Lens file</source>
+      <translation>Fichier d'objectif</translation>
+    </message>
+    <message>
+      <source>Lens name</source>
+      <translation>Nom de l'objectif</translation>
+    </message>
+    <message>
+      <source>Lens model</source>
+      <translation>Modèle d'objectif</translation>
+    </message>
+    <message>
+      <source>Adds a lens model, a JSON file, used to read flat pictures. 360° pictures need none.</source>
+      <translation>Ajoute un modèle d'objectif, un fichier JSON, pour lire les photos plates. Les photos 360° n'en ont pas besoin.</translation>
+    </message>
+    <message>
+      <source>Adds the cameras of an OpenSfM or OpenDroneMap cameras.json file to the lens models used to read flat pictures. 360° pictures need none.</source>
+      <translation>Ajoute les caméras d'un fichier cameras.json d'OpenSfM ou d'OpenDroneMap aux modèles d'objectif utilisés pour lire les photos plates. Les photos 360° n'en ont pas besoin.</translation>
+    </message>
+  </context>
+  <context>
+    <name>RecomputeFromAimsAlgorithm</name>
+    <message>
+      <source>Objects</source>
+      <translation>Objets</translation>
+    </message>
+    <message>
+      <source>Accuracy of an aim (degrees)</source>
+      <translation>Précision d'une visée (degrés)</translation>
+    </message>
+    <message>
+      <source>Accuracy of shooting positions (m)</source>
+      <translation>Précision des positions de prise de vue (m)</translation>
+    </message>
+    <message>
+      <source>IGN terrain altitude (France)</source>
+      <translation>Altitude du terrain IGN (France)</translation>
+    </message>
+    <message>
+      <source>Elevation raster</source>
+      <translation>Raster d'altitude</translation>
+    </message>
+    <message>
+      <source>Compute objects again from their aims</source>
+      <translation>Recalculer des objets à partir de leurs visées</translation>
+    </message>
+    <message>
+      <source>Computes the geometry and the height of captured objects again from the aims kept in their 'visees' field, after a change of camera height, of heading correction or of terrain model. The input layer is not changed. Objects without aims are copied as they are.</source>
+      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des visées gardées dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap ou de modèle de terrain. La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
+    </message>
+    <message>
+      <source>Camera height (m), empty: as captured</source>
+      <translation>Hauteur de caméra (m), vide : celle de la saisie</translation>
+    </message>
+    <message>
+      <source>Turn of the aims (degrees)</source>
+      <translation>Rotation des visées (degrés)</translation>
+    </message>
+    <message>
+      <source>Recomputed objects</source>
+      <translation>Objets recalculés</translation>
+    </message>
+    <message>
+      <source>The layer has no field '{}'.</source>
+      <translation>La couche n'a pas de champ « {} ».</translation>
+    </message>
+    <message>
+      <source>{} object(s) could not be computed again.</source>
+      <translation>{} objet(s) n'ont pas pu être recalculés.</translation>
+    </message>
+  </context>
+  <context>
+    <name>KindChooser</name>
+    <message>
+      <source>What is it?</source>
+      <translation>Qu'est-ce que c'est ?</translation>
+    </message>
+    <message>
+      <source>Narrow the list...</source>
+      <translation>Filtrer la liste...</translation>
+    </message>
+    <message>
+      <source>New type...</source>
+      <translation>Nouveau type...</translation>
+    </message>
+    <message>
+      <source>New layer...</source>
+      <translation>Nouvelle couche...</translation>
+    </message>
+    <message>
+      <source>line</source>
+      <translation>ligne</translation>
+    </message>
+    <message>
+      <source>area</source>
+      <translation>surface</translation>
+    </message>
+    <message>
+      <source>Used last</source>
+      <translation>Derniers choix</translation>
+    </message>
+    <message>
+      <source>Name</source>
+      <translation>Nom</translation>
+    </message>
+    <message>
+      <source>Geometry:</source>
+      <translation>Géométrie :</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Annuler</translation>
+    </message>
+    <message>
+      <source>Points</source>
+      <translation>Points</translation>
+    </message>
+    <message>
+      <source>Lines</source>
+      <translation>Lignes</translation>
+    </message>
+    <message>
+      <source>Areas</source>
+      <translation>Surfaces</translation>
+    </message>
+    <message>
+      <source>Layer</source>
+      <translation>Couche</translation>
+    </message>
+    <message>
+      <source>Create</source>
+      <translation>Créer</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;New type&lt;/b&gt;, added to the list of a layer</source>
+      <translation>&lt;b&gt;Nouveau type&lt;/b&gt;, ajouté à la liste d'une couche</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;New layer&lt;/b&gt;, beside the others</source>
+      <translation>&lt;b&gt;Nouvelle couche&lt;/b&gt;, à côté des autres</translation>
+    </message>
+    <message>
+      <source>Give it a name.</source>
+      <translation>Donnez-lui un nom.</translation>
+    </message>
+    <message>
+      <source>Create '{0}'...</source>
+      <translation>Créer « {0} »…</translation>
+    </message>
+  </context>
+  <context>
+    <name>DlgInstances</name>
+    <message>
+      <source>Panoramax instances</source>
+      <translation>Instances Panoramax</translation>
+    </message>
+    <message>
+      <source>Panoramax is a federation of independent servers. Pick the meta catalogue to search across all of them, or a specific instance to work only with its pictures.</source>
+      <translation>Panoramax est une fédération de serveurs indépendants. Choisissez le méta-catalogue pour chercher dans tous, ou une instance pour ne travailler qu'avec ses photos.</translation>
+    </message>
+    <message>
+      <source>Filter by name, coverage or address...</source>
+      <translation>Filtrer par nom, couverture ou adresse...</translation>
+    </message>
+    <message>
+      <source>Refresh</source>
+      <translation>Actualiser</translation>
+    </message>
+    <message>
+      <source>Download the current list from the Panoramax federation.</source>
+      <translation>Télécharger la liste à jour de la fédération Panoramax.</translation>
+    </message>
+    <message>
+      <source>Add an instance...</source>
+      <translation>Ajouter une instance...</translation>
+    </message>
+    <message>
+      <source>Register a Panoramax server that is not federated.</source>
+      <translation>Déclarer un serveur Panoramax non fédéré.</translation>
+    </message>
+    <message>
+      <source>Forget</source>
+      <translation>Oublier</translation>
+    </message>
+    <message>
+      <source>Use this instance</source>
+      <translation>Utiliser cette instance</translation>
+    </message>
+    <message>
+      <source>Add a Panoramax instance</source>
+      <translation>Ajouter une instance Panoramax</translation>
+    </message>
+    <message>
+      <source>Address of the instance (for example https://my-panoramax.fr):</source>
+      <translation>Adresse de l'instance (par exemple https://mon-panoramax.fr) :</translation>
+    </message>
+    <message>
+      <source>Forget this instance</source>
+      <translation>Oublier cette instance</translation>
+    </message>
+    <message>
+      <source>Instance</source>
+      <translation>Instance</translation>
+    </message>
+    <message>
+      <source>Coverage</source>
+      <translation>Couverture</translation>
+    </message>
+    <message>
+      <source>Licence</source>
+      <translation>Licence</translation>
+    </message>
+    <message>
+      <source>Address</source>
+      <translation>Adresse</translation>
+    </message>
+    <message>
+      <source>{} instances available.</source>
+      <translation>{} instances disponibles.</translation>
+    </message>
+    <message>
+      <source>Unreachable instance</source>
+      <translation>Instance injoignable</translation>
+    </message>
+    <message>
+      <source>{} added.</source>
+      <translation>{} ajoutée.</translation>
+    </message>
+    <message>
+      <source>Remove {} from the list?</source>
+      <translation>Retirer {} de la liste ?</translation>
+    </message>
+    <message>
+      <source>custom</source>
+      <translation>personnalisée</translation>
+    </message>
+    <message>
+      <source>Address of another instance, https://my-panoramax.fr</source>
+      <translation>Adresse d'une autre instance, https://mon-panoramax.fr</translation>
+    </message>
+    <message>
+      <source>Add</source>
+      <translation>Ajouter</translation>
+    </message>
+    <message>
+      <source>Confirm the removal</source>
+      <translation>Confirmer le retrait</translation>
+    </message>
+  </context>
+  <context>
+    <name>AuthenticationTools</name>
+    <message>
+      <source>Token is not a valid JWT</source>
+      <translation>Le jeton n'est pas un JWT valide</translation>
     </message>
   </context>
 </TS>

@@ -119,6 +119,8 @@ class Sighting:
     picture_date: str = ""
     #: whether the picture declares how the camera was tilted
     tilt_known: bool = True
+    #: accuracy published for the shooting position, in meters
+    position_accuracy: float | None = None
 
     @property
     def direction(self) -> tuple[float, float]:
@@ -188,6 +190,7 @@ def pixel_to_angles(
     image_height: int,
     field_of_view: float,
     initial_heading: float,
+    lens=None,
 ) -> tuple[float, float]:
     """Convert a position in the *tripled* pixmap into absolute angles.
 
@@ -201,6 +204,7 @@ def pixel_to_angles(
     :param image_height: height of the source picture, in pixels
     :param field_of_view: horizontal field of view of the picture, in degrees
     :param initial_heading: azimuth of the center of the picture, in degrees
+    :param lens: :class:`~panoramax.logic.lens.Lens` of a flat picture
     :return: (azimuth, elevation) in degrees
     """
     offset_x = pano_x - 1.5 * image_width
@@ -210,6 +214,10 @@ def pixel_to_angles(
         scale = degrees_per_pixel(image_width, field_of_view)
         azimuth = (initial_heading + offset_x * scale) % 360.0
         elevation = offset_y * scale
+    elif lens is not None:
+        x, y, z = lens.ray(offset_x, offset_y, image_width, image_height)
+        azimuth = (initial_heading + math.degrees(math.atan2(x, z))) % 360.0
+        elevation = math.degrees(math.atan2(y, math.hypot(x, z)))
     else:
         # pinhole model: the tangent of the angle is linear in the pixel, not
         # the angle itself
@@ -257,6 +265,43 @@ def elevation_to_pano_y(
     radius = math.hypot(focal, offset_x)
     elevation = max(-89.0, min(89.0, elevation))
     return image_height / 2.0 - radius * math.tan(math.radians(elevation))
+
+
+def project(
+    azimuth: float,
+    elevation: float,
+    image_width: int,
+    image_height: int,
+    field_of_view: float,
+    initial_heading: float,
+    lens=None,
+) -> tuple[float, float] | None:
+    """Where a direction shows up in the tripled pixmap, the inverse of
+    :func:`pixel_to_angles`.
+
+    :return: (pano_x, pano_y), ``None`` when the lens cannot show the direction
+    """
+    if lens is None or is_panoramic(field_of_view):
+        pano_x = azimuth_to_pano_x(
+            azimuth, image_width, field_of_view, initial_heading
+        )
+        pano_y = elevation_to_pano_y(
+            elevation, image_width, image_height, field_of_view, pano_x
+        )
+        return pano_x, pano_y
+
+    bearing = math.radians(azimuth - initial_heading)
+    height = math.radians(elevation)
+    offset = lens.pixel(
+        math.cos(height) * math.sin(bearing),
+        math.sin(height),
+        math.cos(height) * math.cos(bearing),
+        image_width,
+        image_height,
+    )
+    if offset is None:
+        return None
+    return 1.5 * image_width + offset[0], image_height / 2.0 - offset[1]
 
 
 def expected_direction(
@@ -517,6 +562,15 @@ def camera_height_above_base(distance: float, base_elevation: float) -> float:
 def is_camera_height_plausible(height: float) -> bool:
     """Whether a computed camera height falls in a realistic range."""
     return PLAUSIBLE_CAMERA_HEIGHT_M[0] <= height <= PLAUSIBLE_CAMERA_HEIGHT_M[1]
+
+
+def is_below_ground(camera_height: float) -> bool:
+    """Whether aims taken for a ground point would put it under the ground.
+
+    A height under the range only says that the detail stands above the ground,
+    as a sign does.
+    """
+    return camera_height > PLAUSIBLE_CAMERA_HEIGHT_M[1]
 
 
 # ############################################################################

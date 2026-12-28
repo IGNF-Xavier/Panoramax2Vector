@@ -21,11 +21,9 @@ from qgis.PyQt.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -225,12 +223,18 @@ class DlgModelEditor(QDialog):
         self.lst_lists.setMaximumWidth(230)
         self.lst_lists.addItems(self.list_names())
         side.addWidget(self.lst_lists)
+        self.txt_list = QLineEdit()
+        self.txt_list.setPlaceholderText(self.tr("Name of the list"))
+        self.txt_list.setMaximumWidth(230)
+        self.txt_list.returnPressed.connect(self.ask_list)
+        side.addWidget(self.txt_list)
         for label, slot in (
             (self.tr("Add a list"), self.ask_list),
             (self.tr("Remove the list"), self.remove_list),
         ):
             button = QPushButton(label)
-            button.clicked.connect(slot)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda _=False, slot=slot: slot())
             side.addWidget(button)
         body.addLayout(side)
         right = QVBoxLayout()
@@ -269,6 +273,11 @@ class DlgModelEditor(QDialog):
         )
         note.setWordWrap(True)
         outer.addWidget(note)
+        self.lbl_error = QLabel()
+        self.lbl_error.setWordWrap(True)
+        self.lbl_error.setStyleSheet("QLabel {color: #b71c1c;}")
+        self.lbl_error.setVisible(False)
+        outer.addWidget(self.lbl_error)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
             | QDialogButtonBox.StandardButton.Cancel
@@ -394,11 +403,13 @@ class DlgModelEditor(QDialog):
         self.tbl_values.removeRow(self.tbl_values.currentRow())
 
     def ask_list(self) -> None:
-        name, done = QInputDialog.getText(
-            self, self.tr("Add a list"), self.tr("Name of the list")
-        )
-        if done and name.strip():
-            self.add_list(slug(name))
+        """Add the list named beside the button."""
+        name = self.txt_list.text().strip()
+        if not name:
+            self.txt_list.setFocus()
+            return
+        self.add_list(slug(name))
+        self.txt_list.clear()
 
     def add_list(self, name: str) -> None:
         if name in self.content["lists"]:
@@ -446,7 +457,8 @@ class DlgModelEditor(QDialog):
                 raise ModelError(self.tr("The model needs a name."))
             self.saved_path = save_model(content, self.path)
         except (ModelError, OSError) as error:
-            QMessageBox.warning(self, self.tr("Data models"), str(error))
+            self.lbl_error.setText(str(error))
+            self.lbl_error.setVisible(True)
             return
         self.accept()
 

@@ -1,0 +1,5 @@
+lensfun_cameras.json: derived from the Lensfun lens database (https://lensfun.github.io),
+licensed under CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/),
+converted to the fisheye_opencv model of OpenSfM.
+
+gopro_hero11_16x9_large.json: from the settings a GoPro HERO11 Black writes in its videos.

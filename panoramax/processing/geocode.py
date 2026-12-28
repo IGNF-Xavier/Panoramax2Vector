@@ -43,14 +43,17 @@ class GeocodeAlgorithm(QgsProcessingAlgorithm):
         return "geocode"
 
     def displayName(self) -> str:
-        return self.tr("Add address and municipality (IGN)")
+        return self.tr("Add address and municipality")
 
     def shortHelpString(self) -> str:
         return self.tr(
-            "Fills the fields adresse, code_postal, code_insee and commune from the "
-            "Géoplateforme reverse geocoder. The address is kept when it is less than "
-            "50 m away, otherwise only the municipality is given. The position of "
-            "each object is sent to data.geopf.fr."
+            "Fills the fields adresse, code_postal, code_insee and commune. In France "
+            "the address is the one of the cadastral parcel the object stands in "
+            "front of, otherwise the nearest one within 50 m, otherwise only the "
+            "municipality is given (Géoplateforme). Outside France OpenStreetMap "
+            "answers, one object a second, without INSEE code: its data is under "
+            "the ODbL licence, to be credited. The position of each object is sent "
+            "to data.geopf.fr, and outside France to nominatim.openstreetmap.org."
         )
 
     def flags(self):

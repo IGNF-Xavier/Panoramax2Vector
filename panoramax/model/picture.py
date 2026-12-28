@@ -3,6 +3,7 @@ from __future__ import annotations
 from qgis.core import Qgis, QgsApplication, QgsPointXY
 from qgis.PyQt.QtCore import QDateTime, QLocale, Qt
 
+from panoramax.logic.lens import TAG, WARP_TAG
 from panoramax.toolbelt.log_handler import PlgLogger
 
 
@@ -22,6 +23,33 @@ def _camera_height(exif: dict) -> float | None:
         if 0.5 <= value <= 5.0:  # a drone above a street is not concerned
             return value
     return None
+
+
+def _position_accuracy(properties: dict) -> float | None:
+    """Horizontal accuracy the picture publishes for its position, in meters."""
+    try:
+        value = float(properties.get("quality:horizontal_accuracy"))
+    except (TypeError, ValueError):
+        return None
+    return value if 0 < value <= 100 else None
+
+
+def _number(value) -> float | None:
+    """A number of the metadata, written as such or as a fraction."""
+    try:
+        top, _, bottom = str(value).partition("/")
+        return float(top) / float(bottom or 1)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def _tag_value(properties: dict, key: str) -> str:
+    """The camera sent with a picture, as JSON text, empty when there is none."""
+    for item in properties.get("semantics") or []:
+        # a key may say where the tag comes from: "source|key"
+        if str(item.get("key", "")).rsplit("|", 1)[-1] == key:
+            return str(item.get("value", ""))
+    return ""
 
 
 class Picture:
@@ -66,6 +94,8 @@ class Picture:
         self.url = properties.get("geovisio:image")
         self.author = properties.get("geovisio:producer")
         self.date = properties.get("datetime")
+        # the same instant, written with the offset of where it was taken
+        self.date_local = properties.get("datetimetz")
         self.license_name = properties.get("license")
         interior_orientation = properties.get("pers:interior_orientation")
         self.field_of_view = interior_orientation.get("field_of_view")
@@ -75,8 +105,29 @@ class Picture:
             "exif", {}
         ).get("Exif.Image.Model")
 
+        #: (width, height) of the camera sensor, which lens models depend on
+        self.sensor = interior_orientation.get("sensor_array_dimensions")
+        #: lens model sent with the picture, JSON text, may be empty
+        self.lens_tag = _tag_value(properties, TAG)
+        # a stretched picture (SuperView, HyperView): no lens model can correct it
+        self.warp_tag = _tag_value(properties, WARP_TAG)
+        self.stretched = bool(self.warp_tag)
+        # what helps the operator recognise the lens and the mode of the camera
+        exif = properties.get("exif") or {}
+        self.manufacturer = interior_orientation.get("camera_manufacturer") or ""
+        self.focal_length = _number(interior_orientation.get("focal_length"))
+        self.focal_35mm = _number(exif.get("Exif.Photo.FocalLengthIn35mmFilm"))
+        self.digital_zoom = _number(exif.get("Exif.Photo.DigitalZoomRatio"))
+
         # height above the ground, written by a few acquisition systems only
         self.camera_height = _camera_height(properties.get("exif") or {})
+
+        # accuracy of the shooting position: centimeters with a fixed RTK
+        exif = properties.get("exif") or {}
+        self.position_accuracy = _position_accuracy(properties)
+        self.rtk_fix = "RTK_FIX" in str(
+            exif.get("Exif.GPSInfo.GPSProcessingMethod") or ""
+        )
 
         # camera attitude, only declared by some cameras
         self.pitch = properties.get("pers:pitch")
@@ -121,7 +172,8 @@ class Picture:
 
     def get_date(self):
         try:
-            dt = QDateTime.fromString(self.date, Qt.DateFormat.ISODate)
+            taken = self.date_local or self.date
+            dt = QDateTime.fromString(taken, Qt.DateFormat.ISODate)
             locale_name = QgsApplication.locale()
             qt_locale = QLocale(locale_name)
             date_format_type = QLocale.FormatType(QLocale.FormatType.ShortFormat)
