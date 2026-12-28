@@ -43,9 +43,6 @@ Unreleased
   from the attribute table.
 - Fixed: QGIS could crash while pictures were downloading, on 3.44 and 4.4.
 - Fixed: the pictures and the panel use the whole height of the dock.
-- Fixed: 'New layer' was refused as long as captured objects were not saved.
-- Fixed: aiming twice at a detail above the ground, a sign for instance, no
-  longer says that the aims may not be on the same point.
 - New layers no longer take a Web Mercator or geographic project system: Lambert-93, the official system of French overseas territories, or the UTM zone.
 - Accuracy published with each picture, RTK included, used instead of the assumed one.
 - Address and municipality outside France, from OpenStreetMap.

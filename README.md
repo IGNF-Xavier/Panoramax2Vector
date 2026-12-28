@@ -1,12 +1,12 @@
 # Panoramax - extension QGIS avec saisie d'objets dans les images
 
-Consultez les vues immersives [Panoramax](https://panoramax.fr) dans QGIS et saisissez les objets qu'elles montrent : visez un objet sur deux prises de vue (ou une seule, à son pied), l'extension calcule sa position et son altitude, puis ouvre le formulaire de votre couche.
+Consultez les vues immersives [Panoramax](https://panoramax.fr) dans QGIS et saisissez les objets qu'elles montrent : visez un objet sur deux prises de vue (ou une seule, à son pied), dites ce que c'est dans la liste, l'extension calcule sa position et son altitude, puis ouvre le formulaire de la couche.
 
 Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panoramax/clients/qgis-plugin), à laquelle elle ajoute la saisie d'objets.
 
 **[Documentation, tutoriels et vidéos](https://ignf-xavier.github.io/qgis_panoramax/)** · **[Méthodes et calculs](https://ignf-xavier.github.io/qgis_panoramax/methodes.html)**
 
-![Un arceau vélos saisi depuis une photo de rue : visée dans la photo, point calculé sur la carte, fiche préremplie](docs/img/apercu.jpg)
+![Un panneau saisi depuis deux photos de rue : visée dans la photo, point calculé sur la carte, fiche préremplie avec les photos datées et cliquables](docs/img/apercu.jpg)
 
 <sub>Photos : Panoramax, tdelmas, licence etalab-2.0. Orthophoto : IGN.</sub>
 
@@ -18,11 +18,13 @@ Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panor
 2. Dans QGIS : **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**.
 3. Redémarrez QGIS si une version précédente était chargée.
 
-Fonctionne avec QGIS 3.28 ou plus récent, QGIS 4 compris. Rien d'autre à installer : au premier usage, un écran de prise en main dit ce qui est prêt (couches, fond BD ORTHO, services, Traitement) et le complète.
+Fonctionne avec QGIS 3.28 ou plus récent, QGIS 4 compris. Rien d'autre à installer : la fenêtre **Prise en main et réglages** dit ce qui est prêt (couches, fond BD ORTHO, services, Traitement) et le complète.
 
 ## Consulter les images
 
-Activez la visionneuse dans la barre d'outils, puis cliquez sur la carte : l'image la plus proche s'ouvre **sous la carte**, avec la suivante à côté. Les flèches décalent les deux d'un cran.
+Activez la visionneuse dans la barre d'outils, puis cliquez sur la carte : l'image la plus récente à cet endroit s'ouvre **sous la carte**, avec la suivante à côté. Les flèches décalent les deux d'un cran.
+
+**Prises de vue ici** propose les autres passages au même endroit. Quand une séquence s'arrête ou tourne, **Continuer tout droit** passe dans une autre qui poursuit la rue.
 
 | Geste | Effet |
 | :-- | :-- |
@@ -37,14 +39,17 @@ La liste déroulante de la barre d'outils choisit l'instance Panoramax. Par déf
 
 Une seule image ne donne pas la distance d'un objet. Deux façons de l'obtenir : **deux visées** depuis deux endroits, ou **une visée au pied** de l'objet, croisée avec le terrain.
 
-1. Affichez une image, puis cliquez sur **Saisir des objets depuis les photos**.
-2. Choisissez la **couche cible**, ou créez des couches prêtes à l'emploi (voir ci-dessous). L'édition s'active seule.
-3. Cliquez sur **Nouvel objet**, puis sur l'objet dans une image.
-4. Visez le même point sur l'autre image : un repère jaune « attendu ici » et une bande orange graduée indiquent où chercher.
-5. **Point** : la fiche s'ouvre à côté des photos dès que la position est fiable. **Ligne ou surface** : visez chaque sommet, puis **Terminer et remplir le formulaire**.
-6. **Enregistrer l'objet** l'ajoute à la couche ; le suivant se saisit aussitôt.
+1. Cliquez sur **Saisir des objets depuis les photos**, puis **Choisir mon dossier de saisie** : les objets vont dans les GeoPackages de ce dossier, et nulle part ailleurs. S'il est vide, créez-y les couches d'un modèle (voir plus bas).
+2. Affichez une image et **visez un objet**. Sur l'autre image, un repère jaune « attendu ici » et une bande orange graduée indiquent où chercher le même point.
+3. **Dites ce que c'est** : la liste donne tous les types de toutes les couches, les derniers choisis en tête. S'il en manque un, **Nouveau type…** ou **Nouvelle couche…**, saisis sur place.
+4. **Point** : la fiche s'ouvre à côté des photos. **Ligne ou surface** : visez les sommets suivants, puis **Terminer et remplir le formulaire**.
+5. **Enregistrer l'objet** l'ajoute à la couche ; le suivant se saisit aussitôt.
 
 L'extension n'enregistre pas la couche : sauvegardez vos modifications vous-même.
+
+### Retrouver les photos d'un objet
+
+La fiche se termine par un tableau des photos visées, avec leur **date et leur heure de prise de vue**. Un lien rouvre la photo dans QGIS, tournée vers l'objet ; l'autre l'ouvre sur Panoramax. Les mêmes liens sont des actions de la couche, utilisables depuis la table d'attributs.
 
 ### Choisir la deuxième prise de vue
 
@@ -52,7 +57,7 @@ L'image suivante convient souvent. Sinon, après la première visée, des **carr
 
 ### Visée unique
 
-Cochez **Visée unique** et indiquez la **hauteur de la caméra** : un clic au pied de l'objet suffit. À réserver aux objets posés au sol, à moins de 15 m.
+Cochez **Visée unique**, dans les options, et indiquez la **hauteur de la caméra** : un clic au pied de l'objet suffit. À réserver aux objets posés au sol, à moins de 15 m.
 
 ### Hauteur de caméra, par campagne
 
@@ -77,11 +82,11 @@ Chaque objet porte son code de `campagne` et la hauteur utilisée ; le GeoPackag
 | Obtenir un Z absolu | **Altitude du terrain IGN** (France, activée par défaut) ou votre raster d'altitude. |
 | Tracer l'origine de la mesure | **Champ source** reçoit l'instance, les images utilisées et leur date. |
 
-> L'altitude IGN et l'adresse envoient les positions à `data.geopf.fr`. Décochez **Altitude du terrain IGN** et **Adresse et commune (IGN)** pour l'éviter.
+> L'altitude IGN et l'adresse envoient les positions à `data.geopf.fr` (hors de France, l'adresse vient de `nominatim.openstreetmap.org`). Décochez **Altitude du terrain IGN** et **Adresse et commune** pour l'éviter.
 
 ## Couches prêtes à l'emploi
 
-**Créer les couches de saisie** écrit dans un GeoPackage les couches d'un modèle, avec leurs listes de choix, symboles et formulaires :
+**Créer les couches de saisie**, ou **Ajouter des couches…**, écrit dans un GeoPackage les couches d'un modèle, avec leurs listes de choix, symboles et formulaires :
 
 | Modèle | Contenu |
 | :-- | :-- |
@@ -89,7 +94,7 @@ Chaque objet porte son code de `campagne` et la hauteur utilisée ; le GeoPackag
 | **PCRS 2.0** | 17 couches des classes du [standard CNIG](https://github.com/cnigfr/PCRS), avec les codes du schéma. |
 | **Depuis un fichier** | Votre propre modèle JSON. |
 
-La fiche est préremplie : adresse, code postal, code INSEE et commune (Géoplateforme), précision, méthode, date et lien vers la photo.
+La fiche est préremplie : adresse, code postal, code INSEE et commune (celles de la parcelle cadastrale en France, OpenStreetMap ailleurs), précision, méthode, date et lien vers la photo. Les visées sont gardées avec l'objet (champ `visees`), pour le recalculer ou le vérifier.
 
 Relancée sur un fichier existant, la création **ajoute ce qui manque et ne supprime rien**.
 
@@ -108,6 +113,8 @@ Disponibles dans la boîte à outils, groupe **Panoramax**, et utilisables dans 
 | `panoramax:create_layers` | Créer les couches d'un modèle. |
 | `panoramax:locate_from_aims` | Positionner des objets à partir d'une couche de visées (azimut, site), avec leur hauteur. |
 | `panoramax:geocode` | Ajouter adresse et commune à une couche existante. |
+| `panoramax:recompute_from_aims` | Recalculer des objets à partir de leurs visées, après un étalonnage ou un calage du cap. |
+| `panoramax:import_lens` | Ajouter un [modèle d'objectif](https://ignf-xavier.github.io/qgis_panoramax/methodes.html#objectif) (`cameras.json` d'OpenSfM). |
 | `panoramax:calibrate_camera_height` | Calculer la hauteur de caméra à partir d'une dimension connue : largeur au sol ou hauteur d'un objet. |
 | `panoramax:register_campaign` | Enregistrer une campagne de photos dans un GeoPackage. |
 
@@ -142,13 +149,14 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 ## Limites connues
 
 - **Précision absolue** : celle du GNSS des images, souvent 3 à 5 m. Les formes et dimensions sont bien meilleures, à quelques décimètres.
+- **Photos autour** : la recherche des autres prises de vue porte sur 25 m.
 - **Cap** : une caméra portée sur un casque, un sac ou un guidon pivote d'une image à l'autre ; aucune correction fixe ne convient. Multipliez les visées.
-- **Deux visées ne se contredisent jamais** : une erreur ne se voit qu'à partir de la troisième.
+- **Deux visées se croisent toujours** : l'extension avertit quand leurs hauteurs divergent, mais pas toujours ; la troisième reste le vrai contrôle.
 - **Hauteurs** : ce sont des estimations. Sans altitude de terrain, le Z est relatif au pied de l'objet.
 - **Visée unique** : la distance dépend de la hauteur de caméra et du relief ; une bordure de trottoir suffit à la déplacer de quelques décimètres.
 - **Étalonnage** : une bande suppose la chaussée plate ; un montage modifié en cours de journée n'est pas détecté.
 - **GNSS d'une photo à l'autre** : en rue étroite, deux photos voisines peuvent se contredire de 2 à 3 m ; deux visées placent alors moins bien l'objet qu'une seule. Contrôlez avec une troisième et l'orthophoto.
-- **Images planes** : la distorsion de l'objectif n'est pas modélisée ; visez près du centre.
+- **Images planes** : le modèle d'objectif vient de la photo (tag `camera:distortion`) ou d'un `cameras.json` importé ; quelques GoPro sont fournies. Les couches créées prennent le CRS du projet, sauf s'il est en degrés ou en Web Mercator : Lambert-93, système officiel outre-mer, sinon zone UTM. Les photos étirées (SuperView, HyperView) sont lues avec leur tag `camera:warp`. Le modèle reconnu d'après la photo est à confirmer une fois par campagne ; sans modèle, rien n'est bloqué, visez près du centre.
 - **Pas d'ajustement de faisceaux** : positions et orientations sont prises telles que publiées.
 
 ## Développement
@@ -171,7 +179,7 @@ Lancer les tests avec le Python de QGIS :
 Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
 ```powershell
-qgis-plugin-ci package 1.3.0-exp
+qgis-plugin-ci package 1.4.0-exp
 ```
 
 ## Ressources utilisées
@@ -182,8 +190,10 @@ qgis-plugin-ci package 1.3.0-exp
 | [LiDAR HD](https://geoservices.ign.fr/lidarhd), modèle numérique de terrain (IGN) | Altitude du terrain : visée unique, Z des objets, étalonnage. |
 | [RGE ALTI](https://geoservices.ign.fr/rgealti) (IGN) | Altitude là où le LiDAR HD ne couvre pas. |
 | [Service de calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) (Géoplateforme) | Interrogation de ces deux modèles. |
-| [Géocodage inversé](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/) (Géoplateforme, Base Adresse Nationale) | Adresse, code postal, code INSEE, commune. |
+| [Géocodage inversé](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/), BAN-PLUS et Parcellaire Express (Géoplateforme) | Adresse, code postal, code INSEE, commune. |
+| [Nominatim](https://nominatim.org) et les données © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) | Adresse hors de France. |
 | [BD ORTHO](https://geoservices.ign.fr/bdortho) (IGN) | Fond de carte proposé à la prise en main. |
+| [Lensfun](https://lensfun.github.io), base d'objectifs ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) | Modèles d'objectif de six caméras. |
 | [Standard PCRS 2.0](https://github.com/cnigfr/PCRS) (CNIG) | Modèle PCRS et couches « affleurants » et « murs » du mobilier urbain. |
 | [Standard CNIG Accessibilité du cheminement en voirie](https://cnig.gouv.fr), v2021-10 rév. 2025-03 | Obstacles, passages piétons, stationnement, liste des états. |
 

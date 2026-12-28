@@ -15,12 +15,13 @@ MENU = [
     (
         "Tutoriels",
         [
-            ("modeles.html", "1. Préparer les couches"),
+            ("modeles.html", "1. Dossier et couches"),
             ("camera.html", "2. Étalonner la hauteur de caméra"),
-            ("deux-visees.html", "3. Saisir avec deux visées"),
+            ("deux-visees.html", "3. Viser, puis nommer"),
             ("visee-unique.html", "4. Visée unique et surfaces"),
-            ("fiche.html", "5. Fiche et adresse"),
+            ("fiche.html", "5. Fiche, photos et adresse"),
             ("hauteur.html", "6. Hauteur d'un objet"),
+            ("parcourir.html", "7. Rues et campagnes"),
             ("precision.html", "Réussir ses visées"),
         ],
     ),
@@ -63,16 +64,22 @@ PAGES["index.html"] = (
     "Saisir des objets depuis les photos de rue",
     f"""
 <p>Une extension QGIS pour consulter les vues immersives <a href="https://panoramax.fr">Panoramax</a>
-et <strong>saisir les objets qu'elles montrent</strong> : visez un objet, l'extension calcule sa position
-et son altitude, puis ouvre sa fiche à côté des photos.</p>
+et <strong>saisir les objets qu'elles montrent</strong> : visez un objet, dites ce que c'est dans la liste,
+l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté des photos.</p>
 {video("demo", "Démonstration complète, sous-titrée.")}
+<ol>
+<li><strong>Cliquez sur la carte</strong> : la photo la plus récente s'ouvre, avec la suivante à côté.</li>
+<li><strong>Visez un objet</strong> dans deux photos, ou une seule fois à son pied.</li>
+<li><strong>Dites ce que c'est</strong>, vérifiez la fiche, enregistrez.</li>
+</ol>
 <div class="cartes">
-<a href="modeles.html"><strong>1. Couches prêtes</strong><span>Mobilier urbain et PCRS 2.0, ou votre modèle.</span></a>
+<a href="modeles.html"><strong>1. Dossier et couches</strong><span>Un dossier de saisie ; mobilier urbain, PCRS 2.0 ou votre modèle.</span></a>
 <a href="camera.html"><strong>2. Hauteur de caméra</strong><span>Sur un passage piéton ou un objet mesuré, une fois par campagne.</span></a>
-<a href="deux-visees.html"><strong>3. Deux visées</strong><span>Le même point vu de deux endroits : position et altitude.</span></a>
+<a href="deux-visees.html"><strong>3. Viser, puis nommer</strong><span>Deux visées, puis toute la liste des types.</span></a>
 <a href="visee-unique.html"><strong>4. Visée unique</strong><span>Un clic au pied de l'objet, croisé avec le terrain.</span></a>
-<a href="fiche.html"><strong>5. Fiche et adresse</strong><span>Type, état, statut ; adresse et code INSEE remplis seuls.</span></a>
+<a href="fiche.html"><strong>5. Fiche et photos</strong><span>Adresse remplie seule ; les photos visées, datées et cliquables.</span></a>
 <a href="hauteur.html"><strong>6. Hauteur d'un objet</strong><span>Un clic au sommet.</span></a>
+<a href="parcourir.html"><strong>7. Rues et campagnes</strong><span>Changer de date, continuer dans une autre rue.</span></a>
 <a href="methodes.html"><strong>Méthodes</strong><span>Calcul, budget d'erreur, champs et traitements.</span></a>
 <a href="limites.html"><strong>Limites connues</strong><span>Ce qui coince, et comment le contourner.</span></a>
 </div>
@@ -92,13 +99,13 @@ PAGES["installation.html"] = (
 <li>Dans QGIS : <strong>Extensions → Installer/Gérer les extensions → Installer depuis un ZIP</strong>.</li>
 <li>Redémarrez QGIS si une version précédente était chargée.</li>
 </ol>
-<p>QGIS 3.28 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : au premier usage, l'écran
-de <a href="prise-en-main.html">prise en main</a> vérifie le reste.</p>
+<p>QGIS 3.28 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : la fenêtre de
+<a href="prise-en-main.html">prise en main</a> vérifie le reste à la demande.</p>
 <h2 id="demarrer">Démarrer</h2>
 <ol>
 <li>Activez la visionneuse dans la barre d'outils : elle s'ancre sous la carte.</li>
-<li>Cliquez sur la carte : la photo la plus proche s'ouvre, avec la suivante à côté.</li>
-<li>Cliquez sur <strong>Saisir des objets depuis les photos</strong>.</li>
+<li>Cliquez sur <strong>Saisir des objets depuis les photos</strong> et choisissez votre <a href="modeles.html">dossier de saisie</a>.</li>
+<li>Cliquez sur la carte : la photo la plus récente à cet endroit s'ouvre, avec la suivante à côté.</li>
 </ol>
 <h2 id="gestes">Se déplacer dans les photos</h2>
 """ + table(["Geste", "Effet"], [
@@ -111,7 +118,8 @@ de <a href="prise-en-main.html">prise en main</a> vérifie le reste.</p>
     ]) + """
 <h2 id="instances">Choisir l'instance Panoramax</h2>
 <p>La liste de la barre d'outils choisit le serveur. Par défaut, le <strong>méta-catalogue</strong> interroge
-toutes les instances publiques ; on peut ajouter une instance privée. Changer d'instance abandonne la saisie en cours.</p>
+toutes les instances publiques ; on peut ajouter une instance privée, en tapant son adresse au bas de la liste des
+instances. Changer d'instance abandonne la saisie en cours.</p>
 <h2 id="services">Services appelés</h2>
 <p>L'altitude du terrain et l'adresse viennent de la Géoplateforme (<code>data.geopf.fr</code>), qui reçoit alors les
 positions. Les options <strong>Altitude du terrain IGN</strong> et <strong>Adresse et commune (IGN)</strong> se décochent
@@ -122,34 +130,40 @@ dans le panneau.</p>
 PAGES["prise-en-main.html"] = (
     "Prise en main",
     """
-<p>À la première utilisation de la saisie, un écran dit ce que fait l'extension, ce qui est prêt et ce qui manque. Il se
-rouvre avec <strong>Prise en main et réglages</strong>, en haut du panneau, ou depuis le menu de l'extension.</p>
-""" + figure("accueil", "L'écran de prise en main.") + """
+<p>Rien ne s'ouvre tout seul : le panneau de saisie dit les trois gestes et demande de choisir un dossier. La fenêtre
+<strong>Prise en main et réglages</strong> se demande, depuis le panneau ou le menu de l'extension ; elle reprend le
+geste, dit ce qui est prêt et le complète.</p>
+""" + figure("accueil", "La fenêtre de prise en main et réglages.") + """
 <h2 id="installation">Votre installation</h2>
-""" + table(["Ligne", "Ce que fait le bouton"], [
-        ["Couches de saisie", "Crée les couches d'un modèle : <strong>Mobilier urbain</strong>, <strong>PCRS 2.0</strong>, ou <a href='modeles.html#gerer'>un autre</a>"],
-        ["Fond BD ORTHO (IGN)", "Ajoute l'orthophotographie au projet, pour contrôler les positions"],
-        ["Services photos, altitude et adresse", "<strong>Vérifier</strong> interroge Panoramax et la Géoplateforme"],
-        ["Traitement QGIS", "L'extension Traitement, livrée avec QGIS, doit être activée"],
+<p><strong>Fond de carte, services et réglages</strong>, replié, permet d'ajouter la BD ORTHO, de vérifier l'accès à
+Panoramax et à la Géoplateforme, et l'extension Traitement. <strong>Rien d'autre à installer</strong> : ni bibliothèque
+Python, ni logiciel externe.</p>
+<h2 id="cas">Selon ce que vous avez déjà</h2>
+""" + table(["Vous avez", "Ce qui se passe"], [
+        ["Un projet avec des couches de saisie", "Elles sont utilisées telles quelles ; rien à réinstaller"],
+        ["Des couches, mais il en manque", "<strong>Ajouter des couches…</strong> ajoute celles d'un modèle : ce qui existe est conservé"],
+        ["Des GeoPackages, mais aucun projet", "Choisissez leur dossier : ses couches sont chargées"],
+        ["Rien", "Choisissez un dossier, puis créez-y les couches d'un <a href='modeles.html'>modèle</a>"],
     ]) + """
-<p><strong>Rien d'autre à installer</strong> : ni bibliothèque Python, ni logiciel externe.</p>
 <h2 id="ordre">Dans quel ordre</h2>
 <ol>
-<li><a href="modeles.html">Créer les couches de saisie</a>, une fois par projet.</li>
-<li><a href="camera.html">Étalonner la hauteur de caméra</a>, une fois par campagne de photos.</li>
-<li>Saisir : <a href="deux-visees.html">deux visées</a> ou <a href="visee-unique.html">visée unique</a>.</li>
+<li><a href="modeles.html">Choisir le dossier de saisie</a>, une fois : il est retenu.</li>
+<li><a href="deux-visees.html">Viser un objet, puis dire ce que c'est</a>.</li>
+<li>Quand une nouvelle campagne de photos apparaît, <a href="camera.html">étalonner la hauteur de caméra</a>, ou
+remettre à plus tard.</li>
 <li>Décrire l'objet dans sa <a href="fiche.html">fiche</a>, et au besoin mesurer sa <a href="hauteur.html">hauteur</a>.</li>
 </ol>
 <h2 id="reglages">Réglages principaux</h2>
-<p>Sous la couche cible : <strong>Visée unique</strong>, <strong>Photo suivante à côté</strong> et la
-<a href="camera.html"><strong>hauteur de caméra</strong></a>. Le reste (terrain IGN, adresse et commune, correction
-d'inclinaison et d'azimut, trois visées par point) est dans <strong>Options</strong>.</p>
+<p>Avec chaque photo, le panneau montre sa campagne, la <a href="camera.html"><strong>hauteur de caméra</strong></a> et,
+pour une photo plane, l'<a href="methodes.html#objectif"><strong>objectif</strong></a>. Le reste (visée unique, photo
+suivante à côté, terrain IGN, adresse et commune, correction d'inclinaison et d'azimut, trois visées par point) est dans
+<strong>Options</strong>.</p>
 """,
 )
 
 PAGES["camera.html"] = (
     "Tutoriel 2 : la hauteur de caméra",
-    video("campagne", "Nouvelle campagne : étalonnage sur une bande et un objet, hauteur imposée, saisie.") + """
+    video("campagne", "Nouvelle campagne : étalonnage sur une bande et sur un objet.") + """
 <p>En <strong>visée unique</strong>, la distance d'un objet est proportionnelle à la hauteur de la caméra au-dessus du
 sol : 10 % d'erreur sur la hauteur, 10 % sur la distance, et autant sur la hauteur de l'objet. Avec deux visées, la
 position n'en dépend pas. <strong>Faites donc ce réglage avant de saisir.</strong></p>
@@ -223,14 +237,13 @@ objets déjà saisis : <code>hauteur_camera_m</code> permet de retrouver ceux à
 )
 
 PAGES["deux-visees.html"] = (
-    "Tutoriel 3 : saisir avec deux visées",
-    video("deux-visees", "De l'ouverture de la visionneuse à l'enregistrement d'un point.") + """
+    "Tutoriel 3 : viser, puis dire ce que c'est",
+    video("deux-visees", "Deux visées, puis le choix du type.") + """
 <p>Une photo seule ne donne pas la distance d'un objet. Vu depuis deux endroits, le même point est à
 l'intersection des deux directions.</p>
-<h2 id="preparer">Préparer</h2>
-<p>Choisissez la <strong>couche cible</strong> (elle passe en édition seule), puis <strong>Nouvel objet</strong>.
-La photo courante est à gauche, la suivante à droite.</p>
-""" + figure("deux-photos", "Deux photos consécutives et le panneau de saisie, sous la carte.") + """
+<h2 id="preparer">Rien à choisir d'avance</h2>
+<p>La photo courante est à gauche, la suivante à droite. Il suffit de viser : la couche et le type se choisissent après.</p>
+""" + figure("deux-photos", "Deux photos consécutives et le panneau, sous la carte.") + """
 <h2 id="premiere">Première visée</h2>
 <p>Cliquez sur l'objet. La photo de droite se tourne vers le même endroit : un repère jaune
 <em>attendu ici</em> et une bande orange graduée en mètres montrent où chercher.</p>
@@ -239,14 +252,19 @@ La photo courante est à gauche, la suivante à droite.</p>
 l'objet : c'est une aide, pas une reconnaissance d'image.</p>
 <h2 id="conseillee">Si la photo suivante ne convient pas</h2>
 <p><strong>Voir une vue conseillée</strong> affiche une prise de vue mieux placée ; des carrés verts les situent
-aussi sur la carte.</p>
-""" + figure("vue-conseillee", "Une vue conseillée, avec le repère à l'endroit attendu.") + """
+aussi sur la carte. Celles de la même campagne que la première visée sont proposées d'abord.</p>
+""" + figure("vue-conseillee", "Une vue conseillée.") + """
 <h2 id="seconde">Deuxième visée</h2>
-<p>Visez le même point. La position et l'altitude sont calculées. Pour un point, la fiche de la couche s'ouvre
-dès que le résultat est fiable ; sans champ à remplir, l'objet est enregistré directement.</p>
-""" + figure("sommet", "Le point saisi, reporté sur les photos et sur la carte.") + """
+<p>Visez le même point : la position et l'altitude sont calculées.</p>
+""" + figure("sommet", "L'objet positionné, reporté sur les photos et sur la carte.") + """
+<h2 id="nommer">Qu'est-ce que c'est ?</h2>
+<p>Le panneau liste <strong>tous les types de toutes les couches de saisie</strong>, rangés par couche. Les derniers
+choisis sont en tête ; la recherche ne fait que réduire la liste. Une ligne ou une surface est signalée : continuez
+de viser ses sommets, puis <strong>Terminer et remplir le formulaire</strong>. Un type absent se crée avec
+<a href="modeles.html#manque">Nouveau type…</a>.</p>
+""" + figure("liste", "Toute la liste des types.") + """
 <h2 id="controle">Contrôler avec une troisième visée</h2>
-<p>Deux visées se croisent toujours, même si l'une est fausse. Dans la fiche, <strong>Viser encore le même objet</strong>
+<p>Deux visées se croisent toujours, même si l'une est fausse. <strong>Viser encore le même objet</strong>
 ajoute une visée depuis une autre photo, autant de fois que voulu : la position est ajustée sur l'ensemble, et un
 désaccord est signalé. <strong>Retirer la dernière visée</strong> revient en arrière. L'option <strong>Trois visées par
 point (contrôle)</strong> demande la troisième d'office.</p>
@@ -257,17 +275,17 @@ précédente et la suivante.</p>
 
 PAGES["visee-unique.html"] = (
     "Tutoriel 4 : visée unique et surfaces",
-    video("visee-unique", "Quatre clics pour une surface au sol.") + """
+    video("visee-unique", "Un pied d'arbre : quatre clics pour une surface.") + """
 <p>Pour un point posé au sol, une seule photo suffit : le rayon qui part de la caméra rencontre le terrain
 à une seule distance.</p>
 <h2 id="activer">Activer</h2>
-<p>Cochez <strong>Visée unique</strong> et vérifiez la <strong>hauteur de la caméra</strong> au-dessus du sol :
+<p>Cochez <strong>Visée unique</strong>, dans les options, et vérifiez la <strong>hauteur de la caméra</strong> au-dessus du sol :
 <a href="camera.html">étalonnez-la</a> ou saisissez-la. Dans les options, <strong>Reprendre du sommet</strong> la déduit
 aussi d'un point saisi avec deux visées.</p>
 """ + figure("options", "Visée unique et hauteur de caméra.") + """
 <h2 id="viser">Viser le pied</h2>
-<p>Cliquez là où l'objet touche le sol. Pour une ligne ou une surface, visez chaque sommet, puis
-<strong>Terminer et remplir le formulaire</strong>.</p>
+<p>Cliquez là où l'objet touche le sol, puis dites ce que c'est. Pour une ligne ou une surface, visez les sommets
+suivants, puis <strong>Terminer et remplir le formulaire</strong>.</p>
 """ + figure("sommets", "Les quatre coins visés au sol.") + figure("surface", "La surface en Lambert-93, avec un Z, sur la BD ORTHO.") + """
 <h2 id="limites">Quand l'utiliser</h2>
 <ul>
@@ -279,20 +297,33 @@ aussi d'un point saisi avec deux visées.</p>
 )
 
 PAGES["fiche.html"] = (
-    "Tutoriel 5 : la fiche et l'adresse",
-    video("fiche", "Un arbre, puis son pied d'arbre.") + """
+    "Tutoriel 5 : la fiche, les photos et l'adresse",
+    video("fiche", "La fiche, le tableau des photos et la réouverture d'une photo.") + """
 <p>Saisir une géométrie ne suffit pas : la fiche de la couche s'ouvre <strong>à côté des photos</strong>, qui
 restent orientables et zoomables pour lire un détail.</p>
-""" + figure("fiche-arbre", "La fiche d'un arbre, préremplie.") + """
+""" + figure("fiche", "La fiche, préremplie.") + """
 <h2 id="prerempli">Ce qui est rempli seul</h2>
 """ + table(["Champ", "Origine"], [
-        ["Adresse, code postal, code INSEE, commune", "Géocodage inverse de la Géoplateforme"],
+        ["Adresse, code postal, code INSEE, commune", "Parcelle cadastrale et Base Adresse Nationale (Géoplateforme) ; OpenStreetMap hors de France"],
         ["Précision, méthode", "Calcul de la position"],
-        ["Date de la photo, lien vers la photo, source", "Métadonnées Panoramax"],
+        ["Date de la photo, lien vers la photo, source, photos sources", "Métadonnées Panoramax"],
+        ["Campagne, hauteur de caméra, objectif", "Photo visée et réglages de sa campagne"],
         ["Hauteur", "Seulement si vous la <a href='hauteur.html'>mesurez</a>"],
     ]) + """
-<p>L'adresse est retenue à moins de 50 m ; au-delà, seuls la commune et son code sont indiqués, d'après la parcelle.
-Ces valeurs restent modifiables.</p>
+<p>L'adresse est celle de la <strong>parcelle</strong> devant laquelle se trouve l'objet : un potelet reçoit ainsi
+l'adresse de son côté de la rue, et non celle d'en face. Sans parcelle adressée à moins de 20 m, l'adresse la plus proche
+est retenue à moins de 50 m ; au-delà, seuls la commune et son code sont indiqués. Ces valeurs restent modifiables.</p>
+<h2 id="photos">Les photos visées</h2>
+<p>Au bas de la fiche, un tableau donne chaque photo ayant servi à l'objet, avec la <strong>date et l'heure de prise de
+vue</strong> et deux liens :</p>
+<ul>
+<li><strong>Voir dans QGIS</strong> ouvre la photo dans la visionneuse, tournée vers l'objet ;</li>
+<li><strong>Sur le web</strong> l'ouvre sur Panoramax.</li>
+</ul>
+""" + figure("photos", "Les photos sources, datées et cliquables.") + """
+<p>Le tableau se retrouve dans le formulaire de l'objet ouvert depuis QGIS, et les mêmes liens sont des actions de la
+couche, utilisables depuis la table d'attributs. Le champ <code>photos_sources</code> les conserve sous forme de liste
+d'adresses.</p>
 <h2 id="enchainer">Enchaîner</h2>
 <ul>
 <li><strong>Enregistrer l'objet</strong> l'ajoute à la couche et prépare le suivant.</li>
@@ -310,10 +341,13 @@ PAGES["hauteur.html"] = (
     video("hauteur", "Un arceau vélos : son pied, sa fiche, puis son sommet.") + """
 <h2 id="fiche">Depuis la fiche</h2>
 <ol>
-<li>Saisissez l'objet en visant son <strong>pied</strong>.</li>
+<li>Saisissez l'objet en visant son <strong>pied</strong>, et dites ce que c'est.</li>
 <li>Dans la fiche, cliquez sur <strong>Mesurer la hauteur (viser le sommet)</strong>.</li>
 <li>Cliquez sur le sommet, dans la photo où vous avez visé le pied.</li>
 </ol>
+<p>Un <strong>repère d'aplomb</strong> s'affiche alors au-dessus du pied : une verticale en pointillés, graduée en mètres
+d'après la distance calculée. Le sommet d'un objet droit est sur cette ligne ; s'il s'en écarte, l'objet penche (la
+hauteur lue est alors sa hauteur vue de face) ou le détail visé n'est pas le bon.</p>
 """ + figure("hauteur", "Le repère 1 au pied, le repère de sommet avec la hauteur, et le champ rempli.") + """
 <p>La valeur s'inscrit dans le champ <code>hauteur</code> (ou le <strong>Champ hauteur</strong> choisi), avec son
 incertitude affichée. Pour recommencer, cliquez de nouveau sur le bouton. La géométrie reste au pied.</p>
@@ -326,11 +360,44 @@ C'est une estimation, à ne pas confondre avec un levé.</p>
 """,
 )
 
+PAGES["parcourir.html"] = (
+    "Tutoriel 7 : les rues et les campagnes",
+    video("parcourir", "Les prises de vue d'un même lieu, et le changement de campagne.") + """
+<p>On ne sait quelles photos existent qu'en parcourant le réseau : plusieurs personnes, plusieurs jours, des rues
+couvertes par les uns et pas par les autres.</p>
+<h2 id="dates">Les prises de vue d'un lieu</h2>
+<p>Un clic sur la carte ouvre la photo <strong>la plus récente</strong>. La liste <strong>Prises de vue ici</strong>
+propose les autres passages au même endroit, la plus proche de chaque campagne : pratique quand un matériel a disparu,
+ou qu'un véhicule le masquait.</p>
+""" + figure("dates", "Les prises de vue d'un même lieu.") + """
+<h2 id="continuer">Continuer dans la rue</h2>
+<p>Les flèches suivent la séquence. Quand elle s'arrête, ou qu'elle tourne, le bouton <strong>Continuer tout
+droit</strong> passe dans une autre séquence qui poursuit la rue ; en fin de séquence, la flèche fait de même. La date
+de la nouvelle campagne est annoncée.</p>
+<h2 id="campagne">Ce qui change avec la campagne</h2>
+<p>Le panneau montre la campagne de la photo affichée, sa <a href="camera.html">hauteur de caméra</a> et son objectif.
+Une campagne sans hauteur vérifiée est signalée.</p>
+""" + figure("campagne-autre", "D'autres photos, une autre campagne.") + """
+<p>Si les deux visées d'un même point viennent de campagnes différentes, l'extension le signale et n'ouvre pas la fiche
+d'office : l'objet a pu être déplacé entre les deux passages.</p>
+""",
+)
+
 PAGES["modeles.html"] = (
-    "Tutoriel 1 : préparer les couches de saisie",
-    video("pcrs", "Le modèle PCRS 2.0 et ses listes codées.") + """
-<p><strong>Créer les couches de saisie</strong> écrit dans un GeoPackage les couches d'un modèle, avec leurs listes de
-choix, leurs symboles et leurs formulaires, dans le système de coordonnées du projet.</p>
+    "Tutoriel 1 : le dossier de saisie et ses couches",
+    video("dossier", "Choisir le dossier, y créer les couches.") + """
+<h2 id="dossier">Le dossier de saisie</h2>
+<p><strong>Choisir mon dossier de saisie</strong> désigne le dossier dont les GeoPackages reçoivent les objets. Ses
+couches sont chargées dans le projet, et <strong>elles seules</strong> sont proposées à la saisie : les autres couches
+du projet ne risquent rien. Le dossier est retenu d'une session à l'autre.</p>
+""" + figure("dossier", "Le dossier choisi et ses couches.") + """
+<p>Sans dossier choisi, la saisie propose les couches du projet faites pour elle (celles qui ont un champ
+<code>url_photo</code>).</p>
+<h2 id="couches">Créer les couches</h2>
+<p><strong>Créer les couches dans ce dossier</strong>, ou <strong>Ajouter des couches…</strong>, écrit dans un
+GeoPackage les couches d'un modèle, avec leurs listes de choix, leurs symboles et leurs formulaires, dans le système de
+coordonnées du projet. Si ce système est en degrés ou en Web Mercator : Lambert-93 en métropole, le système officiel
+outre-mer, sinon la zone UTM.</p>
 <h2 id="mobilier">Mobilier urbain</h2>
 """ + table(["Couche", "Géométrie"], [
         ["Mobilier, éclairage, arbres, obstacles (accessibilité), affleurants et poteaux", "Point Z"],
@@ -342,6 +409,7 @@ sur le standard CNIG d'accessibilité du cheminement en voirie (v2021-10, rév. 
 piétons, le stationnement et les états.</p>
 """ + figure("carte", "Les objets saisis, sur la carte.") + """
 <h2 id="pcrs">PCRS 2.0</h2>
+""" + video("pcrs", "Ajouter le PCRS 2.0 et saisir un affleurant.") + """
 <p>17 couches, une par classe du standard : affleurants, arbres, piliers réguliers et particuliers, façades, seuils,
 marches, proéminences du bâti, murs, limites de voirie, rails, quais ferroviaires et fluviaux, piles de pont, objets
 génériques, numéros et noms de voirie.</p>
@@ -352,8 +420,18 @@ la classe de précision et l'identifiant sont remplis.</p>
 <blockquote><p>Le modèle reprend le vocabulaire du PCRS, pas son format d'échange (GML). Avec une précision métrique,
 ces données <strong>ne sont pas livrables comme PCRS</strong>, qui exige un levé centimétrique. Elles servent à préparer,
 inventorier ou contrôler.</p></blockquote>
+<h2 id="manque">Un type ou une couche manque</h2>
+""" + video("nouveau", "Un nouveau type, puis une nouvelle couche, sans quitter la saisie.") + """
+<p>Sous la liste des types, deux boutons, après avoir visé l'objet. Chacun ouvre son formulaire à la place de la
+liste, sans fenêtre ; <kbd>Échap</kbd> ou <strong>Annuler</strong> y revient.</p>
+<ul>
+<li><strong>Nouveau type…</strong> ajoute une valeur à la liste d'une couche, et l'attribue à l'objet visé.</li>
+<li><strong>Nouvelle couche…</strong> crée à côté des autres une couche de points, de lignes ou de surfaces, avec un
+type, un état et une observation.</li>
+</ul>
+""" + figure("nouveau-type", "Le nouveau type se saisit dans le panneau, à la place de la liste.") + figure("nouvelle-couche", "Une couche que le modèle n'avait pas.") + """
 <h2 id="gerer">Importer ou modifier un modèle</h2>
-<p><strong>Créer les couches de saisie → Importer ou modifier des modèles</strong> liste les modèles fournis et les
+<p><strong>Ajouter des couches… → Importer ou modifier des modèles</strong> liste les modèles fournis et les
 vôtres.</p>
 """ + figure("gestionnaire", "Le gestionnaire de modèles.") + """
 <ul>
@@ -418,7 +496,48 @@ site   =     (H/2 - y) · fov / W</code></pre>
 <pre><code>f      = (W/2) / tan(fov/2)
 azimut = h + atan(dx / f)
 site   = atan(dy / √(f² + dx²))</code></pre>
-<p>Point principal au centre, pas de distorsion.</p>
+<p>Point principal au centre, pas de distorsion. Ce modèle n'est employé que si aucun modèle d'objectif ne convient.</p>
+<h3 id="objectif">Photo plane avec un modèle d'objectif</h3>
+<p>Un objectif grand angle ne dessine pas comme un sténopé : sur une HERO11 en champ Large (champ horizontal réel
+109°), le modèle précédent, avec le champ de 102° publié par la photo, se trompe jusqu'à 3°. Un <strong>modèle
+d'objectif</strong> est au format des caméras d'<a href="https://opensfm.org/docs/geometry.html">OpenSfM</a>
+(<code>cameras.json</code>), aussi écrit par OpenDroneMap. Projections lues : <code>perspective</code>,
+<code>brown</code>, <code>fisheye</code> et <code>fisheye_opencv</code>. Les panoramas 360° sont assemblés par
+l'appareil : ils n'ont pas besoin de modèle.</p>
+<p>Le modèle est pris, dans cet ordre :</p>
+<ol>
+<li>celui choisi à la ligne <strong>Objectif</strong> du panneau (ou <em>Sans correction</em>) ;</li>
+<li>celui <strong>envoyé avec la photo</strong>, dans son tag <code>camera:distortion</code> (ce que fait
+<a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a> depuis sa version 0.9) ;</li>
+<li>un modèle local (importé ou fourni) fait pour cet appareil et ces proportions d'image, <strong>après votre
+confirmation</strong>.</li>
+</ol>
+<p>La confirmation est demandée une fois par <strong>campagne</strong> (appareil, auteur, jour) : un même appareil a pu
+être réglé autrement un autre jour. L'encadré rappelle ce que disent les photos (appareil, taille, focale, zoom
+numérique) ; tant que vous n'avez pas répondu, aucun modèle n'est appliqué et aucune visée n'est prise sur ces photos.
+<strong>Sans modèle reconnu, rien n'est bloqué</strong> : continuez, ou importez un <code>cameras.json</code>. Chaque
+objet garde dans son champ <code>objectif</code> le modèle appliqué, « Sans correction » ou « Aucun modèle d'objectif
+reconnu ». Une image étirée (SuperView, HyperView) signalée par StreetCam2Panoramax porte un tag <code>camera:warp</code> au lieu d'un modèle d'objectif : le plugin défait l'étirement par le
+polynôme du tag, puis applique la caméra de l'image non étirée. Sans tag lisible, aucun modèle n'est appliqué et
+l'objet le dit.</p>
+<p>Pour des photos sans tag, <strong>Importer…</strong> ajoute un <code>cameras.json</code> à votre profil QGIS et
+l'associe à l'appareil affiché ; l'association ne remplace pas le modèle que d'autres photos portent. Les objectifs
+importés dans StreetCam2Panoramax sur le même ordinateur sont aussi proposés.</p>
+<p>Modèles fournis : GoPro HERO11 Black en vidéo 16:9, champ Large, HyperSmooth actif ; et, en photo 4:3, les GoPro HD2,
+HERO4 Silver et Black, HERO5 Black, HERO10 Black et la GitUp Git2, tirés de <a href="https://lensfun.github.io">Lensfun</a>
+(CC BY-SA 3.0), approximatifs surtout dans les coins. Les photos ne disent pas leur champ de vue réel : en mode Linéaire
+ou SuperView, choisissez <em>Sans correction</em> ou un autre modèle. Les tags SuperView et HyperView de
+StreetCam2Panoramax 0.9.0 sont ignorés : un modèle radial ne décrit pas ces images étirées.</p>
+<pre><code>{
+  "gopro hero11 black 1920 1080 fisheye_opencv": {
+    "projection_type": "fisheye_opencv", "width": 1920, "height": 1080,
+    "focal_x": 0.4985, "focal_y": 0.4985, "c_x": 0.0, "c_y": 0.0,
+    "k1": 0.0354, "k2": 0.0561, "k3": -0.0509, "k4": 0.016,
+    "make": "GoPro", "camera_model": "HERO11 Black"
+  }
+}</code></pre>
+<p>Focales et point principal sont des fractions du plus grand côté de l'image, l'axe y vers le bas. La clé
+<code>name</code>, facultative, donne le nom affiché.</p>
 <h2 id="inclinaison">Inclinaison de la caméra</h2>
 <p>Axes caméra : x à droite, y vers l'avant, z vers le haut. Tangage positif caméra vers le haut, roulis positif côté droit
 vers le bas. La direction lue dans l'image <b>c</b> devient, dans le repère horizontal :</p>
@@ -436,7 +555,16 @@ a × b = a<sub>e</sub>·b<sub>n</sub> − a<sub>n</sub>·b<sub>e</sub>.</p>
 d1 = (Δ × u2) / (u1 × u2)
 d2 = (Δ × u1) / (u1 × u2)
 σ  = √( (√((d1·σθ)² + (d2·σθ)²) / sin γ)² + σpos² )</code></pre>
-<p>γ est l'angle d'intersection ; σθ vaut 1,5° par défaut (pointé et cap), σpos 4 m (GNSS).</p>
+<p>γ est l'angle d'intersection ; σθ vaut 1,5° par défaut (pointé et cap). σpos est la précision publiée avec la photo
+(<code>quality:horizontal_accuracy</code>), la moins bonne des photos visées ; à défaut, la valeur du panneau, 4 m. La
+ligne <strong>Position du cliché</strong> du panneau la montre, et signale un RTK fixé, qui donne quelques centimètres.</p>
+<h3 id="contradiction">Deux visées qui se contredisent</h3>
+<p>Deux rayons se croisent toujours sur la carte. Mais chacun dit aussi à quelle altitude passe le détail visé :</p>
+<pre><code>z = altitude du terrain sous la prise de vue + H + d · tan α</code></pre>
+<p>La hauteur de caméra H est la même pour les deux photos d'un même appareil et disparaît de la différence. Au-delà de
+<strong>0,35 m</strong>, ou de deux écarts-types quand la géométrie est moins favorable, l'extension avertit que les deux
+visées ne portent sans doute pas sur le même détail. Ce contrôle ne voit pas tout : deux potelets voisins de même
+hauteur ne se distinguent pas.</p>
 <h3 id="trois">Trois rayons et plus</h3>
 <p>Moindres carrés des distances aux rayons :</p>
 <pre><code>Σ (I - ui·uiᵀ) p = Σ (I - ui·uiᵀ) oi
@@ -475,10 +603,19 @@ Alors d = 1,00 / (tan(−9,9°) − tan(−23,0°)) = 4,0 m et H = 4,0 × tan(23
 profondeur à 4 m, sous 2,3°. D'où la consigne : zoomer, prendre proche, multiplier les mesures.</p>
 <p>Plusieurs mesures, des deux sortes : la <strong>médiane</strong> est retenue et la demi-étendue donne la dispersion ;
 au-delà de 8 % de H, l'extension signale le désaccord.</p>
+<h2 id="adresse">Adresse</h2>
+<ol>
+<li>Les parcelles cadastrales à moins de 20 m de l'objet, de la plus proche à la plus lointaine (trois au plus).</li>
+<li>Les adresses que la BAN-PLUS rattache à la parcelle, de la <strong>même commune</strong> qu'elle (les liens sont tracés à la proximité et traversent la rue là où elle fait limite) ; la plus proche de l'objet, à moins de 50 m.</li>
+<li>À défaut, le géocodage inverse de la Géoplateforme ; hors de France, Nominatim, sans code INSEE.</li>
+</ol>
+<p>Les couches sont interrogées par emprise, en trois requêtes d'environ 0,2 s : les filtrer par identifiant prend
+plusieurs secondes.</p>
 <h2 id="hauteur">Hauteur d'un objet</h2>
 <pre><code>h = d · (tan α_sommet - tan α_pied)</code></pre>
 <p>Les deux angles viennent de la même photo : l'altitude de la caméra s'élimine. La distance <i>d</i> est celle calculée
-pour le pied ; en visée unique, elle dépend de H, et la hauteur de l'objet lui est donc proportionnelle.</p>
+pour le pied ; en visée unique, elle dépend de H, et la hauteur de l'objet lui est donc proportionnelle. Un avertissement
+s'affiche quand le sommet visé s'écarte de l'aplomb du pied de plus de 15 cm, ou de 8 % de la hauteur.</p>
 """ + table(["Position obtenue par", "Incertitude affichée sur la hauteur"], [
         ["Visée unique", "h · σ_radial / d + d · σθ (l'erreur GNSS déplace ensemble caméra et objet)"],
         ["Deux visées ou plus", "h · σ / d + 0,5 m"],
@@ -488,13 +625,17 @@ pour le pied ; en visée unique, elle dépend de H, et la hauteur de l'objet lui
         ["Base entre deux prises de vue", "≥ 0,75 m"],
         ["Angle d'intersection", "refus sous 12°, alerte sous 20°"],
         ["Distance à l'objet", "alerte au-delà de 60 m, refus au-delà de 250 m"],
-        ["Hauteur de caméra déduite de deux visées", "alerte hors de 0,8 à 4,5 m"],
+        ["Hauteur de caméra déduite de deux visées", "alerte au-delà de 4,5 m : le point serait sous le sol"],
         ["Visée unique", "site ≤ -2°, alerte au-delà de 15 m, refus au-delà de 40 m"],
     ]) + """
 <h2 id="vues">Vues conseillées</h2>
 <p>Après la première visée, les prises de vue voisines sont classées selon l'angle d'intersection qu'elles donneraient sur
 la plage où l'objet se trouve vraisemblablement (5 à 30 m de la trajectoire, resserrée autour de la distance au sol quand
 le terrain la donne). Au-delà de 45°, la plus proche l'emporte. Les photos à moins de 3 m de la première sont écartées.</p>
+<h2 id="campagnes">Quelle photo d'abord</h2>
+<p>Autour de la photo affichée (25 m), la liste des prises de vue retient la plus proche de chaque campagne, la plus
+récente en tête. <strong>Continuer tout droit</strong> cherche, entre 1,5 et 25 m et à 45° au plus du cap suivi, une
+photo d'une autre séquence.</p>
 <h2 id="donnees">Données produites</h2>
 <ul>
 <li>Géométries dans le système de la couche cible (reprojection depuis WGS 84). Les couches créées prennent le système du projet.</li>
@@ -504,21 +645,35 @@ est demandée avant la saisie. Sans terrain, Z relatif au pied de l'objet.</li>
 </ul>
 <h2 id="champs">Champs des couches créées</h2>
 """ + table(["Champ", "Contenu"], [
-        ["<code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code>", "Géocodage inverse"],
+        ["<code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code>", "<a href='#adresse'>Adresse de la parcelle</a> ; OpenStreetMap hors de France"],
         ["<code>hauteur</code>", "Hauteur mesurée, en mètres"],
         ["<code>precision_m</code>", "Précision planimétrique estimée, en mètres"],
         ["<code>methode</code>", "Visée unique ou intersection, avec le nombre de visées"],
         ["<code>date_photo</code>, <code>url_photo</code>, <code>source</code>", "Traçabilité vers les photos"],
+        ["<code>photos_sources</code>", "<a href='fiche.html#photos'>Toutes les photos visées</a> : adresse, date et heure, direction, en JSON"],
         ["<code>campagne</code>, <code>hauteur_camera_m</code>", "<a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée"],
+        ["<code>objectif</code>", "Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence"],
+        ["<code>visees</code>", "<a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON"],
         ["PCRS : <code>precisionPlanimetrique</code>", "Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)"],
         ["PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code>", "Valeurs par défaut de la couche, date de la photo, UUID"],
     ]) + """
-<p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom.</p>
+<p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom. Une couche d'un GeoPackage
+créé avec une version précédente reçoit les champs <code>objectif</code>, <code>visees</code> et
+<code>photos_sources</code> à la première saisie.</p>
+<h2 id="visees">Les visées conservées</h2>
+<p>Le champ <code>visees</code> garde, pour chaque sommet de la géométrie, les visées et le sommet mesuré : photo, position
+de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de caméra, la correction de cap et l'objectif.</p>
+<pre><code>{"version":1, "hauteur_camera_m":1.7, "correction_cap_deg":0.0,
+ "points":[{"visees":[{"photo":"…","lon":2.4245,"lat":48.8458,
+                       "azimut":71.35,"site":-16.2,"inclinaison_connue":true}]}]}</code></pre>
+<p>Le champ n'a pas de longueur limitée dans un GeoPackage. Un shapefile le tronquerait à 254 caractères.</p>
 <h2 id="services">Services</h2>
 """ + table(["Service", "Usage"], [
         ["API Panoramax (STAC)", "Photos, position, cap, inclinaison, champ de vue"],
         ["<code>data.geopf.fr/altimetrie</code>", "Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque"],
-        ["<code>data.geopf.fr/geocodage/reverse</code>", "Index <code>address</code>, puis <code>parcel</code> au-delà de 50 m"],
+        ["<code>data.geopf.fr/wfs/ows</code>", "Adresse : parcelles <code>PARCELLAIRE_EXPRESS</code>, liens <code>BAN-PLUS:lien_adresse_parcelle</code>, adresses <code>BAN.DATA.GOUV:ban</code>"],
+        ["<code>data.geopf.fr/geocodage/reverse</code>", "Index <code>address</code>, puis <code>parcel</code>, quand aucune parcelle adressée n'est trouvée"],
+        ["<code>nominatim.openstreetmap.org</code>", "Hors de France. Une requête par seconde au plus ; données © les contributeurs d'OpenStreetMap, licence ODbL"],
     ]) + """
 <p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
 <h2 id="traitements">Traitements Processing</h2>
@@ -556,6 +711,18 @@ resultat = processing.run("panoramax:locate_from_aims", {
 <h3 id="geocode">panoramax:geocode</h3>
 <p>Ajoute <code>adresse</code>, <code>code_postal</code>, <code>code_insee</code> et <code>commune</code> à une couche
 quelconque. <code>OVERWRITE</code> remplace les valeurs déjà présentes.</p>
+<h3 id="recompute">panoramax:recompute_from_aims</h3>
+<p>Recalcule la géométrie et la hauteur des objets à partir de leur champ <code>visees</code>, après un étalonnage ou un
+calage du cap. La couche en entrée n'est pas modifiée.</p>
+<pre><code>processing.run("panoramax:recompute_from_aims", {
+    "INPUT": "saisie.gpkg|layername=mobilier",
+    "CAMERA_HEIGHT": 1.72,      # absent : la hauteur gardée avec chaque objet
+    "HEADING_SHIFT": 0.0,       # degrés ajoutés aux azimuts
+    "USE_IGN": True,
+    "OUTPUT": "TEMPORARY_OUTPUT",
+})</code></pre>
+<h3 id="import-lens">panoramax:import_lens</h3>
+<p>Ajoute les caméras d'un <code>cameras.json</code> (<code>INPUT</code>) aux <a href='#objectif'>modèles d'objectif</a> du profil QGIS.</p>
 <h3 id="calibrate">panoramax:calibrate_camera_height</h3>
 <p>Entrée : des points avec <code>measure_id</code>, <code>azimuth</code> et <code>elevation</code>. Une largeur demande trois
 points par mesure (deux sur un bord, puis un sur l'autre) et le paramètre <code>WIDTH</code>. Un objet en demande deux
@@ -602,13 +769,13 @@ PAGES["limites.html"] = (
 <h2 id="position">Position et orientation</h2>
 """ + table(["Limite", "Effet", "Contournement"], [
         ["Précision absolue : celle du GNSS des photos, souvent 3 à 5 m", "L'objet est décalé sur la carte ; ses dimensions restent bien meilleures",
-         "Déplacer le point sur la BD ORTHO avec l'outil sommet de QGIS, ou choisir des photos prises avec un GNSS précis"],
+         "Regarder la ligne <strong>Position du cliché</strong> et préférer des photos levées en RTK ; sinon déplacer le point sur la BD ORTHO avec l'outil sommet de QGIS"],
         ["Cap publié : celui du véhicule, pas toujours celui de l'image", "Le rayon passe toujours du même côté de l'objet",
          "Régler <strong>Correction d'azimut</strong> sur un objet visible sur la carte, avant de commencer une série"],
         ["Caméra sur casque, sac ou guidon", "Le cap change d'une photo à l'autre", "Choisir une séquence prise depuis un véhicule"],
         ["Inclinaison absente des métadonnées", "Altitude, hauteur et visée unique faussées ; un avertissement le signale",
          "Préférer des photos qui la déclarent ; pour la seule position, viser deux fois"],
-        ["Deux photos proches dont le GNSS se contredit (rue encaissée)", "Deux visées placent moins bien l'objet qu'une seule, sans avertissement",
+        ["Deux photos proches dont le GNSS se contredit (rue encaissée)", "Deux visées placent moins bien l'objet qu'une seule ; l'avertissement ne se déclenche que si leurs hauteurs divergent",
          "Ajouter une troisième visée, ou comparer avec la visée unique et la BD ORTHO"],
         ["Pas d'ajustement de faisceaux", "Positions et orientations sont prises telles que publiées",
          "Ajouter une troisième visée : le désaccord devient visible"],
@@ -625,26 +792,26 @@ PAGES["limites.html"] = (
         ["La table des campagnes n'est écrite que dans un GeoPackage, pour une couche qui a le champ <code>campagne</code>",
          "Ailleurs, pas de table", "Créer les couches depuis un modèle"],
         ["Terrain lissé : bordures et petits dénivelés absents", "Un objet sur un trottoir surélevé est mal placé", "Viser deux fois"],
-        ["Objet penché, ou sommet qui n'est pas à l'aplomb du pied", "Hauteur fausse", "Viser un sommet à l'aplomb du point visé au sol"],
+        ["Objet penché, ou sommet qui n'est pas à l'aplomb du pied", "Hauteur fausse ; signalé seulement si l'écart se voit de côté, pas s'il penche vers la caméra", "Suivre le repère d'aplomb ; contrôler depuis une photo de côté"],
         ["Pied ou sommet masqué dans la photo", "Pas de hauteur", "Changer de photo avec les flèches et reprendre l'objet"],
         ["Au-delà de 40 m, ou à moins de 2° sous l'horizontale", "La visée est refusée", "Choisir une photo plus proche, ou viser deux fois"],
     ]) + """
 <h2 id="photos">Photos</h2>
 """ + table(["Limite", "Effet", "Contournement"], [
+        ["La recherche autour d'une photo est limitée à 25 m et aux photos que sert l'instance choisie", "Une rue couverte plus loin n'est pas proposée",
+         "Cliquer sur la carte à l'endroit voulu"],
         ["Les vues conseillées et le repère attendu ignorent les masques", "Ils peuvent désigner un véhicule ou un mur",
          "Parcourir les photos voisines avec les flèches"],
-        ["Photos planes : distorsion de l'objectif non modélisée", "Erreur croissante vers les bords", "Viser près du centre"],
+        ["Photos planes sans tag <code>camera:distortion</code> ni modèle importé : quelques GoPro seulement sont fournies", "Erreur de plusieurs degrés loin du centre", "<a href='methodes.html#objectif'>Importer un modèle</a> de votre appareil ; sinon viser près du centre"],
         ["La rue a pu changer depuis la prise de vue", "Objet disparu ou ajouté",
          "Contrôler la date (champ <code>date_photo</code>) et vérifier sur place"],
     ]) + """
 <h2 id="donnees">Données</h2>
 """ + table(["Limite", "Effet", "Contournement"], [
-        ["Les visées ne sont pas conservées après l'enregistrement", "Un objet ne se recalcule pas après un réglage",
-         "Caler le cap et la hauteur de caméra avant la série ; sinon, ressaisir l'objet à partir du champ <code>url_photo</code> "
-         "(<code>hauteur_camera_m</code> repère ceux saisis avec une autre hauteur)"],
-        ["Adresse la plus proche, à moins de 50 m", "Elle peut être celle d'en face", "La corriger dans la fiche"],
-        ["Terrain et adresse limités à la France, et au réseau", "Champs vides, altitude relative",
-         "Choisir un raster d'altitude du projet, ou viser deux fois ; décocher <strong>Adresse et commune (IGN)</strong>"],
+        ["Les objets saisis avant la version 1.4.0 n'ont pas leurs visées", "Ils ne se recalculent pas", "Les ressaisir à partir du champ <code>url_photo</code>"],
+        ["Adresse de la parcelle voisine de l'objet", "À un angle de rue ou devant une grande emprise, elle peut ne pas être celle attendue", "La corriger dans la fiche"],
+        ["Terrain IGN limité à la France ; hors de France, adresse d'OpenStreetMap sans code INSEE", "Altitude relative",
+         "Choisir un raster d'altitude du projet, ou viser deux fois ; la saisie de l'adresse reste libre"],
         ["Modèle PCRS : vocabulaire seulement, précision métrique", "Les données ne sont pas un livrable PCRS",
          "Les utiliser pour préparer, inventorier ou contrôler un levé"],
         ["L'extension n'enregistre pas la couche", "Les objets restent en édition", "Enregistrer les modifications dans QGIS"],
@@ -671,7 +838,7 @@ PAGES["developpement.html"] = (
 <p>Les messages sont en anglais dans le code ; <code>panoramax_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.3.0-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.4.0-exp</code></pre>
 <p>Retours et corrections : <a href="{REPO}/issues">tickets</a>. Code : <a href="{REPO}">dépôt</a>.</p>
 """.replace("{REPO}", REPO),
 )

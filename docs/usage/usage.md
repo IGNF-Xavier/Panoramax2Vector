@@ -23,7 +23,7 @@ selector still works offline and never delays QGIS startup. Use `Refresh` in
 the browser to force an update.
 
 To use a server that is not federated - a private or an in-house instance -
-click `Add an instance...` and paste its address. The plugin queries its STAC
+paste its address in the field under the list and click `Add`. The plugin queries its STAC
 API before registering it, so a typo or a non-Panoramax URL is caught
 immediately rather than failing later.
 
@@ -39,26 +39,23 @@ then described through the attribute form of the layer that receives it.
 
 ### Principle
 
-A single picture cannot tell how far away an object is. The plugin therefore
-locates it by **intersecting two sightings** taken from two different shooting
-positions. Only the horizontal directions are used for the intersection, which
-means no assumption is made on the camera height nor on the slope of the
-terrain.
+The plugin locates an object by **intersecting two sightings** taken from two
+different shooting positions; only the horizontal directions are used, so no
+assumption is made on the camera height nor on the slope of the terrain. With
+**Single aim** ticked in the options, one click at the foot of the object is
+crossed with the terrain instead.
 
 ### Workflow
 
-1. Open the picture viewer and click on the map to display a first picture.
-2. Open the digitizing panel and pick the **target layer**. It does not need to
-   be in edit mode: editing is started for you.
-3. Click on **New object**, then aim at the object in the picture.
-4. Navigate to another shot with the arrows. A graduated orange guide shows the
-   part of the picture where the object has to be, with distance marks.
-5. Aim at the same point. The vertex appears in the table with its intersection
-   angle and its estimated accuracy, and on the map as a blue dot.
-6. For a line or a polygon, repeat steps 3 to 5 for every vertex.
-7. Click on **Finish and fill the form**. The attribute form configured on the
-   layer opens, with its own widgets, default values and constraints. The
-   feature is added once the form is validated.
+1. Open the picture viewer, turn digitizing on and choose your **capture
+   folder**; create the layers of a model in it if it is empty.
+2. Click on a street of the map: its latest picture opens, the next one beside it.
+3. Aim at the object in one picture, then in the other.
+4. Say what it is: the list holds every type of every layer of the folder. A
+   missing type or layer is added from the same list.
+5. Check the form, which opens beside the pictures, and save the object.
+6. A line or an area goes on being aimed, corner after corner, until **Finish
+   and fill the form**.
 
 Remember to save the layer edits afterwards: the plugin never commits for you.
 
