@@ -27,9 +27,12 @@ MENU = [
         ],
     ),
     (
+        "Tests",
+        [("test-localisation.html", "1. Gain de localisation"), ("essai-terrain.html", "2. Hauteurs sur le terrain")],
+    ),
+    (
         "Références",
         [
-            ("essai-terrain.html", "Test sur le terrain"),
             ("methodes.html", "Méthodes"),
             ("limites.html", "Limites connues"),
             ("developpement.html", "Développement"),
@@ -96,6 +99,93 @@ def field_rows():
         rows.append([str(number), photo, kind, f"{computed}&nbsp;m", f"{measured}&nbsp;m", f"{gap}&nbsp;cm"])
     return rows
 
+# position test: true position of pictures, measured on orthophotos
+# (campaign, meters travelled, picture, time, lon, lat, gap east, gap north, gap,
+#  published position ahead along the track, gap across, speed m/s,
+#  left after landmarks of the other places, left after one clock delay per campaign)
+LOCATION_TEST = [
+    ('montreuil', 142, '91f4756d-d833-4cc8-936e-9c7c560f1dd7', '2026-08-11T11:28:02', 2.4402, 48.8732603, -0.31, 5.18, 5.19, 5.02, 1.33, 3.97, 0.9, 1.64),
+    ('montreuil', 177, 'e5f0a6f2-7ebf-46b6-bc33-67a419457e01', '2026-08-11T11:28:10', 2.440128, 48.8729506, -0.18, 6.07, 6.07, 6.0, 0.91, 4.53, 0.32, 1.54),
+    ('montreuil', 290, 'b78439c7-fd57-441a-81d7-cae07eacd922', '2026-08-11T11:28:32', 2.4397951, 48.8719572, -0.43, 7.47, 7.48, 7.18, 2.12, 5.41, 3.0, 2.62),
+    ('montreuil', 409, '7e425d12-22f9-4a7b-8a92-4a3f687e1eb6', '2026-08-11T11:28:54', 2.4398618, 48.8709272, -5.32, 6.14, 8.12, 7.69, 2.62, 6.47, 3.81, 2.68),
+    ('montreuil', 592, 'b2b11169-6d11-48e4-83e5-3b8e1445381a', '2026-08-11T11:29:18', 2.440832, 48.8694111, -5.22, 10.52, 11.74, 11.72, 0.72, 11.86, 4.81, 2.39),
+    ('montreuil', 1266, '71701ada-56e8-40a6-807c-0cf00925700c', '2026-08-11T11:30:38', 2.4420321, 48.8639542, 3.19, 5.91, 6.72, 6.71, 0.15, 6.77, None, 0.75),
+    ('montreuil', 1844, 'ef99e52a-f62d-4046-ae77-e5affd26c46c', '2026-08-11T11:32:09', 2.4383629, 48.85951, 3.41, 4.5, 5.65, 5.62, 0.54, 5.84, 1.8, 6.23),
+    ('montreuil', 1868, '2208e94f-f9cf-481f-adfd-0a11bc137b17', '2026-08-11T11:32:14', 2.4381579, 48.8593488, 2.11, 5.8, 6.17, 5.96, 1.61, 5.93, 1.84, 1.68),
+    ('niort', 261, 'b7c27a07-f785-41c3-a58f-7003a550ce87', '2022-05-07T08:42:35', -0.4660952, 46.3276273, 9.58, -2.55, 9.91, 9.86, 1.04, 6.91, 3.95, 0.5),
+    ('niort', 330, '2303ca23-30ae-4d66-9c8d-83b3101b001d', '2022-05-07T08:42:47', -0.4669946, 46.3275858, 6.68, 0.13, 6.68, 6.64, 0.72, 4.19, 1.88, 0.4),
+    ('niort', 395, 'be50a615-a194-4976-a438-039a557ccfa1', '2022-05-07T08:43:01', -0.4672971, 46.3270845, 1.02, 6.63, 6.71, 6.71, 0.19, 5.15, 8.88, 0.68),
+    ('niort', 632, 'd25da00f-b95a-4bdb-99de-acdb2be50db7', '2022-05-07T08:43:51', -0.4681986, 46.3259313, -1.61, -6.76, 6.95, 6.86, 1.11, 5.52, 13.65, 0.38),
+    ('niort', 1640, '9c7d69d3-4fb6-4c12-9cd8-9c5e64f139a0', '2022-05-07T08:55:43', -0.4697111, 46.3245974, 3.86, -1.16, 4.03, 3.87, 1.12, 3.21, 0.28, 1.06),
+    ('niort', 1657, '3b1bdaa3-6764-460a-89b9-446540d8a08c', '2022-05-07T08:55:49', -0.4699414, 46.3245974, 4.08, -0.99, 4.2, 4.05, 1.1, 3.02, 0.76, 0.67),
+    ('niort', 2055, '9954f377-9edb-4e2e-a0a7-f47f86eb6255', '2022-05-07T08:57:19', -0.472908, 46.3240479, -2.2, -5.91, 6.31, 5.29, 3.43, 2.81, None, 2.31),
+    ('rennes', 63, '80b17a6a-7084-4519-b991-8903d05f4e13', '2024-12-16T13:00:20', -1.6734923, 48.1038441, -0.65, 1.09, 1.27, -1.2, 0.41, 0.12, None, None),
+    ('rennes', 1635, '160dd1b9-b888-4edb-96db-61c22c45561e', '2024-12-16T13:20:12', -1.673343, 48.1020892, 0.34, 0.13, 0.36, 0.27, 0.24, 1.38, None, None),
+    ('paris', 1770, 'c202c9a2-234c-421a-8deb-4c6ab3118e05', '2026-07-07T13:53:21', 2.3394504, 48.8109525, 0.59, -0.25, 0.64, 0.52, 0.38, 5.23, None, None),
+    ('paris', 2831, 'd785b959-c65d-495c-b829-cbb3b533991f', '2026-07-07T13:57:57', 2.3296577, 48.8104194, -0.58, 0.42, 0.72, -0.54, 0.47, 6.29, None, None),
+]
+
+
+def fr(value, digits=1):
+    return "–" if value is None else f"{value:.{digits}f}".replace(".", ",").replace("-", "−")
+
+
+def lead_chart():
+    """How far ahead the published position is, against the speed."""
+    left, right, top, bottom = 64, 700, 16, 372
+
+    def x(speed):
+        return left + speed / 13 * (right - left)
+
+    def y(lead):
+        return bottom - (lead + 2) / 14 * (bottom - top)
+
+    out = [
+        '<svg viewBox="0 0 720 420" role="img" style="width:100%;max-width:720px;height:auto;font:13px Segoe UI,system-ui,sans-serif" '
+        'aria-label="Avance de la position publiée selon la vitesse : proche de 1,3 seconde de trajet sans RTK, nulle avec RTK">'
+    ]
+    for lead in range(-2, 13, 2):
+        out.append(f'<line x1="{left}" x2="{right}" y1="{y(lead):.1f}" y2="{y(lead):.1f}" stroke="{"#9aa5b4" if lead == 0 else "#e6e9ee"}"/>')
+        out.append(f'<text x="{left - 8}" y="{y(lead) + 4:.1f}" text-anchor="end" fill="#5b6776">{lead}</text>'.replace(">-", ">−"))
+    for speed in range(0, 13, 2):
+        out.append(f'<text x="{x(speed):.1f}" y="{bottom + 18}" text-anchor="middle" fill="#5b6776">{speed}</text>')
+    out.append(f'<line x1="{x(0):.1f}" y1="{y(0):.1f}" x2="{x(12 / 1.3):.1f}" y2="{y(12):.1f}" stroke="#5b6776" stroke-dasharray="6 5"/>')
+    out.append(f'<text x="{x(12 / 1.3) + 8:.1f}" y="{y(12) + 12:.1f}" fill="#1d2733">retard de 1,3 s</text>')
+    for row in LOCATION_TEST:
+        name, lead, speed, rtk = row[0].capitalize(), row[9], row[11], row[0] in ("rennes", "paris")
+        cx, cy = x(speed), y(lead)
+        if rtk:
+            mark = f'<rect x="{cx - 5:.1f}" y="{cy - 5:.1f}" width="10" height="10" fill="#f47230" stroke="#fff" stroke-width="2"/>'
+        else:
+            mark = f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="6" fill="#257de0" stroke="#fff" stroke-width="2"/>'
+        tip = f"{name}, {row[1]} m : {fr(lead)} m d’avance à {fr(speed)} m/s"
+        out.append(f'<g><title>{tip}</title>{mark}<circle cx="{cx:.1f}" cy="{cy:.1f}" r="11" fill="transparent"/></g>')
+    out.append(f'<circle cx="{left + 20}" cy="{top + 12}" r="6" fill="#257de0"/><text x="{left + 32}" y="{top + 16}" fill="#1d2733">sans RTK (Montreuil, Niort)</text>')
+    out.append(f'<rect x="{left + 15}" y="{top + 27}" width="10" height="10" fill="#f47230"/><text x="{left + 32}" y="{top + 37}" fill="#1d2733">RTK (Rennes, Paris)</text>')
+    out.append(f'<text x="{(left + right) / 2}" y="{bottom + 40}" text-anchor="middle" fill="#1d2733">Vitesse au moment de la photo (m/s)</text>')
+    out.append(f'<text transform="translate(18 {(top + bottom) / 2}) rotate(-90)" text-anchor="middle" fill="#1d2733">Avance de la position publiée (m)</text>')
+    out.append("</svg>")
+    return "<figure>" + "".join(out) + "<figcaption>Chaque point est une photo mesurée. Sans RTK, l’avance grandit avec la vitesse : la position publiée est celle que la caméra occupait environ 1,3 s plus tard.</figcaption></figure>"
+
+
+def location_rows():
+    return [
+        [r[0].capitalize(), f"{r[1]}&nbsp;m", f"{fr(r[8])}&nbsp;m", f"{fr(r[9])}&nbsp;m", f"{fr(r[10])}&nbsp;m",
+         f"{fr(r[11])}&nbsp;m/s", "–" if r[12] is None else f"{fr(r[12])}&nbsp;m", "–" if r[13] is None else f"{fr(r[13])}&nbsp;m"]
+        for r in LOCATION_TEST
+    ]
+
+
+def location_csv():
+    head = "campagne;distance_m;photo;heure;lon_publiee;lat_publiee;ecart_est_m;ecart_nord_m;ecart_m;avance_m;travers_m;vitesse_m_s;apres_reperes_m;apres_retard_m"
+    lines = [head] + [
+        ";".join("" if v is None else (str(v).replace(".", ",") if isinstance(v, float) else str(v)) for v in row)
+        for row in LOCATION_TEST
+    ]
+    (HERE / "assets" / "data").mkdir(parents=True, exist_ok=True)
+    (HERE / "assets" / "data" / "essai-localisation.csv").write_text("\n".join(lines) + "\n", encoding="utf-8-sig", newline="\n")
+
+
 PAGES["index.html"] = (
     "Saisir des objets depuis les photos de rue",
     f"""
@@ -117,12 +207,13 @@ l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté d
 <a href="hauteur.html"><strong>6. Hauteur d'un objet</strong><span>Un clic au sommet.</span></a>
 <a href="parcourir.html"><strong>7. Rues et campagnes</strong><span>Changer de date, continuer dans une autre rue.</span></a>
 <a href="recalage.html"><strong>8. Recaler la position</strong><span>Facultatif : un repère au sol corrige le décalage du GNSS.</span></a>
-<a href="essai-terrain.html"><strong>Test sur le terrain</strong><span>15 objets mesurés au mètre : 2 cm d'écart médian.</span></a>
+<a href="test-localisation.html"><strong>Test 1 : localisation</strong><span>Erreur des photos et gain du recalage, avec et sans RTK.</span></a>
+<a href="essai-terrain.html"><strong>Test 2 : hauteurs</strong><span>15 objets mesurés au mètre : 2 cm d'écart médian.</span></a>
 <a href="methodes.html"><strong>Méthodes</strong><span>Calcul, budget d'erreur, champs et traitements.</span></a>
 <a href="limites.html"><strong>Limites connues</strong><span>Ce qui coince, et comment le contourner.</span></a>
 </div>
 <blockquote><p><strong>Prototype expérimental.</strong> La précision absolue est limitée par le GNSS des photos,
-souvent 3 à 5 m, qu'un <a href="recalage.html">recalage sur un repère au sol</a> peut réduire.
+4 à 12 m sur les <a href="test-localisation.html">campagnes sans RTK mesurées</a>, qu'un <a href="recalage.html">recalage sur un repère au sol</a> peut réduire.
 Lisez <a href="precision.html">Réussir ses visées</a> avant d'exploiter les résultats.</p></blockquote>
 <p>Version dérivée de <a href="https://gitlab.com/panoramax/clients/qgis-plugin">l'extension Panoramax officielle</a>,
 à laquelle elle ajoute la saisie d'objets. Licence GPLv3 ou ultérieure.</p>
@@ -559,7 +650,8 @@ Les objets saisis ensuite sont recalés d'emblée.</p>
 <ul>
 <li><a href="camera.html">Étalonnez la hauteur de caméra</a> d'abord, ou croisez deux visées sur le repère.</li>
 <li><a href="precision.html#cap">Calez le cap</a> d'abord : le recalage déplace les prises de vue, il ne les fait pas tourner.</li>
-<li>Posez des repères au début, au milieu et à la fin de la rue relevée.</li>
+<li>Posez des repères au début, au milieu et à la fin de la rue relevée, à moins de 100 m des objets : voir le
+<a href="test-localisation.html">test de localisation</a>.</li>
 <li>L'adresse n'est pas recalculée par le déplacement : pour la mettre à jour, lancez
 <a href="methodes.html#geocode">panoramax:geocode</a> avec <code>OVERWRITE</code>.</li>
 </ul>
@@ -592,8 +684,108 @@ est reprise et signalée en orange : à vérifier.</p>
 """,
 )
 
+PAGES["test-localisation.html"] = (
+    "Test 1 : gain de localisation",
+    """
+<p>De combien la position d’une photo Panoramax est-elle fausse, et que gagne-t-on à la <a href="recalage.html">recaler</a> ?
+Quatre campagnes, avec et sans RTK, comparées aux orthophotos très haute résolution et aux PCRS de la Géoplateforme.</p>
+<blockquote><p><strong>Sans RTK, les photos mesurées sont à 4 à 12 m de leur vraie place</strong> (médiane 6,7 m), toutes
+en avance sur leur trajet. Des repères proches ramènent l’erreur médiane à <strong>2 à 3 m</strong>. Avec RTK, il n’y a rien à corriger.</p></blockquote>
+<h2 id="plan">Plan d’essai</h2>
+<ol>
+<li><strong>Vérité</strong> : retrouver la vraie position de photos réparties le long de chaque campagne.</li>
+<li><strong>Contrôle</strong> : appliquer la même méthode à des campagnes RTK, justes à quelques centimètres, pour connaître sa précision.</li>
+<li><strong>Erreur publiée</strong> : comparer position publiée et position retrouvée.</li>
+<li><strong>Gain</strong> : recaler avec le calcul de l’extension, en se servant des autres lieux comme repères, et mesurer ce qui reste.</li>
+<li><strong>Référence</strong> : mesurer ce que change le choix de l’orthophoto.</li>
+</ol>
+""" + table(["Campagne", "Date et auteur", "Prise de vue (GoPro Max)", "GNSS", "Référence", "Lieux"], [
+        ["Montreuil (93)", "11/08/2026, nassigny", "Sur un casque, 2 km", "Sans RTK", "Ortho THR", "8"],
+        ["Niort (79)", "07/05/2022, Cayenne17", "Casque de cycliste, 11 km", "Sans RTK", "PCRS", "7"],
+        ["Rennes (35)", "16/12/2024, Carto'Cité", "2 km", "RTK", "PCRS", "2"],
+        ["Sud de Paris", "07/07/2026, Pierre Beyssac", "Sur une voiture, 8 km", "RTK fixe", "Ortho THR", "2"],
+    ]) + """
+<h2 id="methode">La méthode</h2>
+<p>Chaque photo 360° est projetée sur le sol, vue d’en haut, nord en haut, centrée sur sa position publiée. On pointe les mêmes
+marques (bandes de passage piéton, plaques, lettres peintes, bordures) dans cette vue et dans l’orthophoto ; un ajustement
+par moindres carrés donne la position, le cap et la hauteur de caméra qui les superposent au mieux. La superposition en damier
+sert de contrôle.</p>
+""" + figure("essai-methode", "À gauche la photo projetée au sol, au milieu l’orthophoto au même endroit, à droite la photo déplacée jusqu’à coïncider : le trait va de la position publiée à la position retrouvée.") + """
+<p><strong>Précision de la méthode :</strong> sur les quatre lieux RTK, elle retrouve la position publiée à 0,4, 0,6, 0,7 et 1,3 m.
+Les valeurs de cette page se lisent donc <strong>à environ un mètre près</strong>.</p>
+<h2 id="publiee">L’erreur de la position publiée</h2>
+""" + table(["Campagne", "Erreur médiane", "De – à", "Écart au cap publié (médian, maximal)"], [
+        ["Montreuil, sans RTK", "<strong>6,4 m</strong>", "5,2 à 11,7 m", "5°, 14°"],
+        ["Niort, sans RTK", "<strong>6,7 m</strong>", "4,0 à 9,9 m", "17°, 90°"],
+        ["Rennes, RTK", "0,8 m", "0,4 à 1,3 m", "3°, 5°"],
+        ["Sud de Paris, RTK", "0,7 m", "0,6 à 0,7 m", "2°, 3°"],
+    ]) + """
+<p>Sans RTK, l’erreur dépasse la précision de 4 m annoncée par les métadonnées, et le cap publié peut être très faux à certains endroits.</p>
+<h2 id="reperes">Ce que gagne le recalage par repères</h2>
+<h3 id="un">Un seul repère, selon la distance</h3>
+""" + table(["Distance au repère", "Erreur avant (médiane)", "Après", "Cas améliorés"], [
+        ["Moins de 100 m", "6,1 m", "<strong>1,8 m</strong>", "8 sur 10"],
+        ["100 à 200 m", "7,5 m", "4,7 m", "8 sur 12"],
+        ["200 à 500 m", "6,8 m", "7,3 m", "8 sur 18"],
+    ]) + """
+<p>Au-delà de 200 m un repère n’apporte plus rien : l’extension ne l’applique d’ailleurs pas.</p>
+<h3 id="plusieurs">Tous les autres lieux comme repères</h3>
+<p>Chaque lieu est à son tour mis de côté et retrouvé à partir des autres, avec le calcul de l’extension.</p>
+""" + table(["Campagne", "Lieux à portée", "Erreur médiane avant", "Après", "Effet"], [
+        ["Montreuil", "7 sur 8", "6,2 m", "<strong>1,8 m</strong>", "7 améliorés"],
+        ["Niort", "6 sur 7", "6,7 m", "<strong>2,9 m</strong>", "4 améliorés, 2 dégradés (8,9 et 13,7 m)"],
+    ]) + """
+<p>À Niort, le cycliste a changé de direction entre les deux lieux dégradés et leurs voisins. Or l’erreur suit la direction
+de marche : une translation reprise d’une autre rue pointe alors du mauvais côté.</p>
+<h3 id="extension">Contre-épreuve avec des repères posés dans l’extension</h3>
+<p>Les trois repères de la <a href="recalage.html">vidéo du tutoriel</a>, posés dans QGIS indépendamment de ces mesures,
+appliqués à deux lieux voisins : <strong>5,7 m → 0,8 m</strong> et <strong>6,2 m → 0,8 m</strong>.</p>
+<h2 id="retard">D’où vient l’erreur : un retard dans le temps</h2>
+<p>Sur les deux campagnes sans RTK, l’écart est presque entièrement <strong>dans l’axe du trajet</strong> (4 à 12 m, toujours
+en avance) et peu en travers (1,1 m en médiane, 3,4 m au plus).</p>
+""" + lead_chart() + """
+<p>Rapportée à la vitesse, cette avance vaut 1,0 à 1,9 s sur les 15 lieux, à 3 comme à 12 m/s. Sur les campagnes RTK elle est
+nulle. La cause n’est pas établie ; tout se passe comme si l’horloge des photos et celle des positions
+étaient décalées.</p>
+<p>Corriger par <strong>un seul retard par campagne</strong>, en reculant chaque photo sur sa trace, donne :</p>
+""" + table(["Erreur médiane (maximale)", "Montreuil", "Niort"], [
+        ["Position publiée", "6,4 m (11,7)", "6,7 m (9,9)"],
+        ["Retard ajusté sur tous les lieux (1,05 s et 1,35 s)", "2,0 m (6,2)", "0,7 m (2,3)"],
+        ["Retard mesuré en un seul lieu, appliqué aux autres", "2,4 m (8,0)", "0,9 m (4,8)"],
+    ]) + """
+<p>Les heures des photos sont à la seconde près ; en lissant la vitesse sur quelques secondes on obtient 1,3 et 1,4 m.
+Cette correction <strong>n’est pas dans l’extension</strong>, qui recale par translation. Elle ne s’applique pas à l’aveugle :
+le retard de Montreuil appliqué à la campagne RTK du sud de Paris y créerait 5,7 m d’erreur.</p>
+<h2 id="reference">Le choix de la référence</h2>
+""" + table(["Comparaison", "Écart de position", "Médiane"], [
+        ["BD ORTHO et ortho THR (Montreuil)", "0,1 à 1,5 m", "0,7 m"],
+        ["BD ORTHO et PCRS (Niort)", "0,1 à 0,2 m", "0,1 m"],
+        ["Ensemble des 14 lieux où la comparaison est nette", "0 à 1,5 m", "0,2 m"],
+    ]) + """
+<p>L’écart entre références reste bien inférieur à l’erreur GNSS : n’importe laquelle améliore une campagne sans RTK.
+Pour viser le sous-mètre, prendre l’orthophoto très haute résolution ou le PCRS, plus nets.</p>
+<h2 id="conclusion">En pratique</h2>
+<ul>
+<li><strong>Préférer une campagne RTK</strong> quand elle existe.</li>
+<li>Sinon, <a href="recalage.html">recaler</a> avec des repères <strong>à moins de 100 m</strong> des objets à relever, au moins un par rue,
+et un de plus après chaque changement de direction.</li>
+<li>Lire le <strong>contrôle croisé</strong> : s’il est mauvais, rapprocher les repères.</li>
+<li><a href="precision.html#cap">Caler le cap</a> avant : le recalage ne fait pas tourner les photos.</li>
+</ul>
+<p>Cet essai porte sur peu de lieux, un seul modèle de caméra et deux campagnes sans RTK ; les marques ont été pointées à
+l’écran, pas levées sur le terrain.</p>
+<h2 id="mesures">Toutes les mesures</h2>
+<p><em>Avance</em> et <em>Travers</em> décomposent l’erreur le long du trajet et en travers ; <em>Repères</em> et <em>Retard</em> disent
+ce qui reste après chacune des deux corrections. <a href="assets/data/essai-localisation.csv">Télécharger le tableau (CSV)</a>.</p>
+""" + table(["Campagne", "Distance", "Erreur", "Avance", "Travers", "Vitesse", "Repères", "Retard"], location_rows()) + """
+<p><small>Photos : Panoramax ; nassigny (licence etalab-2.0) ; Cayenne17, Carto'Cité et Pierre Beyssac (CC-BY-SA 4.0), y compris les
+images qui en sont tirées. Orthophotos et PCRS : IGN et partenaires, Géoplateforme.</small></p>
+""",
+)
+location_csv()
+
 PAGES["essai-terrain.html"] = (
-    "Test sur le terrain",
+    "Test 2 : hauteurs sur le terrain",
     """
 <p>Les hauteurs calculées par l'extension depuis les photos, comparées à un mètre sur place : <strong>boulevard Rouget
 de Lisle à Montreuil (93)</strong>, sur du mobilier urbain.</p>
@@ -985,7 +1177,7 @@ PAGES["limites.html"] = (
 <p>Ce que l'extension ne sait pas faire, ce que cela change, et comment s'en sortir.</p>
 <h2 id="position">Position et orientation</h2>
 """ + table(["Limite", "Effet", "Contournement"], [
-        ["Précision absolue : celle du GNSS des photos, souvent 3 à 5 m", "L'objet est décalé sur la carte ; ses dimensions restent bien meilleures",
+        ["Précision absolue : celle du GNSS des photos, 4 à 12 m sur les <a href='test-localisation.html'>campagnes sans RTK mesurées</a>", "L'objet est décalé sur la carte ; ses dimensions restent bien meilleures",
          "<a href='recalage.html'>Recaler la position</a> sur un repère au sol ; préférer des photos levées en RTK"],
         ["Recalage : une translation, mesurée en quelques points", "Elle ne corrige ni un cap faux, ni les écarts entre deux repères ; une erreur de visée ou de pointé du repère se reporte sur tous les objets",
          "Caler le cap avant, poser au moins trois repères et lire le contrôle croisé"],

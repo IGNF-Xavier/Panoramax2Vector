@@ -172,7 +172,7 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 
 ## Limites connues
 
-- **Précision absolue** : celle du GNSS des images, souvent 3 à 5 m. Les formes et dimensions sont bien meilleures, à quelques décimètres.
+- **Précision absolue** : celle du GNSS des images, 4 à 12 m sur les [campagnes sans RTK mesurées](https://ignf-xavier.github.io/qgis_panoramax/test-localisation.html). Les formes et dimensions sont bien meilleures, à quelques décimètres.
 - **Recalage** : une translation mesurée en quelques points ; elle ne corrige pas un cap faux, dépend de la précision de la référence, et les objets déplacés gardent leur ancienne adresse.
 - **Photos autour** : la recherche des autres prises de vue porte sur 25 m.
 - **Cap** : une caméra portée sur un casque, un sac ou un guidon pivote d'une image à l'autre ; aucune correction fixe ne convient. Multipliez les visées.
