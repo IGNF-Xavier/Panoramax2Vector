@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriel 8 : recaler la position · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="recalage.html" class="current" aria-current="page">8. Recaler la position</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="essai-terrain.html">Test sur le terrain</a></li><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Tutoriel 8 : recaler la position</h1>
+<figure><video controls preload="metadata" poster="assets/video/recalage.jpg"><source src="assets/video/recalage.mp4" type="video/mp4"><a href="assets/video/recalage.mp4">Télécharger la vidéo</a></video><figcaption>Recaler la position d'une campagne, sous-titré.</figcaption></figure>
+<p>La position d'une photo vient du GNSS de l'appareil : elle est souvent fausse de plusieurs mètres, et tous les objets
+saisis depuis cette photo le sont avec elle. Si l'on voit dans la photo une marque au sol que l'on retrouve sur une
+orthophoto ou un plan précis, l'écart entre les deux se mesure et se corrige.</p>
+<blockquote><p><strong>Rien n'est obligatoire.</strong> La saisie fonctionne sans recalage, et le recalage peut se faire
+<strong>après coup</strong> : les objets déjà saisis le suivent.</p></blockquote>
+<h2 id="lancer">1. Lancer le recalage</h2>
+<p>Sous la photo affichée, la ligne <strong>Position du cliché</strong> dit ce que vaut la position publiée. Le bouton
+<strong>Recaler la position (facultatif)…</strong> porte sur la <a href="camera.html#conserve">campagne</a> de cette
+photo.</p>
+<figure><a href="assets/img/recalage-bouton.jpg"><img src="assets/img/recalage-bouton.jpg" alt="Le bouton de recalage, sous la position du cliché." loading="lazy"></a><figcaption>Le bouton de recalage, sous la position du cliché.</figcaption></figure>
+<h2 id="viser">2. Viser un repère au sol</h2>
+<p>Dans la photo, visez une marque nette et proche : bout d'une bande de passage piéton, plaque d'égout, angle d'un
+marquage. La viser aussi dans l'autre vue croise les deux visées et rend le point plus sûr.</p>
+<p><strong>Pointer sur</strong> choisit la donnée qui fait foi :</p>
+<table><thead><tr><th>Référence</th><th>Remarque</th></tr></thead><tbody><tr><td>Orthophoto très haute résolution (IGN)</td><td>Jusqu'à 5 cm là où elle a été levée ; proposée d'office</td></tr><tr><td>BD ORTHO (IGN)</td><td>Partout en France, moins fine</td></tr><tr><td>Une couche de votre projet</td><td>Votre PCRS, votre orthophoto ou un levé, avec vos droits d'accès dans QGIS ; sur une couche vecteur, le clic s'accroche au sommet le plus proche</td></tr><tr><td>PCRS public de la Géoplateforme</td><td>Là où il est diffusé seulement</td></tr></tbody></table><figure><a href="assets/img/recalage-viser.jpg"><img src="assets/img/recalage-viser.jpg" alt="Étape 1 sur 2 : viser le repère dans la photo, l'orthophoto en référence." loading="lazy"></a><figcaption>Étape 1 sur 2 : viser le repère dans la photo, l'orthophoto en référence.</figcaption></figure>
+<h2 id="pointer">3. Cliquer sa vraie place sur la carte</h2>
+<p>La croix orange montre où les photos situent le repère. Cliquez sur la carte là où il est réellement : l'écart
+devient le recalage. Un point à plus de 30 m de la croix est refusé : ce n'est pas la même marque.</p>
+<figure><a href="assets/img/recalage-pointer.jpg"><img src="assets/img/recalage-pointer.jpg" alt="Étape 2 sur 2 : la croix orange est la position calculée depuis la photo." loading="lazy"></a><figcaption>Étape 2 sur 2 : la croix orange est la position calculée depuis la photo.</figcaption></figure>
+<h2 id="plusieurs">4. Poser plusieurs repères</h2>
+<p>L'erreur du GNSS dérive avec le temps : un repère ne vaut qu'à moins de <strong>200 m et 10 min</strong> de sa photo,
+et entre deux repères le décalage passe de l'un à l'autre au fil des heures de prise de vue. Avec des repères à
+<strong>trois endroits</strong>, chacun est retrouvé à partir des autres : c'est l'ordre de grandeur de ce qui reste.</p>
+<figure><a href="assets/img/recalage-controle.jpg"><img src="assets/img/recalage-controle.jpg" alt="Trois repères, leur contrôle croisé, et deux potelets saisis avant le recalage, encore dans le couloir de bus." loading="lazy"></a><figcaption>Trois repères, leur contrôle croisé, et deux potelets saisis avant le recalage, encore dans le couloir de bus.</figcaption></figure>
+<p><strong>Sur cet exemple</strong> (boulevard Rouget de Lisle à Montreuil, trois marques au sol sur environ 180 m) :
+recalage de 5,3 m (+2,6 m vers l'est, +4,6 m vers le nord), contrôle croisé de 1,3 m en médiane et 1,7 m au pire.</p>
+<h2 id="appliquer">5. Déplacer les objets déjà saisis</h2>
+<p><strong>Déplacer les objets déjà saisis</strong> recalcule leur position, en une seule modification : enregistrez-la,
+ou annulez-la. Chaque objet dit ensuite ce qui lui a été fait, dans les champs <code>recalage</code>
+(<em>non recalé</em>, <em>recalé</em>, <em>recalé en partie</em>, <em>RTK</em>) et <code>recalage_m</code>.
+<strong>Supprimer le recalage</strong>, puis <strong>Remettre les objets à leur place d'avant</strong>, revient en arrière.
+Les objets saisis ensuite sont recalés d'emblée.</p>
+<figure><a href="assets/img/recalage-apres.jpg"><img src="assets/img/recalage-apres.jpg" alt="Après : les deux potelets sont au bord du trottoir." loading="lazy"></a><figcaption>Après : les deux potelets sont au bord du trottoir.</figcaption></figure>
+<h2 id="conseils">Conseils</h2>
+<ul>
+<li><a href="camera.html">Étalonnez la hauteur de caméra</a> d'abord, ou croisez deux visées sur le repère.</li>
+<li><a href="precision.html#cap">Calez le cap</a> d'abord : le recalage déplace les prises de vue, il ne les fait pas tourner.</li>
+<li>Posez des repères au début, au milieu et à la fin de la rue relevée.</li>
+<li>L'adresse n'est pas recalculée par le déplacement : pour la mettre à jour, lancez
+<a href="methodes.html#geocode">panoramax:geocode</a> avec <code>OVERWRITE</code>.</li>
+</ul>
+<p>Le calcul est détaillé dans les <a href="methodes.html#recalage">méthodes</a>, ses limites dans les
+<a href="limites.html#position">limites connues</a>.</p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>

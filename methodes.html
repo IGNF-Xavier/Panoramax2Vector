@@ -14,7 +14,7 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="essai-terrain.html">Test sur le terrain</a></li><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="recalage.html">8. Recaler la position</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Références</p><ul><li><a href="essai-terrain.html">Test sur le terrain</a></li><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Méthodes</h1>
 
@@ -26,6 +26,7 @@
 <li>La position vient de l'<a href="#intersection">intersection de plusieurs directions</a>, ou de la rencontre
 d'<a href="#sol">une direction avec le terrain</a>.</li>
 <li>La <a href="#hauteur">hauteur</a> vient d'une visée au sommet.</li>
+<li>Facultatif : un <a href="#recalage">recalage</a> corrige les positions de prise de vue.</li>
 </ol>
 <p>La visée unique dépend de la <a href="#etalonnage">hauteur de la caméra</a>, qui s'étalonne sur une dimension connue.</p>
 <p>Il s'agit d'intersection de directions à partir de centres de prise de vue et d'orientations <em>publiés</em> : pas
@@ -152,6 +153,20 @@ Alors d = 1,00 / (tan(−9,9°) − tan(−23,0°)) = 4,0 m et H = 4,0 × tan(23
 profondeur à 4 m, sous 2,3°. D'où la consigne : zoomer, prendre proche, multiplier les mesures.</p>
 <p>Plusieurs mesures, des deux sortes : la <strong>médiane</strong> est retenue et la demi-étendue donne la dispersion ;
 au-delà de 8 % de H, l'extension signale le désaccord.</p>
+<h2 id="recalage">Recalage de la position</h2>
+<p>Un repère donne un décalage en mètres : sa place pointée sur la référence, moins sa place calculée depuis la position
+<em>publiée</em> (une visée avec le terrain, ou deux visées croisées). Ce décalage est ajouté aux positions de prise de
+vue ; cap et inclinaison ne changent pas.</p>
+<pre><code>Δ = P_référence - P_calculée          (est, nord)
+S_recalée = S_publiée + Δ(heure)</code></pre>
+<table><thead><tr><th>Situation de la photo</th><th>Décalage appliqué</th></tr></thead><tbody><tr><td>Entre deux repères (à moins de 10 min)</td><td>Interpolation linéaire selon l'heure de prise de vue ; les repères d'un même arrêt (10 s, 30 m) sont moyennés</td></tr><tr><td>D'un seul côté des repères</td><td>Celui du repère le plus proche dans le temps</td></tr><tr><td>Sans heure de prise de vue</td><td>Moyenne pondérée par l'inverse du carré de la distance</td></tr><tr><td>Aucun repère à moins de 200 m et 10 min</td><td>Aucun : la position publiée est gardée</td></tr><tr><td>Position RTK fixée</td><td>Aucun</td></tr></tbody></table>
+<p><strong>Contrôle croisé.</strong> À partir de trois endroits, chacun est retiré à son tour, son décalage prédit par
+les autres, et l'écart avec sa mesure donne la médiane et le maximum affichés. C'est une indication, pas une précision
+garantie : la <code>precision_m</code> des objets reste celle annoncée avec les photos.</p>
+<p>Les repères sont gardés dans la table <code>campagnes_photos</code> (<code>recalage_reperes</code>,
+<code>recalage_reference</code>, <code>decalage_est_m</code>, <code>decalage_nord_m</code>,
+<code>recalage_mesures</code>), et chaque visée déplacée garde son <code>decalage</code> : le recalage peut être refait
+ou retiré sans cumul.</p>
 <h2 id="adresse">Adresse</h2>
 <ol>
 <li>Les parcelles cadastrales à moins de 20 m de l'objet, de la plus proche à la plus lointaine (trois au plus).</li>
@@ -197,10 +212,10 @@ masquées.</li>
 du projet, ou dans <code>Documents/Panoramax</code> si le projet n'est pas enregistré.</li>
 </ul>
 <h2 id="champs">Champs des couches créées</h2>
-<table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code></td><td><a href='#adresse'>Adresse de la parcelle</a> ; OpenStreetMap hors de France</td></tr><tr><td><code>hauteur</code></td><td>Hauteur mesurée, en mètres</td></tr><tr><td><code>precision_m</code></td><td>Précision planimétrique estimée, en mètres</td></tr><tr><td><code>methode</code></td><td>Visée unique ou intersection, avec le nombre de visées</td></tr><tr><td><code>date_photo</code>, <code>url_photo</code>, <code>source</code></td><td>Traçabilité vers les photos</td></tr><tr><td><code>photos_sources</code></td><td><a href='fiche.html#photos'>Toutes les photos visées</a> : adresse, date et heure, direction, en JSON</td></tr><tr><td><code>campagne</code>, <code>hauteur_camera_m</code></td><td><a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée</td></tr><tr><td><code>objectif</code></td><td>Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence</td></tr><tr><td><code>visees</code></td><td><a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON</td></tr><tr><td>PCRS : <code>precisionPlanimetrique</code></td><td>Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)</td></tr><tr><td>PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code></td><td>Valeurs par défaut de la couche, date de la photo, UUID</td></tr></tbody></table>
+<table><thead><tr><th>Champ</th><th>Contenu</th></tr></thead><tbody><tr><td><code>adresse</code>, <code>code_postal</code>, <code>code_insee</code>, <code>commune</code></td><td><a href='#adresse'>Adresse de la parcelle</a> ; OpenStreetMap hors de France</td></tr><tr><td><code>hauteur</code></td><td>Hauteur mesurée, en mètres</td></tr><tr><td><code>precision_m</code></td><td>Précision planimétrique estimée, en mètres</td></tr><tr><td><code>methode</code></td><td>Visée unique ou intersection, avec le nombre de visées</td></tr><tr><td><code>date_photo</code>, <code>url_photo</code>, <code>source</code></td><td>Traçabilité vers les photos</td></tr><tr><td><code>photos_sources</code></td><td><a href='fiche.html#photos'>Toutes les photos visées</a> : adresse, date et heure, direction, en JSON</td></tr><tr><td><code>campagne</code>, <code>hauteur_camera_m</code></td><td><a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée</td></tr><tr><td><code>objectif</code></td><td>Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence</td></tr><tr><td><code>recalage</code>, <code>recalage_m</code></td><td>Ce que le <a href='#recalage'>recalage</a> a fait à l'objet, et de combien</td></tr><tr><td><code>visees</code></td><td><a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON</td></tr><tr><td>PCRS : <code>precisionPlanimetrique</code></td><td>Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)</td></tr><tr><td>PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code></td><td>Valeurs par défaut de la couche, date de la photo, UUID</td></tr></tbody></table>
 <p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom. Une couche d'un GeoPackage
-créé avec une version précédente reçoit les champs <code>objectif</code>, <code>visees</code> et
-<code>photos_sources</code> à la première saisie.</p>
+créé avec une version précédente reçoit les champs <code>objectif</code>, <code>visees</code>,
+<code>photos_sources</code>, <code>recalage</code> et <code>recalage_m</code> à la première saisie.</p>
 <h2 id="visees">Les visées conservées</h2>
 <p>Le champ <code>visees</code> garde, pour chaque sommet de la géométrie, les visées et le sommet mesuré : photo, position
 de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de caméra, la correction de cap et l'objectif.</p>
@@ -209,8 +224,11 @@ de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de camér
                        "azimut":71.35,"site":-16.2,"inclinaison_connue":true}]}]}</code></pre>
 <p>Le champ n'a pas de longueur limitée dans un GeoPackage. Un shapefile le tronquerait à 254 caractères.</p>
 <h2 id="services">Services</h2>
-<table><thead><tr><th>Service</th><th>Usage</th></tr></thead><tbody><tr><td>API Panoramax (STAC)</td><td>Photos, position, cap, inclinaison, champ de vue</td></tr><tr><td><code>data.geopf.fr/altimetrie</code></td><td>Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque</td></tr><tr><td><code>data.geopf.fr/wfs/ows</code></td><td>Adresse : parcelles <code>PARCELLAIRE_EXPRESS</code>, liens <code>BAN-PLUS:lien_adresse_parcelle</code>, adresses <code>BAN.DATA.GOUV:ban</code></td></tr><tr><td><code>data.geopf.fr/geocodage/reverse</code></td><td>Index <code>address</code>, puis <code>parcel</code>, quand aucune parcelle adressée n'est trouvée</td></tr><tr><td><code>nominatim.openstreetmap.org</code></td><td>Hors de France. Une requête par seconde au plus ; données © les contributeurs d'OpenStreetMap, licence ODbL</td></tr></tbody></table>
+<table><thead><tr><th>Service</th><th>Usage</th></tr></thead><tbody><tr><td>API Panoramax (STAC)</td><td>Photos, position, cap, inclinaison, champ de vue</td></tr><tr><td><code>data.geopf.fr/altimetrie</code></td><td>Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque</td></tr><tr><td><code>data.geopf.fr/wfs/ows</code></td><td>Adresse : parcelles <code>PARCELLAIRE_EXPRESS</code>, liens <code>BAN-PLUS:lien_adresse_parcelle</code>, adresses <code>BAN.DATA.GOUV:ban</code></td></tr><tr><td><code>data.geopf.fr/wmts</code>, <code>data.geopf.fr/wms-r/wms</code></td><td>Orthophoto très haute résolution, BD ORTHO et PCRS public, comme références du recalage</td></tr><tr><td><code>data.geopf.fr/geocodage/reverse</code></td><td>Index <code>address</code>, puis <code>parcel</code>, quand aucune parcelle adressée n'est trouvée</td></tr><tr><td><code>nominatim.openstreetmap.org</code></td><td>Hors de France. Une requête par seconde au plus ; données © les contributeurs d'OpenStreetMap, licence ODbL</td></tr></tbody></table>
 <p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
+<p>Altitude et adresse sont lues en arrière-plan. Quand un service de la Géoplateforme ne répond pas, l'extension le
+dit, le laisse de côté une minute et la saisie continue : deux visées se passent du terrain, l'adresse se complète
+ensuite.</p>
 <h2 id="traitements">Traitements Processing</h2>
 <p>La saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
 <figure><a href="assets/img/traitement-visees.jpg"><img src="assets/img/traitement-visees.jpg" alt="Positionner des objets à partir de visées." loading="lazy"></a><figcaption>Positionner des objets à partir de visées.</figcaption></figure>
@@ -254,6 +272,23 @@ Sorties <code>CAMERA_HEIGHT</code>, <code>SPREAD</code>, <code>MEASURES</code>.<
 <h3 id="register">panoramax:register_campaign</h3>
 <p>Ajoute ou met à jour la ligne d'une campagne dans la table <code>campagnes_photos</code> d'un GeoPackage
 (<code>DATABASE</code>, <code>CAMPAIGN</code>, puis les valeurs à écrire).</p>
+<h3 id="fix">panoramax:apply_position_fix</h3>
+<p>Déplace les objets selon le recalage de leur campagne, à partir des champs <code>campagne</code> et
+<code>visees</code>. La couche en entrée n'est pas modifiée ; relancer le traitement sur son résultat ne change rien.</p>
+<pre><code>processing.run("panoramax:apply_position_fix", {
+    "INPUT": "saisie.gpkg|layername=mobilier",
+    "CAMPAIGNS": "saisie.gpkg",   # la table des campagnes et ses repères
+    "OUTPUT": "TEMPORARY_OUTPUT",
+})</code></pre>
+<h3 id="check">panoramax:check_position_fix</h3>
+<p>Le contrôle croisé d'une campagne (<code>CAMPAIGNS</code> et <code>CAMPAIGN</code>) : un point par endroit mesuré, et
+les sorties <code>STOPS</code>, <code>CHECKED</code>, <code>MEDIAN</code>, <code>MAX</code>.</p>
+<h3 id="compare">panoramax:compare_positions</h3>
+<p>Compare des objets à des points de référence (un levé, des points pris sur le PCRS) : un trait par paire, l'écart
+médian, le plus grand, le décalage commun et la dispersion qui reste une fois celui-ci retiré. Les paires se font par
+un champ commun (<code>FIELD</code>) ou au plus près (<code>REACH</code>).</p>
+<h3 id="terrain">panoramax:terrain_altitude</h3>
+<p>Ajoute à des points leur altitude IGN et le modèle qui l'a donnée.</p>
 <h2 id="format">Format d'un modèle</h2>
 <pre><code>{
   "name": "Mon inventaire",
