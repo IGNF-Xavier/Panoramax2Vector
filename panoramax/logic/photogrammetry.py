@@ -121,6 +121,12 @@ class Sighting:
     tilt_known: bool = True
     #: accuracy published for the shooting position, in meters
     position_accuracy: float | None = None
+    #: (east, north) in meters by which a position fix moved ``origin``
+    shift: tuple = (0.0, 0.0)
+    #: when the picture was shot, epoch seconds
+    time: float | None = None
+    #: whether its position came from a fixed RTK
+    rtk: bool = False
 
     @property
     def direction(self) -> tuple[float, float]:

@@ -11,15 +11,19 @@ from qgis.PyQt.QtGui import QIcon
 
 # project
 from panoramax.__about__ import __icon_path__, __version__
+from panoramax.processing.apply_position_fix import ApplyPositionFixAlgorithm
+from panoramax.processing.compare_positions import ComparePositionsAlgorithm
 from panoramax.processing.register_campaign import RegisterCampaignAlgorithm
 from panoramax.processing.calibrate_camera_height import (
     CalibrateCameraHeightAlgorithm,
 )
+from panoramax.processing.check_position_fix import CheckPositionFixAlgorithm
 from panoramax.processing.create_layers import CreateLayersAlgorithm
 from panoramax.processing.geocode import GeocodeAlgorithm
 from panoramax.processing.import_lens import ImportLensAlgorithm
 from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
 from panoramax.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
+from panoramax.processing.terrain_altitude import TerrainAltitudeAlgorithm
 
 # ############################################################################
 # ########## Classes ###############
@@ -40,6 +44,10 @@ class PluginPanoramaxProvider(QgsProcessingProvider):
         self.addAlgorithm(RegisterCampaignAlgorithm())
         self.addAlgorithm(ImportLensAlgorithm())
         self.addAlgorithm(RecomputeFromAimsAlgorithm())
+        self.addAlgorithm(ApplyPositionFixAlgorithm())
+        self.addAlgorithm(CheckPositionFixAlgorithm())
+        self.addAlgorithm(ComparePositionsAlgorithm())
+        self.addAlgorithm(TerrainAltitudeAlgorithm())
 
     def id(self) -> str:
         """Unique provider id, used for identifying it. This string should be unique, \

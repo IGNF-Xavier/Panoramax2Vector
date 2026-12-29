@@ -18,6 +18,7 @@ from functools import partial
 from pathlib import Path
 
 from qgis.core import (
+    QgsApplication,
     NULL,
     QgsVectorLayer,
     QgsProcessingException,
@@ -29,6 +30,7 @@ from qgis.core import (
     QgsGeometry,
     QgsPoint,
     QgsPointXY,
+    QgsProcessingUtils,
     QgsProject,
     QgsSettings,
     QgsVectorLayerUtils,
@@ -47,8 +49,11 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QFileDialog
 
 from panoramax.gui.model_dots import dot_html
+from panoramax.gui.position_fix_flow import PositionFixFlow
+from panoramax.gui.wdg_settings import add_ortho, has_ortho
 from panoramax.gui.wdg_survey import ModelRow
 from panoramax.logic import aims as kept_aims
+from panoramax.logic import position_fix
 from panoramax.logic.catalogue import kinds_of, table_name, type_field
 from panoramax.logic.capture_layers import (
     OWN_COLOUR,
@@ -117,7 +122,7 @@ from panoramax.logic.data_model import (
 from panoramax.logic.lens import TAG as LENS_TAG
 from panoramax.logic.lens import all_lenses, from_tag, from_warp_tag, load_lenses
 from panoramax.logic.local_crs import is_suitable, local_crs
-from panoramax.logic.locate import Located
+from panoramax.logic.locate import Located, locate
 from panoramax.logic.model_layers import (
     add_value,
     ensure_capture_fields,
@@ -125,7 +130,7 @@ from panoramax.logic.model_layers import (
 )
 from panoramax.logic.terrain import elevations
 from panoramax.service.altimetry import AltimetryClient
-from panoramax.processing.runner import run_algorithm
+from panoramax.processing.runner import run_algorithm, start_algorithm
 from panoramax.toolbelt import PlgLogger, PlgOptionsManager
 
 if typing.TYPE_CHECKING:
@@ -232,6 +237,13 @@ class DigitizingController(QObject):
         self.calibration_context: CalibrationContext | None = None
         #: pictures aimed at, to know the campaign of each object
         self._aimed: dict = {}
+        #: an aim waiting for the terrain altitude
+        self._reading_terrain = False
+        self._closed = False  # what arrives afterwards is dropped
+        self._heights_asked: set = set()
+        #: address of the object in progress, asked for in the background
+        self._address: dict | None = None
+        self._addresses_waited = 0
         #: the form waits for one more aim, and whether the object moved since
         self.checking = False
         self.moved = False
@@ -306,6 +318,13 @@ class DigitizingController(QObject):
         self.panel.cancelRequested.connect(self.abort_feature)
         self.panel.settingsChanged.connect(self.apply_settings)
         self.panel.lensChosen.connect(self.choose_lens)
+        #: position of a campaign fixed on landmarks
+        self.fix = PositionFixFlow(self)
+        self.panel.fixRequested.connect(self.fix.start)
+        self.panel.fixClosed.connect(self.fix.stop)
+        self.panel.fixRemoveRequested.connect(self.fix.remove)
+        self.panel.fixApplyRequested.connect(self.fix.apply)
+        self.panel.fixReferenceChanged.connect(self.fix.set_reference)
         self.panel.lensImportRequested.connect(self.ask_lens_file)
         self.panel.lensConfirmed.connect(self.confirm_lens)
         self.panel.cbo_layer.layerChanged.connect(lambda _: self.refresh())
@@ -381,6 +400,7 @@ class DigitizingController(QObject):
         self.viewer.set_digitizing_hint("" if self.enabled else None)
         if not self.enabled:
             self.abort_feature()
+            self.fix.stop()
             self.viewer.pano_widget.clear_overlay()
             self.pinned = False
             self._neighbour_id = None
@@ -579,6 +599,10 @@ class DigitizingController(QObject):
         self._postponed.add(self.campaign)
         self.ask_about_campaign()
 
+    def height_is_checked(self) -> bool:
+        """Whether the camera height comes from somewhere it can be trusted."""
+        return self.height_source in ("calibrated", "recorded", "metadata")
+
     def show_height_status(self, current, found, origin: str) -> None:
         self.height_source = origin
         self.ask_about_campaign()
@@ -634,6 +658,7 @@ class DigitizingController(QObject):
                 "warning",
             )
             return
+        self.fix.stop()
         self.close_form()
         if self.session.pending is not None:
             self.session.cancel_pending()
@@ -883,7 +908,13 @@ class DigitizingController(QObject):
             text = self.tr("± {0:.2f} m (fixed RTK)").format(value)
         else:
             text = self.tr("± {0:.1f} m, published with the picture").format(value)
-        self.panel.set_position_status(text)
+        fixed = self.fix.describe(picture)
+        self.panel.set_position_status(". ".join(part for part in (text, fixed) if part))
+        self.panel.offer_fix(
+            picture is not None
+            and bool(campaign_code(context_from_picture(picture)))
+            and not getattr(picture, "rtk_fix", False)
+        )
 
     # ------------------------------------------------------------------
     # Lenses of flat pictures
@@ -1311,7 +1342,7 @@ class DigitizingController(QObject):
                 widget.center_on_direction(
                     *(
                         self.expected_aim(picture)
-                        or expected_direction(pending, picture.get_geom(), height)
+                        or expected_direction(pending, self.fix.position_of(picture)[0], height)
                     )
                 )
             elif own_aims:
@@ -1330,7 +1361,7 @@ class DigitizingController(QObject):
             widget.center_on_direction(mine[-1].azimuth, mine[-1].elevation)
             return
         # never aimed from here: look where the latest vertex stands
-        east, north = LocalFrame(picture.get_geom()).to_enu(
+        east, north = LocalFrame(self.fix.position_of(picture)[0]).to_enu(
             self.session.last_vertex.point
         )
         distance = max(math.hypot(east, north), 0.5)
@@ -1689,6 +1720,7 @@ class DigitizingController(QObject):
 
     def abort_feature(self) -> None:
         """Drop the object being captured."""
+        self.fix.stop()
         self.stop_calibration()
         self.close_form()
         self.by_sight, self.chosen = False, None
@@ -1754,6 +1786,7 @@ class DigitizingController(QObject):
         elif (
             not self.session.is_active
             and self.calibrating is None
+            and not self.fix.active
             and not self.capture_kinds()
         ):
             if self.panel.target_layer() is None:
@@ -1782,10 +1815,16 @@ class DigitizingController(QObject):
         if self.calibrating is None and self.form is not None:
             if not self.measuring_top and not self.checking:
                 return
+        if self._reading_terrain:
+            self.panel.set_message(
+                self.tr("Still reading the terrain altitude, click again in a moment."),
+                "warning",
+            )
+            return
         # never fail silently: a click that does nothing is impossible to debug
         if not self._can_aim(picture):
             return
-        if not self.session.is_active and self.calibrating is None:
+        if not (self.session.is_active or self.fix.active) and self.calibrating is None:
             self.start_by_sight()
         self.log(
             message=(
@@ -1796,14 +1835,18 @@ class DigitizingController(QObject):
             ),
             log_level=Qgis.MessageLevel.Info,
         )
+        where, shift = self.fix.position_of(picture)
         sighting = Sighting(
             picture_id=picture.get_id(),
-            origin=QgsPointXY(picture.get_geom()),
+            origin=where,
+            shift=shift,
             azimuth=azimuth,
             elevation=elevation,
             picture_date=self.picture_date(picture),
             tilt_known=bool(getattr(picture, "has_tilt", lambda: False)()),
             position_accuracy=getattr(picture, "position_accuracy", None),
+            time=position_fix.shot_time(picture),
+            rtk=bool(getattr(picture, "rtk_fix", False)),
         )
         self._aimed[sighting.picture_id] = {
             "context": context_from_picture(picture),
@@ -1819,8 +1862,150 @@ class DigitizingController(QObject):
             "height": round(self.session.camera_height, 2),
             "origin": self.height_source,
         }
+        self._once_terrain_known(
+            self._terrain_needs(sighting), lambda: self._take_aim(sighting, picture)
+        )
+
+    # -- terrain, asked for in the background --------------------------------
+
+    def _terrain_needs(self, sighting: Sighting) -> list:
+        """What an aim will ask of the terrain, as calls taking a terrain."""
+        vertex = self.session.last_vertex
+        if self.calibrating is not None:
+            others = list(self.calibrating)
+        elif self.fix.active:
+            others = [self.fix.first] if self.fix.first else []
+        elif self.form is not None:
+            others = list(vertex.sightings) if self.checking and vertex else []
+        elif self.session.state is SessionState.AWAIT_SECOND:
+            others = [self.session.pending]
+        elif self.session.state is SessionState.AWAIT_REFINE and vertex:
+            others = list(vertex.sightings)
+        else:
+            others = []
+        height = self.session.camera_height
+
+        def solve(sightings):
+            return lambda terrain: locate(
+                sightings,
+                self.session.angular_accuracy,
+                self.session.position_accuracy,
+                height,
+                terrain,
+            )
+
+        calls = [solve([sighting])]
+        if others:
+            calls.append(solve(others + [sighting]))
+        # the mark showing where to aim next
+        calls.append(lambda terrain: ground_point(sighting, height, terrain))
+        shown = (self.current_picture, self.second_view.picture)
+        below = [self.fix.position_of(p)[0] for p in shown if p is not None]
+        calls.extend(lambda terrain, p=p: terrain([p]) for p in below)
+        return calls
+
+    def _missing_terrain(self, calls: list) -> list:
+        """Points these calls would have to wait for."""
+        client = self.altimetry
+        if not self.panel.use_terrain() or not isinstance(client, AltimetryClient):
+            return []
+        raster, missing = self.panel.dem_layer(), []
+
+        def probe(points: list) -> tuple[list, str]:
+            if raster is None and not client.has(points):
+                missing.extend(points)
+                return [0.0] * len(points), ""
+            return self.ground_elevations(points)
+
+        for call in calls:
+            call(probe)
+        return missing
+
+    def _once_terrain_known(self, calls: list, action, rounds: int = 3) -> None:
+        """Run an action once the altitudes it needs have been read.
+
+        They are read by a Processing algorithm in the background, then the
+        action runs without waiting. A position computed from them may ask for
+        one more point, hence the rounds.
+        """
+        missing = self._missing_terrain(calls) if rounds else []
+        if not missing:
+            action()
+            return
+        layer = QgsVectorLayer("Point?crs=EPSG:4326", "terrain", "memory")
+        features = []
+        for point in missing:
+            feature = QgsFeature()
+            feature.setGeometry(QgsGeometry.fromPointXY(point))
+            features.append(feature)
+        layer.dataProvider().addFeatures(features)
+        before = self._capture_state()
+        self._reading_terrain = True
+        self.panel.set_message(self.tr("Reading the terrain altitude..."))
+
+        def read(succeeded: bool, _results: dict, _context) -> None:
+            self._reading_terrain = False
+            if self._closed or before != self._capture_state():
+                return  # cancelled meanwhile: the click belongs to what was
+            self.panel.set_message("")
+            self._once_terrain_known(calls, action, rounds - 1 if succeeded else 0)
+
+        start_algorithm(
+            "terrain_altitude",
+            {"INPUT": layer, "OUTPUT": "TEMPORARY_OUTPUT"},
+            read,
+        )
+
+    def _read_quietly(self, point: QgsPointXY) -> None:
+        """Read one altitude for the marks, without a word nor a wait."""
+        asked = (round(point.x(), 7), round(point.y(), 7))
+        if asked in self._heights_asked:
+            return
+        self._heights_asked.add(asked)
+        layer = QgsVectorLayer("Point?crs=EPSG:4326", "terrain", "memory")
+        feature = QgsFeature()
+        feature.setGeometry(QgsGeometry.fromPointXY(point))
+        layer.dataProvider().addFeatures([feature])
+
+        def read(succeeded: bool, _results: dict, _context) -> None:
+            self._heights_asked.discard(asked)
+            if succeeded and self.enabled and not self._closed:
+                self.refresh_overlay()
+
+        start_algorithm(
+            "terrain_altitude",
+            {"INPUT": layer, "OUTPUT": "TEMPORARY_OUTPUT"},
+            read,
+        )
+
+    @property
+    def busy(self) -> bool:
+        """Whether something is still being read in the background."""
+        return bool(
+            self._reading_terrain
+            or self._addresses_waited
+            or self._heights_asked
+            or self.fix.busy
+        )
+
+    def _capture_state(self) -> tuple:
+        return (
+            self.enabled,
+            self.session.state,
+            len(self.session.vertices),
+            id(self.session.pending),
+            id(self.form),
+            self.fix.active,
+            self.calibrating is None,
+        )
+
+    def _take_aim(self, sighting: Sighting, picture) -> None:
+        """Give an aim to whatever was waiting for it."""
         if self.calibrating is not None:
             self.calibration_aim(sighting)
+            return
+        if self.fix.active:
+            self.fix.aim(sighting, picture)
             return
         if self.form is not None:
             if self.checking:
@@ -2021,7 +2206,11 @@ class DigitizingController(QObject):
         aims = max(len(vertex.sightings) for vertex in vertices)
         first = vertices[0].sightings[0]
         aimed = self._aimed.get(first.picture_id)
+        record = self.aims_record()
+        fixed, moved = position_fix.status(record)
         return {
+            position_fix.STATE_FIELD: fixed,
+            position_fix.METERS_FIELD: moved,
             "campagne": campaign_code(aimed["context"]) if aimed else "",
             "hauteur_camera_m": round(self.session.camera_height, 2),
             "precision_m": round(
@@ -2034,7 +2223,7 @@ class DigitizingController(QObject):
             "url_photo": picture_url(first.picture_id),
             "photos_sources": json.dumps(self.photos_used()),
             "objectif": self.lenses_applied(),
-            "visees": self.aims_record(),
+            "visees": record,
         }
 
     def photos_used(self) -> list:
@@ -2104,18 +2293,23 @@ class DigitizingController(QObject):
         # the PCRS says accuracy and survey date its own way
         put("precisionPlanimetrique", precision_category(measures["precision_m"]))
         put("dateLeve", QDate.fromString(measures["date_photo"][:10], "dd/MM/yyyy"))
-        for name, value in self.location(fields).items():
-            put(name, value)
+        self._address = self.ask_address(layer, fields)
         if self.chosen is not None and self.chosen.layer_id == layer.id():
             put(self.chosen.field, self.chosen.value)
 
-    def location(self, fields) -> dict:
-        """Address and municipality of the object, when the layer has room."""
+    def ask_address(self, layer, fields) -> dict | None:
+        """Look for the address of the object in the background.
+
+        The object does not wait for it: it is filled in when it arrives, in
+        the form still open or in the object already added.
+
+        :return: the request, None when the layer takes no address
+        """
         wanted = ("adresse", "code_postal", "code_insee", "commune")
         if not self.panel.chk_geocode.isChecked() or all(
             fields.lookupField(name) < 0 for name in wanted
         ):
-            return {}
+            return None
         vertices = self.session.vertices
         middle = QgsPointXY(
             sum(vertex.point.x() for vertex in vertices) / len(vertices),
@@ -2125,18 +2319,58 @@ class DigitizingController(QObject):
         feature = QgsFeature()
         feature.setGeometry(QgsGeometry.fromPointXY(middle))
         place.dataProvider().addFeatures([feature])
-        try:
-            results, context = run_algorithm(
-                "geocode", {"INPUT": place, "OUTPUT": "TEMPORARY_OUTPUT"}
-            )
-            found = next(context.getMapLayer(results["OUTPUT"]).getFeatures())
-        except Exception as error:  # noqa: BLE001 - a capture survives this
-            self.log(
-                message=f"Reverse geocoding failed: {error}",
-                log_level=Qgis.MessageLevel.Warning,
-            )
-            return {}
-        return {name: found[name] for name in wanted if found[name]}
+        request = {"layer": layer.id(), "feature": None, "form": None}
+        self._addresses_waited += 1
+
+        def found(succeeded: bool, results: dict, context) -> None:
+            self._addresses_waited -= 1
+            if self._closed:
+                return
+            values = {}
+            if succeeded and not results["FAILED"]:
+                output = QgsProcessingUtils.mapLayerFromString(
+                    results["OUTPUT"], context
+                )
+                answer = next(output.getFeatures())
+                values = {name: answer[name] for name in wanted if answer[name]}
+            else:
+                self.panel.set_message(
+                    self.tr(
+                        "The Géoplateforme does not answer: the address is left "
+                        "empty. The algorithm 'Add address and municipality' fills "
+                        "it later."
+                    ),
+                    "warning",
+                )
+            self._put_address(request, values)
+
+        start_algorithm(
+            "geocode", {"INPUT": place, "OUTPUT": "TEMPORARY_OUTPUT"}, found
+        )
+        return request
+
+    def _put_address(self, request: dict, values: dict) -> None:
+        """Fill the empty address fields of the object a request was made for."""
+        if request["feature"] is None:  # still in its form, or given up
+            if request["form"] is not None and request["form"] is self.form:
+                current = self.form.currentFormFeature()
+                # an empty text box of a form reads as the word QGIS shows for it
+                empty = (None, NULL, "", QgsApplication.nullRepresentation())
+                for name, value in values.items():
+                    index = current.fields().lookupField(name)
+                    if index >= 0 and current[index] in empty:
+                        self.form.changeAttribute(name, value)
+            return
+        layer = QgsProject.instance().mapLayer(request["layer"])
+        if layer is None or not layer.isEditable():
+            return
+        feature = layer.getFeature(request["feature"])
+        if not feature.isValid():
+            return  # saved or removed meanwhile
+        for name, value in values.items():
+            index = layer.fields().lookupField(name)
+            if index >= 0 and feature[index] in (None, NULL, ""):
+                layer.changeAttributeValue(feature.id(), index, value)
 
     def remember_values(self, layer, feature) -> None:
         kept = {}
@@ -2161,6 +2395,8 @@ class DigitizingController(QObject):
         form.hideButtonBox()
         form.featureSaved.connect(self._on_form_saved)
         self.form, self.form_layer = form, layer
+        if self._address is not None:
+            self._address["form"] = form
         self.moved = False
         title = layer.name()
         owners = models_of(layer, self.survey_models())
@@ -2224,7 +2460,7 @@ class DigitizingController(QObject):
         fields = self.form_layer.fields()
         values = {
             name: measures[name]
-            for name in ("precision_m", "methode", "objectif")
+            for name in ("precision_m", "methode", "objectif", "recalage", "recalage_m")
             if fields.lookupField(name) >= 0
         }
         if fields.lookupField("precisionPlanimetrique") >= 0:
@@ -2372,7 +2608,11 @@ class DigitizingController(QObject):
             "INSTANCE": aimed.get("instance"),
             "LICENSE": aimed.get("license"),
             "LENS": lens,
+            **self.fix.campaign_fields(context),
         }
+        # nothing known of the height: leave what the record already says
+        if known is None and "height" not in aimed:
+            row["HEIGHT_ORIGIN"] = row["MEASURES"] = row["SPREAD"] = None
         return {key: value for key, value in row.items() if value is not None}
 
     def write_campaign(
@@ -2409,6 +2649,9 @@ class DigitizingController(QObject):
     def after_saved(self, layer, feature) -> None:
         """Count the object and get ready for the next one."""
         layer.triggerRepaint()
+        if self._address is not None:
+            self._address["feature"] = feature.id()
+            self._address = None
         for vertex in self.session.vertices[:1]:
             aimed = self._aimed.get(vertex.sightings[0].picture_id)
             if aimed:
@@ -2581,6 +2824,7 @@ class DigitizingController(QObject):
             str(self.survey_file()),
             can_cancel=True,
             first_time=first_time,
+            offer_ortho=not has_ortho(QgsProject.instance()),
         )
         self._surveying = True
         self.panel.open_survey(True)
@@ -2658,6 +2902,8 @@ class DigitizingController(QObject):
             used = Path(max(paths, key=paths.count)) if paths else file
         if used.is_file():
             PlgOptionsManager.set_value_from_key("survey_file", str(used))
+        if self.panel.survey_open() and self.panel.survey.wants_ortho():
+            add_ortho(project)
         self._picked_file = None
         self.abort_feature()
         self._surveying = False
@@ -3048,7 +3294,7 @@ class DigitizingController(QObject):
             and pending is not None
             and pending.picture_id != picture_id
         ):
-            samples = epipolar_samples(pending, picture.get_geom())
+            samples = epipolar_samples(pending, self.fix.position_of(picture)[0])
             expected = self.expected_aim(picture)
             if expected is not None:
                 markers.append((*expected, "expected", self.tr("expected here")))
@@ -3144,6 +3390,8 @@ class DigitizingController(QObject):
         """
         if self.calibrating is not None or self.form is not None:
             return self.form_hint()
+        if self.fix.active:
+            return self.fix.hint()
         if not self.session.is_active:
             return self.idle_hint()
         if self.session.state is SessionState.AWAIT_FIRST:
@@ -3320,11 +3568,16 @@ class DigitizingController(QObject):
         if self._viewpoint[0] != key:
             below = None
             if altitude is not None:
-                (below,), _ = self.ground_elevations([picture.get_geom()])
+                where = self.fix.position_of(picture)[0]
+                if self._missing_terrain([lambda terrain: terrain([where])]):
+                    self._read_quietly(where)  # drawn level until it is known
+                    key = (None, None)
+                else:
+                    (below,), _ = self.ground_elevations([where])
             self._viewpoint = (key, below)
         below = self._viewpoint[1]
         rise = 0.0 if below is None or altitude is None else altitude - below
-        east, north = LocalFrame(picture.get_geom()).to_enu(point)
+        east, north = LocalFrame(self.fix.position_of(picture)[0]).to_enu(point)
         distance = max(math.hypot(east, north), 0.5)
         return (
             math.degrees(math.atan2(east, north)) % 360.0,
@@ -3412,8 +3665,14 @@ class DigitizingController(QObject):
                 "distance_range": (0.8 * distance, 1.25 * distance),
                 "reach": max(SUGGESTION_REACH_M, 2.5 * distance),
             }
+        candidates = self._candidates
+        if any(pending.shift):  # the other shots are off by as much
+            candidates = [
+                (picture_id, position_fix.moved(where, pending.shift))
+                for picture_id, where in candidates
+            ]
         suggestions = suggest_second_shots(
-            pending, self._pending_trajectory_bearing, self._candidates, **options
+            pending, self._pending_trajectory_bearing, candidates, **options
         )
         transform = QgsCoordinateTransform(
             QgsCoordinateReferenceSystem(WGS84),
@@ -3461,6 +3720,8 @@ class DigitizingController(QObject):
 
     def cleanup(self) -> None:
         """Release the canvas decorations."""
+        self._closed = True
+        self.fix.stop()
         self._cancel_search()
         try:
             QgsProject.instance().layersWillBeRemoved.disconnect(self.on_layers_removed)

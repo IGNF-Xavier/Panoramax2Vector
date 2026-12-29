@@ -44,6 +44,11 @@ COLUMNS = (
     ("hauteur_etalonnee_m", DOUBLE),
     ("hauteur_reference", STRING),
     ("correction_cap_deg", DOUBLE),
+    ("decalage_est_m", DOUBLE),
+    ("decalage_nord_m", DOUBLE),
+    ("recalage_mesures", INTEGER),
+    ("recalage_reperes", STRING),
+    ("recalage_reference", STRING),
     ("objectif", STRING),
     ("mise_a_jour", STRING),
 )
@@ -150,6 +155,16 @@ def write_campaign(path: str | Path, row: dict) -> None:
     table = QgsVectorLayer(table_source(path), TITLE, "ogr")
     if not table.isValid():
         raise OSError(f"{TABLE} cannot be read from {path}")
+    # a table made by an earlier version lacks the newer columns
+    missing = [
+        QgsField(name, field_type)
+        for name, field_type in COLUMNS
+        if name in row and table.fields().lookupField(name) < 0
+    ]
+    if missing:
+        if not table.dataProvider().addAttributes(missing):
+            raise OSError(f"{TABLE} cannot be extended in {path}")
+        table.updateFields()
     values = {
         table.fields().lookupField(name): value
         for name, value in row.items()

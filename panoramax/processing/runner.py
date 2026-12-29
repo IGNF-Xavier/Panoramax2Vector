@@ -5,21 +5,26 @@
 from __future__ import annotations
 
 from qgis.core import (
+    QgsApplication,
+    QgsProcessingAlgRunnerTask,
     QgsProcessingContext,
     QgsProcessingException,
     QgsProcessingFeedback,
     QgsProject,
 )
 
+from panoramax.processing.apply_position_fix import ApplyPositionFixAlgorithm
 from panoramax.processing.calibrate_camera_height import (
     CalibrateCameraHeightAlgorithm,
 )
+from panoramax.processing.check_position_fix import CheckPositionFixAlgorithm
 from panoramax.processing.create_layers import CreateLayersAlgorithm
 from panoramax.processing.geocode import GeocodeAlgorithm
 from panoramax.processing.import_lens import ImportLensAlgorithm
 from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
 from panoramax.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
 from panoramax.processing.register_campaign import RegisterCampaignAlgorithm
+from panoramax.processing.terrain_altitude import TerrainAltitudeAlgorithm
 
 #: The algorithms the interface runs: the very classes the toolbox offers.
 ALGORITHMS = {
@@ -30,7 +35,13 @@ ALGORITHMS = {
     "register_campaign": RegisterCampaignAlgorithm,
     "import_lens": ImportLensAlgorithm,
     "recompute_from_aims": RecomputeFromAimsAlgorithm,
+    "apply_position_fix": ApplyPositionFixAlgorithm,
+    "check_position_fix": CheckPositionFixAlgorithm,
+    "terrain_altitude": TerrainAltitudeAlgorithm,
 }
+
+#: what a task running in the background needs, kept until it is done
+_running: dict = {}
 
 
 def run_algorithm(name: str, parameters: dict) -> tuple[dict, QgsProcessingContext]:
@@ -52,3 +63,29 @@ def run_algorithm(name: str, parameters: dict) -> tuple[dict, QgsProcessingConte
     if not ok:
         raise QgsProcessingException(f"panoramax:{name}")
     return results, context
+
+
+def start_algorithm(name: str, parameters: dict, done) -> None:
+    """Run one algorithm in the background, in the task manager of QGIS.
+
+    :param done: called in the interface thread with (succeeded, results,
+        context); the context owns the temporary layers while it is called
+    """
+    context = QgsProcessingContext()
+    context.setProject(QgsProject.instance())
+    feedback = QgsProcessingFeedback()
+    task = QgsProcessingAlgRunnerTask(
+        ALGORITHMS[name]().create(), parameters, context, feedback
+    )
+    key = object()
+    # the parameters too: a temporary input layer must outlive the task
+    _running[key] = (task, context, feedback, parameters)
+
+    def finished(succeeded: bool, results: dict) -> None:
+        try:
+            done(succeeded, results, context)
+        finally:
+            _running.pop(key, None)
+
+    task.executed.connect(finished)
+    QgsApplication.taskManager().addTask(task)

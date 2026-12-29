@@ -56,6 +56,8 @@ class PlgSettingsStructure:
     heading_offset: float = 0.0
     heading_calibration: str = ""
     camera_height_calibration: str = ""
+    position_fixes: str = ""  # landmarks measured, by campaign
+    fix_reference: str = ""  # layer the landmarks were last pointed on
     lens_choices: str = ""
     survey_file: str = ""  # GeoPackage which receives the objects
     survey_models: str = ""  # models surveyed, by priority

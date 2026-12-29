@@ -13,6 +13,7 @@ from qgis.core import (
     QgsFields,
     QgsProcessing,
     QgsProcessingAlgorithm,
+    QgsProcessingOutputNumber,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterFeatureSink,
     QgsProcessingParameterFeatureSource,
@@ -29,6 +30,7 @@ class GeocodeAlgorithm(QgsProcessingAlgorithm):
     INPUT = "INPUT"
     OVERWRITE = "OVERWRITE"
     OUTPUT = "OUTPUT"
+    FAILED = "FAILED"
 
     #: replaced by the tests, to stay off the network
     geocoder_class = GeocodingClient
@@ -56,9 +58,6 @@ class GeocodeAlgorithm(QgsProcessingAlgorithm):
             "to data.geopf.fr, and outside France to nominatim.openstreetmap.org."
         )
 
-    def flags(self):
-        return super().flags() | QgsProcessingAlgorithm.Flag.FlagNoThreading
-
     def initAlgorithm(self, configuration=None):
         self.addParameter(
             QgsProcessingParameterFeatureSource(
@@ -74,6 +73,9 @@ class GeocodeAlgorithm(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterFeatureSink(self.OUTPUT, self.tr("Geocoded objects"))
+        )
+        self.addOutput(
+            QgsProcessingOutputNumber(self.FAILED, self.tr("Objects not geocoded"))
         )
 
     def processAlgorithm(self, parameters, context, feedback):
@@ -124,4 +126,4 @@ class GeocodeAlgorithm(QgsProcessingAlgorithm):
             feedback.pushWarning(
                 self.tr("{} object(s) could not be geocoded.").format(failures)
             )
-        return {self.OUTPUT: destination}
+        return {self.OUTPUT: destination, self.FAILED: failures}

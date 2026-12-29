@@ -70,10 +70,18 @@ MEASURED_FIELDS = (
     ModelField("hauteur_camera_m", "number", "Hauteur de caméra (m)"),
     ModelField("objectif", "string", "Objectif"),
     ModelField("visees", "string", "Visées"),
+    ModelField("recalage", "string", "Recalage"),
+    ModelField("recalage_m", "number", "Recalage (m)"),
 )
 
 #: Fields a layer made by an earlier version does not have yet.
-ADDED_FIELDS = ("objectif", "visees", "photos_sources")
+ADDED_FIELDS = (
+    "objectif",
+    "visees",
+    "photos_sources",
+    "recalage",
+    "recalage_m",
+)
 
 PALETTE = (
     "#1e88e5",
@@ -232,7 +240,7 @@ def ensure_capture_fields(layer: QgsVectorLayer) -> bool:
         if item.name in ADDED_FIELDS and fields.lookupField(item.name) < 0
     )
     if not missing or not layer.dataProvider().addAttributes(
-        [QgsField(item.name, STRING) for item in missing]
+        [QgsField(item.name, _TYPES[item.type]) for item in missing]
     ):
         return False
     layer.updateFields()

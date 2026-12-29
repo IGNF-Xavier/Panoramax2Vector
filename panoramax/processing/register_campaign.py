@@ -30,6 +30,8 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("HEIGHT_ORIGIN", "hauteur_origine"),
         ("REFERENCE", "hauteur_reference"),
         ("LENS", "objectif"),
+        ("LANDMARKS", "recalage_reperes"),
+        ("SHIFT_REFERENCE", "recalage_reference"),
     )
     NUMBERS = (
         ("HEIGHT", "hauteur_camera_m"),
@@ -37,7 +39,11 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("SPREAD", "hauteur_ecart_m"),
         ("MEASURED", "hauteur_etalonnee_m"),
         ("HEADING", "correction_cap_deg"),
+        ("SHIFT_EAST", "decalage_est_m"),
+        ("SHIFT_NORTH", "decalage_nord_m"),
+        ("SHIFT_COUNT", "recalage_mesures"),
     )
+    INTEGERS = ("MEASURES", "SHIFT_COUNT")
 
     def tr(self, message: str) -> str:
         return QCoreApplication.translate(self.__class__.__name__, message)
@@ -55,7 +61,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         return self.tr(
             "Adds to a capture GeoPackage, or brings up to date, the row of a "
             "picture campaign (one camera, one operator, one day): camera height "
-            "and how it was obtained, heading correction, license. The objects "
+            "and how it was obtained, heading correction, position fix, license. The objects "
             "refer to it by their 'campagne' field."
         )
 
@@ -83,6 +89,11 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             "REFERENCE": self.tr("Calibrated on"),
             "LENS": self.tr("Lens model"),
             "HEADING": self.tr("Heading correction (degrees)"),
+            "SHIFT_EAST": self.tr("Position fix to the east (m)"),
+            "SHIFT_NORTH": self.tr("Position fix to the north (m)"),
+            "SHIFT_COUNT": self.tr("Landmarks used"),
+            "SHIFT_REFERENCE": self.tr("Data the landmarks were pointed on"),
+            "LANDMARKS": self.tr("Landmarks of the position fix"),
         }
         for key, _column in self.TEXTS:
             self.addParameter(
@@ -97,7 +108,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
                     labels[key],
                     type=(
                         QgsProcessingParameterNumber.Type.Integer
-                        if key == "MEASURES"
+                        if key in self.INTEGERS
                         else QgsProcessingParameterNumber.Type.Double
                     ),
                     optional=True,
@@ -117,7 +128,8 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         for key, column in self.NUMBERS:
             if parameters.get(key) is None:
                 continue
-            read = self.parameterAsInt if key == "MEASURES" else self.parameterAsDouble
+            integer = key in self.INTEGERS
+            read = self.parameterAsInt if integer else self.parameterAsDouble
             row[column] = read(parameters, key, context)
         if not row.get("campagne"):
             raise QgsProcessingException(self.tr("The campaign needs a name."))

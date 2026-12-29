@@ -1,6 +1,6 @@
 [general]
 name=Panoramax
-about=Tools related to Panoramax project (based on GeoVisio stack).
+about=Tools related to Panoramax project (based on GeoVisio stack). Documentation (in French): https://ignf-xavier.github.io/qgis_panoramax/
 category=Web
 hasProcessingProvider=yes
 description=Display your immersive views hosted on a Panoramax instance and digitize objects from them.
@@ -10,7 +10,7 @@ tags=panoramax,mapillary,geovisio,street view,immersive,digitizing,photogrammetr
 # credits and contact
 author=Julien Moura, Florent Fougères, Quentin Gouhoury, Paul-Emmanuel Gautreau
 email=panoramax+qgis@panoramax.fr
-homepage=https://github.com/IGNF-Xavier/qgis_panoramax#readme
+homepage=https://ignf-xavier.github.io/qgis_panoramax/
 repository=https://github.com/IGNF-Xavier/qgis_panoramax
 tracker=https://github.com/IGNF-Xavier/qgis_panoramax/issues
 
@@ -21,5 +21,5 @@ qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 
 # versioning
-version=1.5.0-exp
+version=1.6.0-exp
 changelog=

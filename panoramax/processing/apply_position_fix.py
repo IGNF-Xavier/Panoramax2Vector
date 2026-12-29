@@ -1,0 +1,262 @@
+#! python3  # noqa: E265
+
+"""Processing: move captured objects by the position fix of their campaign."""
+
+from __future__ import annotations
+
+import json
+
+from qgis.core import (
+    NULL,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    QgsFeature,
+    QgsFeatureSink,
+    QgsField,
+    QgsFields,
+    QgsGeometry,
+    QgsPointXY,
+    QgsProcessing,
+    QgsProcessingAlgorithm,
+    QgsProcessingException,
+    QgsProcessingOutputNumber,
+    QgsProcessingParameterBoolean,
+    QgsProcessingParameterDefinition,
+    QgsProcessingParameterFeatureSink,
+    QgsProcessingParameterFeatureSource,
+    QgsProcessingParameterFile,
+    QgsProcessingParameterString,
+)
+from qgis.PyQt.QtCore import QCoreApplication
+
+from panoramax.logic import aims, position_fix
+from panoramax.logic.campaigns import read_campaign
+from panoramax.logic.field_types import INTEGER
+
+CAMPAIGN_FIELD = "campagne"
+#: id of the object moved, in an output holding only those
+SOURCE_ID = "fid_source"
+
+
+def move_geometry(geometry: QgsGeometry, moves: list, transform) -> QgsGeometry:
+    """A geometry with each vertex moved by meters.
+
+    :param moves: (east, north) per vertex, in the order of the aims; the
+        closing vertex of a ring takes the move of the first one
+    :param transform: from WGS84 to the coordinate system of the geometry
+    """
+    result = QgsGeometry(geometry)
+    for index, vertex in enumerate(list(geometry.vertices())):
+        shift = moves[index % len(moves)]
+        where = transform.transform(
+            QgsPointXY(vertex.x(), vertex.y()),
+            QgsCoordinateTransform.TransformDirection.ReverseTransform,
+        )
+        where = transform.transform(position_fix.moved(where, shift))
+        point = vertex.clone()
+        point.setX(where.x())
+        point.setY(where.y())
+        result.get().moveVertex(_vertex_id(result, index), point)
+    return result
+
+
+def _vertex_id(geometry: QgsGeometry, index: int):
+    _found, identifier = geometry.vertexIdFromVertexNr(index)
+    return identifier
+
+
+def fixed_feature(feature, landmarks: list, transform) -> QgsFeature | None:
+    """A feature moved by a fix, None when it keeps no aims or does not move."""
+    index = feature.fields().lookupField(aims.FIELD)
+    text = feature[index] if index >= 0 else None
+    if text in (None, NULL, ""):
+        return None
+    content, moves = position_fix.refit(text, landmarks, _shot_times(feature))
+    if all(abs(east) < 0.005 and abs(north) < 0.005 for east, north in moves):
+        return None
+    output = QgsFeature(feature)
+    output.setGeometry(move_geometry(feature.geometry(), moves, transform))
+    output.setAttribute(index, content)
+    for name, value in zip(
+        (position_fix.STATE_FIELD, position_fix.METERS_FIELD),
+        position_fix.status(content),
+    ):
+        where = feature.fields().lookupField(name)
+        if where >= 0:
+            output.setAttribute(where, value)
+    return output
+
+
+def _shot_times(feature) -> dict:
+    """{picture id: when shot}, for aims kept by an earlier version."""
+    index = feature.fields().lookupField("photos_sources")
+    try:
+        photos = json.loads(str(feature[index])) if index >= 0 else []
+        found = {
+            photo["photo"]: position_fix.parse_time(photo.get("prise_de_vue"))
+            for photo in photos
+        }
+    except (ValueError, KeyError, TypeError):
+        return {}
+    return {name: time for name, time in found.items() if time is not None}
+
+
+class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
+    INPUT = "INPUT"
+    CAMPAIGNS = "CAMPAIGNS"
+    LANDMARKS = "LANDMARKS"
+    CAMPAIGN = "CAMPAIGN"
+    ONLY_MOVED = "ONLY_MOVED"
+    OUTPUT = "OUTPUT"
+    MOVED = "MOVED"
+    WITHOUT_AIMS = "WITHOUT_AIMS"
+
+    def tr(self, message: str) -> str:
+        return QCoreApplication.translate(self.__class__.__name__, message)
+
+    def createInstance(self):
+        return type(self)()
+
+    def name(self) -> str:
+        return "apply_position_fix"
+
+    def displayName(self) -> str:
+        return self.tr("Move objects by the position fix of their campaign")
+
+    def shortHelpString(self) -> str:
+        return self.tr(
+            "Moves captured objects by the position fix measured on landmarks for "
+            "their campaign, kept in the table of campaigns of a capture "
+            "GeoPackage. Uses the 'campagne' and 'visees' fields. The input layer "
+            "is not changed; running it again on its result changes nothing. It "
+            "can be run long after the capture; the fields 'recalage' and "
+            "'recalage_m' then say what was done."
+        )
+
+    def initAlgorithm(self, configuration=None):
+        self.addParameter(
+            QgsProcessingParameterFeatureSource(
+                self.INPUT,
+                self.tr("Objects"),
+                [QgsProcessing.SourceType.TypeVectorAnyGeometry],
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterFile(
+                self.CAMPAIGNS,
+                self.tr("Capture GeoPackage holding the table of campaigns"),
+                extension="gpkg",
+                optional=True,
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterString(
+                self.CAMPAIGN, self.tr("Only this campaign"), optional=True
+            )
+        )
+        for parameter in (
+            QgsProcessingParameterString(
+                self.LANDMARKS,
+                self.tr("Landmarks, instead of those of the GeoPackage"),
+                optional=True,
+            ),
+            QgsProcessingParameterBoolean(
+                self.ONLY_MOVED, self.tr("Keep only the objects moved"), False
+            ),
+        ):
+            parameter.setFlags(
+                parameter.flags()
+                | QgsProcessingParameterDefinition.Flag.FlagAdvanced
+            )
+            self.addParameter(parameter)
+        self.addParameter(
+            QgsProcessingParameterFeatureSink(self.OUTPUT, self.tr("Moved objects"))
+        )
+        self.addOutput(QgsProcessingOutputNumber(self.MOVED, self.tr("Objects moved")))
+        self.addOutput(
+            QgsProcessingOutputNumber(
+                self.WITHOUT_AIMS, self.tr("Objects without kept aims")
+            )
+        )
+
+    def processAlgorithm(self, parameters, context, feedback):
+        source = self.parameterAsSource(parameters, self.INPUT, context)
+        if source.fields().lookupField(CAMPAIGN_FIELD) < 0:
+            raise QgsProcessingException(
+                self.tr("The layer has no field '{}'.").format(CAMPAIGN_FIELD)
+            )
+        path = self.parameterAsFile(parameters, self.CAMPAIGNS, context)
+        given = self.parameterAsString(parameters, self.LANDMARKS, context)
+        wanted = self.parameterAsString(parameters, self.CAMPAIGN, context)
+        only_moved = self.parameterAsBool(parameters, self.ONLY_MOVED, context)
+        if given and not wanted:
+            raise QgsProcessingException(
+                self.tr("Say which campaign these landmarks belong to.")
+            )
+        if not given and not path:
+            raise QgsProcessingException(
+                self.tr("Give the capture GeoPackage, or the landmarks.")
+            )
+        fields = QgsFields(source.fields())
+        if only_moved:
+            fields.append(QgsField(SOURCE_ID, INTEGER))
+        sink, destination = self.parameterAsSink(
+            parameters,
+            self.OUTPUT,
+            context,
+            fields,
+            source.wkbType(),
+            source.sourceCrs(),
+        )
+        transform = QgsCoordinateTransform(
+            QgsCoordinateReferenceSystem("EPSG:4326"),
+            source.sourceCrs(),
+            context.transformContext(),
+        )
+        known, count, without = {}, 0, 0
+        total = max(source.featureCount(), 1)
+        for number, feature in enumerate(source.getFeatures()):
+            if feedback.isCanceled():
+                break
+            feedback.setProgress(100 * number / total)
+            code = str(feature[CAMPAIGN_FIELD])
+            output = None
+            if not wanted or code == wanted:
+                if code not in known:
+                    known[code] = _landmarks(path, code, given)
+                index = feature.fields().lookupField(aims.FIELD)
+                if index < 0 or feature[index] in (None, NULL, ""):
+                    without += 1
+                elif known[code] is not None:
+                    try:
+                        output = fixed_feature(feature, known[code], transform)
+                    except ValueError as error:
+                        feedback.reportError(f"{feature.id()}: {error}")
+            if output is not None:
+                count += 1
+                if only_moved:
+                    moved = QgsFeature(fields)
+                    moved.setGeometry(output.geometry())
+                    moved.setAttributes(output.attributes() + [feature.id()])
+                    output = moved
+            elif only_moved:
+                continue
+            else:
+                output = QgsFeature(feature)
+            sink.addFeature(output, QgsFeatureSink.Flag.FastInsert)
+        feedback.pushInfo(self.tr("{} object(s) moved.").format(count))
+        return {
+            self.OUTPUT: destination,
+            self.MOVED: count,
+            self.WITHOUT_AIMS: without,
+        }
+
+
+def _landmarks(path: str, code: str, given: str) -> list | None:
+    """Landmarks of a campaign, None when no fix was ever measured for it."""
+    if given:
+        return position_fix.loads(given)
+    text = (read_campaign(path, code) or {}).get("recalage_reperes")
+    if text in (None, NULL, ""):
+        return None
+    return position_fix.loads(text)

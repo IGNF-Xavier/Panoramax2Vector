@@ -86,6 +86,19 @@ class SurveyPage(QWidget):
         row.addStretch(1)
         layout.addLayout(row)
 
+        self.chk_ortho = QCheckBox(
+            self.tr("IGN orthophoto background (down to 5 cm)")
+        )
+        self.chk_ortho.setToolTip(
+            self.tr(
+                "Added under the captured objects: it is what a position is checked "
+                "and fixed on."
+            )
+        )
+        self.chk_ortho.setChecked(True)
+        self.chk_ortho.setVisible(False)
+        layout.addWidget(self.chk_ortho)
+
         self.lbl_file = QLabel()
         self.lbl_file.setWordWrap(True)
         layout.addWidget(self.lbl_file)
@@ -127,6 +140,7 @@ class SurveyPage(QWidget):
         *,
         can_cancel: bool,
         first_time: bool,
+        offer_ortho: bool = False,
     ) -> None:
         """Fill the page.
 
@@ -152,6 +166,7 @@ class SurveyPage(QWidget):
             self.others_layout.addWidget(box)
         self._fill_models()
         self.set_file(file)
+        self.chk_ortho.setVisible(offer_ortho)
         self.btn_cancel.setVisible(can_cancel)
         self.lbl_error.setVisible(False)
 
@@ -211,6 +226,9 @@ class SurveyPage(QWidget):
     def ticked(self) -> list:
         """Keys of the ticked models, by priority."""
         return [model.key for model in self._models if model.key in self._ticked]
+
+    def wants_ortho(self) -> bool:
+        return not self.chk_ortho.isHidden() and self.chk_ortho.isChecked()
 
     def order(self) -> list:
         return [model.key for model in self._models]

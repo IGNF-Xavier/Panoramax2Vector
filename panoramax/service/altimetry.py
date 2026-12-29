@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 from qgis.core import QgsBlockingNetworkRequest
 from qgis.PyQt.QtCore import QUrl
@@ -21,6 +22,10 @@ RESOURCES = (
 #: Points per request: keeps the address well within usual limits.
 CHUNK_SIZE = 100
 TIMEOUT_MS = 4000
+#: after a failure, a model is left alone this long rather than waited for again
+RETRY_S = 60.0
+#: altitudes kept in memory, more than a long survey asks
+MOST_KEPT = 50000
 
 
 def parse_elevations(payload: str, expected: int) -> list:
@@ -32,8 +37,55 @@ def parse_elevations(payload: str, expected: int) -> list:
     return [None if value <= -1000 else float(value) for value in values]
 
 
+def _key(resource: str, point) -> tuple:
+    return resource, round(point.x(), 7), round(point.y(), 7)
+
+
 class AltimetryClient:
-    """Terrain altitude of WGS84 points, LiDAR HD first, RGE ALTI otherwise."""
+    """Terrain altitude of WGS84 points, LiDAR HD first, RGE ALTI otherwise.
+
+    What the service answered is kept: a background task asks for the points an
+    action will need, and the action then finds them without waiting.
+    """
+
+    #: (resource, point) -> altitude, shared by all clients
+    _kept: dict = {}
+    #: resource -> moment until which it is not asked again
+    _down: dict = {}
+
+    @classmethod
+    def forget(cls) -> None:
+        """Drop what is kept, failures included."""
+        cls._kept.clear()
+        cls._down.clear()
+
+    @classmethod
+    def down(cls) -> bool:
+        """Whether no terrain model answered lately."""
+        return all(cls._paused(resource) for resource, _label in RESOURCES)
+
+    @classmethod
+    def _paused(cls, resource: str) -> bool:
+        return time.monotonic() < cls._down.get(resource, 0.0)
+
+    def has(self, points: list) -> bool:
+        """Whether asking for these points would not wait on the network."""
+        if self.down():
+            return True  # it fails at once
+        missing = [True] * len(points)
+        for resource, _label in RESOURCES:
+            if self._paused(resource):
+                continue
+            keys = [_key(resource, point) for point in points]
+            if any(need and key not in self._kept for need, key in zip(missing, keys)):
+                return False
+            missing = [
+                need and self._kept.get(key) is None
+                for need, key in zip(missing, keys)
+            ]
+            if not any(missing):
+                break
+        return True
 
     def elevations(self, points: list) -> tuple[list, str]:
         """Altitude of each point.
@@ -47,8 +99,13 @@ class AltimetryClient:
         """
         merged: list = [None] * len(points)
         used: list[str] = []
+        answered = False
         for resource, label in RESOURCES:
-            values = self._query(resource, points)
+            try:
+                values = self._cached(resource, points)
+            except (ConnectionError, ValueError, KeyError, TypeError):
+                continue  # the other model may still answer
+            answered = True
             if all(value is not None for value in values):
                 return values, label
             for index, value in enumerate(values):
@@ -56,7 +113,29 @@ class AltimetryClient:
                     merged[index] = value
                     if label not in used:
                         used.append(label)
+        if not answered:
+            raise ConnectionError("The IGN altimetry service does not answer.")
         return merged, " + ".join(used)
+
+    def _cached(self, resource: str, points: list) -> list:
+        keys = [_key(resource, point) for point in points]
+        missing = {
+            key: point for key, point in zip(keys, points) if key not in self._kept
+        }
+        if missing:
+            if self._paused(resource):
+                raise ConnectionError("paused after a failure")
+            try:
+                values = self._query(resource, list(missing.values()))
+            except (ConnectionError, ValueError, KeyError, TypeError):
+                self._down[resource] = time.monotonic() + RETRY_S
+                raise
+            if len(self._kept) > MOST_KEPT:
+                self._kept.clear()
+                missing = dict(zip(keys, points))
+                values = self._query(resource, list(missing.values()))
+            self._kept.update(zip(missing, values))
+        return [self._kept[key] for key in keys]
 
     def _query(self, resource: str, points: list) -> list:
         values: list = []

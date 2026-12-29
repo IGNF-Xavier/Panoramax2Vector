@@ -15,6 +15,20 @@ Unreleased
 ### Removed
 
 -->
+## 1.6.0-exp - 2026-12-29
+
+### Added
+
+- **Fix the position**, optional: aim at a mark of the ground, point where it really is on the orthophoto, and the shooting positions of the campaign move by the gap. It can be done after the capture: objects already captured are moved as an edit that can be undone. RTK pictures are left as published.
+- Several landmarks along a campaign: each holds within 200 m and 10 min, the shift goes from one to the next with the time of the pictures, and from three places on, each is found again from the others to say how good the fix is.
+- Objects say what was done to them, in the new fields `recalage` and `recalage_m`.
+- The IGN orthophotography down to 5 cm, where it was flown, above the BD ORTHO; offered when a survey starts.
+- Landmarks can be pointed on any layer of the project: your own PCRS or orthophotograph, with your own access rights in QGIS; clicks snap to the vertices of a vector layer. The open PCRS of the Géoplateforme can be added where there is one. The campaign records what was used.
+- Processing: **Move objects by the position fix of their campaign**, **Check the position fix of a campaign** and **Compare positions with reference points** (median gap, shared shift, scatter). The panel runs the same algorithms; objects are counted and moved in the background.
+- Terrain altitude and addresses are read in the background, by Processing algorithms (**Add terrain altitude (IGN)** is new); the object no longer waits for its address.
+- When the altimetry or the geocoding of the Géoplateforme fails, it is said, left alone for a minute, and the capture goes on: two aims need no terrain, the address can be filled later.
+- Missing French labels in the model editor.
+
 ## 1.5.0-exp - 2026-12-28
 
 ### Added

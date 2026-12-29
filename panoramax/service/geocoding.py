@@ -42,6 +42,8 @@ TIMEOUT_MS = 4000
 #: Nominatim asks for one request a second at most, and a name for the client.
 NOMINATIM_INTERVAL_S = 1.1
 USER_AGENT = b"QGIS Panoramax plugin"
+#: after a failure, the Géoplateforme is left alone this long
+RETRY_S = 60.0
 
 
 def parse_reverse(payload: str) -> dict:
@@ -83,6 +85,12 @@ class GeocodingClient:
     """Where an object stands, in words."""
 
     _last_nominatim = 0.0
+    _down_until = 0.0
+
+    @classmethod
+    def forget(cls) -> None:
+        """Ask again a service which failed."""
+        cls._down_until = 0.0
 
     def locate(self, point) -> dict:
         """Address and municipality at a WGS84 point.
@@ -90,12 +98,19 @@ class GeocodingClient:
         :return: any of ``adresse``, ``code_postal``, ``code_insee``, ``commune``
         :raises Exception: when no service can be reached
         """
+        if time.monotonic() < GeocodingClient._down_until:
+            raise ConnectionError("The Géoplateforme geocoding does not answer.")
         try:
             values = self._parcel_address(point)
         except (ConnectionError, ValueError, KeyError, TypeError):
             values = {}  # the reverse geocoder still has a say
         if not values:
-            values = self._french_reverse(point)
+            try:
+                values = self._french_reverse(point)
+            except (ConnectionError, ValueError):
+                # no waiting again on each object captured in the next minute
+                GeocodingClient._down_until = time.monotonic() + RETRY_S
+                raise
         if not values:
             values = self._nominatim(point)
         return {name: value for name, value in values.items() if value}

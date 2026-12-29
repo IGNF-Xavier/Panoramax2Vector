@@ -342,6 +342,18 @@
   <context>
     <name>DigitizingController</name>
     <message>
+        <source>Reading the terrain altitude...</source>
+        <translation>Lecture de l’altitude du terrain…</translation>
+    </message>
+    <message>
+        <source>Still reading the terrain altitude, click again in a moment.</source>
+        <translation>L’altitude du terrain est encore en cours de lecture, recliquez dans un instant.</translation>
+    </message>
+    <message>
+        <source>The Géoplateforme does not answer: the address is left empty. The algorithm 'Add address and municipality' fills it later.</source>
+        <translation>La Géoplateforme ne répond pas : l’adresse reste vide. Le traitement « Ajouter adresse et commune » la remplira plus tard.</translation>
+    </message>
+    <message>
       <source>Loading the next picture...</source>
       <translation>Chargement de la photo suivante…</translation>
     </message>
@@ -917,6 +929,22 @@
   <context>
     <name>DlgDigitizing</name>
     <message>
+      <source>Put the objects back where they were ({0})</source>
+      <translation>Remettre les objets à leur place d&apos;avant ({0})</translation>
+    </message>
+    <message>
+        <source>Point on</source>
+        <translation>Pointer sur</translation>
+    </message>
+    <message>
+        <source>Any layer of the project: your own PCRS or orthophotograph, added through QGIS with your own access rights. A click on a vector layer snaps to its vertices.</source>
+        <translation>N'importe quelle couche du projet : votre PCRS ou votre orthophotographie, ajoutés par QGIS avec vos propres droits d'accès. Un clic sur une couche vecteur s'accroche à ses sommets.</translation>
+    </message>
+    <message>
+        <source>Fix the position (optional)...</source>
+        <translation>Recaler la position (facultatif)…</translation>
+    </message>
+    <message>
       <source>Layer receiving the captured objects. Its own attribute form will be opened once the geometry is complete.</source>
       <translation>Couche qui reçoit les objets saisis. Son formulaire s'ouvre une fois la géométrie complète.</translation>
     </message>
@@ -1416,7 +1444,35 @@
       <source>{0} · Change in the settings...</source>
       <translation>{0} · Modifier dans les réglages…</translation>
     </message>
-  </context>
+      <message>
+        <source>Fix on a landmark...</source>
+        <translation>Recaler sur un repère…</translation>
+    </message>
+    <message>
+        <source>Aim at a mark of the ground and point where it really is on the orthophoto: the shooting positions of the campaign move by the gap.</source>
+        <translation>Visez un repère au sol puis pointez sa vraie place sur l'orthophoto : les positions de prise de vue de la campagne se décalent d'autant.</translation>
+    </message>
+    <message>
+        <source>Fix the position of this campaign</source>
+        <translation>Recaler la position de cette campagne</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Terminer</translation>
+    </message>
+    <message>
+        <source>Calibrate the camera height</source>
+        <translation>Étalonner la hauteur de caméra</translation>
+    </message>
+    <message>
+        <source>Remove the fix</source>
+        <translation>Supprimer le recalage</translation>
+    </message>
+    <message>
+        <source>Move the objects already captured ({0})</source>
+        <translation>Déplacer les objets déjà saisis ({0})</translation>
+    </message>
+</context>
   <context>
     <name>DlgSecondView</name>
     <message>
@@ -1434,6 +1490,10 @@
   </context>
   <context>
     <name>DigitizingSession</name>
+    <message>
+        <source>The IGN altimetry does not answer: aim from two pictures, or choose a raster. It is asked again in a minute.</source>
+        <translation>L’altimétrie IGN ne répond pas : visez depuis deux photos, ou choisissez un raster. Elle sera redemandée dans une minute.</translation>
+    </message>
     <message>
       <source>Single aim: point at the foot of the object, where it meets the ground.</source>
       <translation>Visée unique : visez le pied de l'objet, là où il touche le sol.</translation>
@@ -1678,6 +1738,10 @@
   </context>
   <context>
     <name>GeocodeAlgorithm</name>
+    <message>
+        <source>Objects not geocoded</source>
+        <translation>Objets non géocodés</translation>
+    </message>
     <message>
       <source>Add address and municipality (IGN)</source>
       <translation>Ajouter adresse et commune (IGN)</translation>
@@ -2182,6 +2246,10 @@
   <context>
     <name>RegisterCampaignAlgorithm</name>
     <message>
+        <source>Data the landmarks were pointed on</source>
+        <translation>Données sur lesquelles les repères ont été pointés</translation>
+    </message>
+    <message>
       <source>Record a picture campaign</source>
       <translation>Enregistrer une campagne de photos</translation>
     </message>
@@ -2253,7 +2321,27 @@
       <source>Lens model</source>
       <translation>Modèle d'objectif</translation>
     </message>
-  </context>
+      <message>
+        <source>Adds to a capture GeoPackage, or brings up to date, the row of a picture campaign (one camera, one operator, one day): camera height and how it was obtained, heading correction, position fix, license. The objects refer to it by their 'campagne' field.</source>
+        <translation>Ajoute à un GeoPackage de saisie, ou met à jour, la ligne d'une campagne de prises de vue (un appareil, un opérateur, un jour) : hauteur de caméra et son origine, correction d'azimut, recalage de position, licence. Les objets s'y rapportent par leur champ « campagne ».</translation>
+    </message>
+    <message>
+        <source>Position fix to the east (m)</source>
+        <translation>Recalage vers l’est (m)</translation>
+    </message>
+    <message>
+        <source>Position fix to the north (m)</source>
+        <translation>Recalage vers le nord (m)</translation>
+    </message>
+    <message>
+        <source>Landmarks used</source>
+        <translation>Nombre de repères</translation>
+    </message>
+    <message>
+        <source>Landmarks of the position fix</source>
+        <translation>Repères du recalage</translation>
+    </message>
+</context>
   <context>
     <name>PluginPanoramaxProvider</name>
     <message>
@@ -2602,7 +2690,15 @@
       <source>New layers go to &lt;b&gt;{0}&lt;/b&gt;</source>
       <translation>Les nouvelles couches vont dans &lt;b&gt;{0}&lt;/b&gt;</translation>
     </message>
-  </context>
+      <message>
+        <source>IGN orthophoto background (down to 5 cm)</source>
+        <translation>Fond orthophoto IGN (jusqu'à 5 cm)</translation>
+    </message>
+    <message>
+        <source>Added under the captured objects: it is what a position is checked and fixed on.</source>
+        <translation>Ajoutée sous les objets saisis : c'est sur elle qu'on contrôle et recale une position.</translation>
+    </message>
+</context>
   <context>
     <name>InstancesDock</name>
     <message>
@@ -2610,4 +2706,342 @@
       <translation>Instances Panoramax</translation>
     </message>
   </context>
+<context>
+    <name>PositionFixFlow</name>
+    <message>
+      <source>Aim at a mark of the ground you can also see on the map.</source>
+      <translation>Visez un repère au sol que vous voyez aussi sur la carte.</translation>
+    </message>
+    <message>
+      <source>Click on the map where this mark really is.</source>
+      <translation>Cliquez sur la carte la vraie place de ce repère.</translation>
+    </message>
+    <message>
+        <source>Snapped to a vertex of the reference.</source>
+        <translation>Accroché à un sommet de la référence.</translation>
+    </message>
+    <message>
+        <source>Add the public PCRS (where there is one)</source>
+        <translation>Ajouter le PCRS public (là où il existe)</translation>
+    </message>
+    <message>
+        <source>The PCRS of the Géoplateforme does not answer.</source>
+        <translation>Le PCRS de la Géoplateforme ne répond pas.</translation>
+    </message>
+    <message>
+        <source>Moving the objects...</source>
+        <translation>Déplacement des objets…</translation>
+    </message>
+    <message>
+        <source>With landmarks in three places, the extension can say how good the fix is between them.</source>
+        <translation>Avec des repères à trois endroits, l'extension pourra dire ce que vaut le recalage entre eux.</translation>
+    </message>
+    <message>
+        <source>Optional, and it can wait: after capturing, the objects already captured follow the fix.</source>
+        <translation>Facultatif, et rien ne presse : fait après la saisie, les objets déjà saisis suivent le recalage.</translation>
+    </message>
+    <message>
+        <source>The landmarks are too far apart to check one another.</source>
+        <translation>Les repères sont trop éloignés les uns des autres pour se contrôler.</translation>
+    </message>
+    <message>
+        <source>Check, each landmark found again from the others: median {0:.1f} m, at worst {1:.1f} m.</source>
+        <translation>Contrôle, chaque repère retrouvé par les autres : médiane {0:.1f} m, au pire {1:.1f} m.</translation>
+    </message>
+    <message>
+        <source>Not fixed here: no landmark within {0:.0f} m and {1:.0f} min.</source>
+        <translation>Pas recalé ici : aucun repère à moins de {0:.0f} m et {1:.0f} min.</translation>
+    </message>
+    <message>
+        <source>It holds within {0:.0f} m and {1:.0f} min of them.</source>
+        <translation>Il vaut à moins de {0:.0f} m et {1:.0f} min d'eux.</translation>
+    </message>
+    <message>
+        <source>Objects of this campaign without kept aims, left where they are: {0}.</source>
+        <translation>Objets de cette campagne sans visées conservées, laissés en place : {0}.</translation>
+    </message>
+    <message>
+        <source>Too far to be checked: {0}.</source>
+        <translation>Trop éloignés pour être contrôlés : {0}.</translation>
+    </message>
+    <message>
+        <source>Now aim at the same mark from another picture.</source>
+        <translation>Visez maintenant le même repère depuis une autre photo.</translation>
+    </message>
+    <message>
+        <source>RTK position: left as published.</source>
+        <translation>Position RTK : conservée telle quelle.</translation>
+    </message>
+    <message>
+        <source>1/2: aim at a mark of the ground you can also see on the reference below: manhole cover, end of a crossing stripe. The closer, the better.</source>
+        <translation>1/2 : dans la photo, visez un repère au sol que vous voyez aussi sur la référence ci-dessous : plaque d'égout, bout de bande de passage piéton. Le plus proche est le meilleur.</translation>
+    </message>
+    <message>
+        <source>2/2: click on the map where this mark really is. The orange cross is where the pictures put it; aiming at the mark in the other picture first makes the cross surer.</source>
+        <translation>2/2 : sur la carte, cliquez la vraie place de ce repère. La croix orange montre où les photos le situent ; le viser d'abord aussi dans l'autre photo la rend plus sûre.</translation>
+    </message>
+    <message>
+        <source>Fixed by {0:.1f} m.</source>
+        <translation>Recalée de {0:.1f} m.</translation>
+    </message>
+    <message>
+        <source>Display a picture first: its campaign is what gets fixed.</source>
+        <translation>Affichez d'abord une photo : c'est sa campagne qui sera recalée.</translation>
+    </message>
+    <message>
+        <source>Finish or cancel the object in progress first.</source>
+        <translation>Terminez ou abandonnez d'abord l'objet en cours.</translation>
+    </message>
+    <message>
+        <source>These positions are RTK fixed: there is nothing to fix.</source>
+        <translation>Ces positions sont en RTK fixe : il n'y a rien à recaler.</translation>
+    </message>
+    <message>
+        <source>The camera height is not checked: a single aim is only as good as it is. Calibrate it first, or take a mark close by.</source>
+        <translation>La hauteur de caméra n'est pas vérifiée : une visée unique ne vaut pas mieux qu'elle. Étalonnez-la d'abord, ou prenez un repère tout proche.</translation>
+    </message>
+    <message>
+        <source>Position fix of the campaign</source>
+        <translation>Recalage de la campagne</translation>
+    </message>
+    <message>
+        <source>Not fixed here: further than {0:.0f} m from the landmarks.</source>
+        <translation>Non recalée ici : à plus de {0:.0f} m des repères.</translation>
+    </message>
+    <message>
+        <source>{0} object(s) moved. Save your edits, or undo them.</source>
+        <translation>{0} objet(s) déplacé(s). Enregistrez les modifications, ou annulez-les.</translation>
+    </message>
+    <message>
+        <source>{0:.0f} m from where the picture puts it: point the same mark, or aim again.</source>
+        <translation>À {0:.0f} m de là où la photo le situe : pointez le même repère, ou reprenez la visée.</translation>
+    </message>
+    <message>
+        <source>Fix: {0:.1f} m ({1:+.1f} m east, {2:+.1f} m north), {3} landmark(s).</source>
+        <translation>Recalage : {0:.1f} m ({1:+.1f} m vers l’est, {2:+.1f} m vers le nord), {3} repère(s).</translation>
+    </message>
+    <message>
+        <source>It holds within {0:.0f} m of them.</source>
+        <translation>Il vaut à moins de {0:.0f} m d'eux.</translation>
+    </message>
+    <message>
+        <source>The landmarks differ by up to {0:.1f} m.</source>
+        <translation>Les repères diffèrent jusqu'à {0:.1f} m.</translation>
+    </message>
+</context>
+<context>
+    <name>FieldTable</name>
+    <message>
+        <source>Add a field</source>
+        <translation>Ajouter un champ</translation>
+    </message>
+    <message>
+        <source>Remove the field</source>
+        <translation>Retirer le champ</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Libellé</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Liste</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Obligatoire</translation>
+    </message>
+</context>
+<context>
+    <name>ApplyPositionFixAlgorithm</name>
+    <message>
+        <source>Only this campaign</source>
+        <translation>Seulement cette campagne</translation>
+    </message>
+    <message>
+        <source>Landmarks, instead of those of the GeoPackage</source>
+        <translation>Repères, à la place de ceux du GeoPackage</translation>
+    </message>
+    <message>
+        <source>Keep only the objects moved</source>
+        <translation>Ne garder que les objets déplacés</translation>
+    </message>
+    <message>
+        <source>Objects without kept aims</source>
+        <translation>Objets sans visées conservées</translation>
+    </message>
+    <message>
+        <source>Say which campaign these landmarks belong to.</source>
+        <translation>Dites à quelle campagne appartiennent ces repères.</translation>
+    </message>
+    <message>
+        <source>Give the capture GeoPackage, or the landmarks.</source>
+        <translation>Indiquez le GeoPackage de saisie, ou les repères.</translation>
+    </message>
+    <message>
+        <source>Moves captured objects by the position fix measured on landmarks for their campaign, kept in the table of campaigns of a capture GeoPackage. Uses the 'campagne' and 'visees' fields. The input layer is not changed; running it again on its result changes nothing. It can be run long after the capture; the fields 'recalage' and 'recalage_m' then say what was done.</source>
+        <translation>Déplace les objets saisis du recalage mesuré sur des repères pour leur campagne, gardé dans la table des campagnes d'un GeoPackage de saisie. Utilise les champs « campagne » et « visees ». La couche en entrée n'est pas modifiée ; relancer le traitement sur son résultat ne change rien. Il peut être lancé longtemps après la saisie ; les champs « recalage » et « recalage_m » disent alors ce qui a été fait.</translation>
+    </message>
+    <message>
+        <source>Move objects by the position fix of their campaign</source>
+        <translation>Déplacer les objets selon le recalage de leur campagne</translation>
+    </message>
+    <message>
+        <source>Moves captured objects by the position fix measured on landmarks for their campaign, kept in the table of campaigns of a capture GeoPackage. Uses the 'campagne' and 'visees' fields. The input layer is not changed; running it again on its result changes nothing.</source>
+        <translation>Déplace les objets saisis selon le recalage mesuré sur des repères pour leur campagne, conservé dans la table des campagnes d'un GeoPackage de saisie. Utilise les champs « campagne » et « visees ». La couche d'entrée n'est pas modifiée ; relancer le traitement sur son résultat ne change rien.</translation>
+    </message>
+    <message>
+        <source>Objects</source>
+        <translation>Objets</translation>
+    </message>
+    <message>
+        <source>Capture GeoPackage holding the table of campaigns</source>
+        <translation>GeoPackage de saisie contenant la table des campagnes</translation>
+    </message>
+    <message>
+        <source>Moved objects</source>
+        <translation>Objets déplacés</translation>
+    </message>
+    <message>
+        <source>Objects moved</source>
+        <translation>Nombre d'objets déplacés</translation>
+    </message>
+    <message>
+        <source>{} object(s) moved.</source>
+        <translation>{} objet(s) déplacé(s).</translation>
+    </message>
+    <message>
+        <source>The layer has no field '{}'.</source>
+        <translation>La couche n'a pas de champ « {} ».</translation>
+    </message>
+</context>
+<context>
+    <name>ComparePositionsAlgorithm</name>
+    <message>
+        <source>Compare positions with reference points</source>
+        <translation>Comparer des positions à des points de référence</translation>
+    </message>
+    <message>
+        <source>Draws a line from each object to its reference point and gives the gaps: median, largest, shift shared by all (which a position fix removes) and scatter left once it is removed. Pairs are made by the field given, present in both layers, else by the nearest points.</source>
+        <translation>Trace un segment de chaque objet à son point de référence et donne les écarts : médiane, maximum, décalage commun à tous (qu'un recalage supprime) et dispersion restante une fois ce décalage retiré. L'appariement se fait par le champ indiqué, présent dans les deux couches, sinon au plus proche.</translation>
+    </message>
+    <message>
+        <source>Objects</source>
+        <translation>Objets</translation>
+    </message>
+    <message>
+        <source>Reference points</source>
+        <translation>Points de référence</translation>
+    </message>
+    <message>
+        <source>Field pairing the two layers (empty: nearest)</source>
+        <translation>Champ d’appariement des deux couches (vide : au plus proche)</translation>
+    </message>
+    <message>
+        <source>Furthest a pair may stand apart (m)</source>
+        <translation>Distance maximale entre deux points appariés (m)</translation>
+    </message>
+    <message>
+        <source>Gaps</source>
+        <translation>Écarts</translation>
+    </message>
+    <message>
+        <source>There is no reference point.</source>
+        <translation>Il n'y a aucun point de référence.</translation>
+    </message>
+    <message>
+        <source>{0} pair(s). Median gap {1:.2f} m, largest {2:.2f} m. Shared shift {3:+.2f} m east, {4:+.2f} m north; scatter left {5:.2f} m.</source>
+        <translation>{0} paire(s). Écart médian {1:.2f} m, maximum {2:.2f} m. Décalage commun {3:+.2f} m vers l'est, {4:+.2f} m vers le nord ; dispersion restante {5:.2f} m.</translation>
+    </message>
+    <message>
+        <source>{} object(s) without a reference point.</source>
+        <translation>{} objet(s) sans point de référence.</translation>
+    </message>
+    <message>
+        <source>The layer has no field '{}'.</source>
+        <translation>La couche n'a pas de champ « {} ».</translation>
+    </message>
+</context>
+<context>
+    <name>CheckPositionFixAlgorithm</name>
+    <message>
+        <source>Check the position fix of a campaign</source>
+        <translation>Contrôler le recalage d'une campagne</translation>
+    </message>
+    <message>
+        <source>Leaves out each place where landmarks were measured in turn and finds its shift again from the others: the gap says how good the fix is between the landmarks. It takes landmarks in three places. The output is one point per place, to see what is covered.</source>
+        <translation>Écarte à tour de rôle chaque endroit où des repères ont été mesurés et retrouve son décalage par les autres : l'écart dit ce que vaut le recalage entre les repères. Il faut des repères à trois endroits. La sortie donne un point par endroit, pour voir ce qui est couvert.</translation>
+    </message>
+    <message>
+        <source>Capture GeoPackage holding the table of campaigns</source>
+        <translation>GeoPackage de saisie contenant la table des campagnes</translation>
+    </message>
+    <message>
+        <source>Campaign</source>
+        <translation>Campagne</translation>
+    </message>
+    <message>
+        <source>Landmarks, instead of those of the GeoPackage</source>
+        <translation>Repères, à la place de ceux du GeoPackage</translation>
+    </message>
+    <message>
+        <source>Places of the landmarks</source>
+        <translation>Endroits des repères</translation>
+    </message>
+    <message>
+        <source>Places measured</source>
+        <translation>Endroits mesurés</translation>
+    </message>
+    <message>
+        <source>Places checked</source>
+        <translation>Endroits contrôlés</translation>
+    </message>
+    <message>
+        <source>Median gap (m)</source>
+        <translation>Écart médian (m)</translation>
+    </message>
+    <message>
+        <source>Largest gap (m)</source>
+        <translation>Plus grand écart (m)</translation>
+    </message>
+    <message>
+        <source>Give the landmarks, or the GeoPackage and the campaign.</source>
+        <translation>Indiquez les repères, ou le GeoPackage et la campagne.</translation>
+    </message>
+    <message>
+        <source>Median gap {0:.2f} m, largest {1:.2f} m.</source>
+        <translation>Écart médian {0:.2f} m, plus grand {1:.2f} m.</translation>
+    </message>
+</context>
+<context>
+    <name>TerrainAltitudeAlgorithm</name>
+    <message>
+        <source>Add terrain altitude (IGN)</source>
+        <translation>Ajouter l’altitude du terrain (IGN)</translation>
+    </message>
+    <message>
+        <source>Adds the altitude of the ground under each point, from the LiDAR HD terrain model, else from the RGE ALTI (Géoplateforme, France only). The position of each point is sent to data.geopf.fr.</source>
+        <translation>Ajoute l’altitude du sol sous chaque point, d’après le modèle de terrain LiDAR HD, sinon le RGE ALTI (Géoplateforme, France seulement). La position de chaque point est envoyée à data.geopf.fr.</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Points</translation>
+    </message>
+    <message>
+        <source>Points with their altitude</source>
+        <translation>Points avec leur altitude</translation>
+    </message>
+    <message>
+        <source>The IGN altimetry service does not answer: {}</source>
+        <translation>Le service d’altimétrie IGN ne répond pas : {}</translation>
+    </message>
+</context>
 </TS>

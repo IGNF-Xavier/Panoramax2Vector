@@ -25,34 +25,86 @@ from panoramax.service import health
 from panoramax.toolbelt import PlgOptionsManager
 
 ORTHO_LAYER = "ORTHOIMAGERY.ORTHOPHOTOS"
-ORTHO_TILES = (
-    "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0"
-    f"&LAYER={ORTHO_LAYER}&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={{z}}"
-    "&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg"
+#: down to 5 cm, where it was flown; nothing elsewhere, so it goes above
+FINE_LAYER = "THR.ORTHOIMAGERY.ORTHOPHOTOS"
+#: layer, name in the project, deepest zoom
+ORTHOS = (
+    (FINE_LAYER, "Orthophoto très haute résolution (IGN)", 21),
+    (ORTHO_LAYER, "BD ORTHO (IGN)", 19),
 )
+
+
+def _ortho_tiles(layer: str) -> str:
+    return (
+        "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0"
+        f"&LAYER={layer}&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={{z}}"
+        "&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg"
+    )
+
 
 OK_STYLE = "QLabel {color: #2e7d32; font-weight: bold;}"
 TODO_STYLE = "QLabel {color: #e65100; font-weight: bold;}"
 IDLE_STYLE = "QLabel {color: #757575;}"
 
 
+def _ortho_in(project: QgsProject, name: str):
+    """The layer of the project showing this Géoplateforme layer, or None."""
+    for layer in project.mapLayers().values():
+        if f"LAYER={name}&" in urllib.parse.unquote(layer.source()):
+            return layer
+    return None
+
+
 def has_ortho(project: QgsProject) -> bool:
-    return any(
-        ORTHO_LAYER in urllib.parse.unquote(layer.source())
-        for layer in project.mapLayers().values()
+    """Whether both orthophotographs are in the project."""
+    return all(_ortho_in(project, name) is not None for name, _title, _z in ORTHOS)
+
+
+#: the PCRS published openly on the Géoplateforme, where there is one
+PCRS_LAYER = "PCRS.LAMB93"
+PCRS_TITLE = "PCRS (Géoplateforme)"
+
+
+def add_public_pcrs(project: QgsProject):
+    """The open PCRS orthophotograph, blank where none is published.
+
+    :return: the layer of the project, None when the service does not answer
+    """
+    for layer in project.mapLayers().values():
+        if f"layers={PCRS_LAYER}&" in urllib.parse.unquote(layer.source()):
+            return layer
+    uri = (
+        "contextualWMSLegend=0&crs=EPSG:2154&format=image/png"
+        f"&layers={PCRS_LAYER}&styles=&url=https://data.geopf.fr/wms-r/wms"
     )
+    layer = QgsRasterLayer(uri, PCRS_TITLE, "wms")
+    if not layer.isValid():
+        return None
+    project.addMapLayer(layer, False)
+    project.layerTreeRoot().insertLayer(0, layer)
+    return layer
 
 
 def add_ortho(project: QgsProject) -> bool:
-    """Add the IGN orthophotography under the other layers."""
-    uri = "type=xyz&zmin=0&zmax=19&url=" + urllib.parse.quote(
-        ORTHO_TILES, safe=":/{}?"
-    )
-    layer = QgsRasterLayer(uri, "BD ORTHO (IGN)", "wms")
-    if not layer.isValid():
-        return False
-    project.addMapLayer(layer, False)
-    project.layerTreeRoot().addLayer(layer)  # last, so below the captures
+    """Add the missing IGN orthophotographs under the other layers."""
+    root = project.layerTreeRoot()
+    for name, title, zoom in ORTHOS:
+        if _ortho_in(project, name) is not None:
+            continue
+        uri = f"type=xyz&zmin=0&zmax={zoom}&url=" + urllib.parse.quote(
+            _ortho_tiles(name), safe=":/{}?"
+        )
+        layer = QgsRasterLayer(uri, title, "wms")
+        if not layer.isValid():
+            return False
+        project.addMapLayer(layer, False)
+        under = _ortho_in(project, ORTHO_LAYER)
+        node = root.findLayer(under.id()) if under and name == FINE_LAYER else None
+        if node is not None:  # the fine one goes right above the other
+            parent = node.parent()
+            parent.insertLayer(parent.children().index(node), layer)
+        else:
+            root.addLayer(layer)  # last, so below the captures
     return True
 
 

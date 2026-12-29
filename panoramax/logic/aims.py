@@ -11,6 +11,7 @@ else. The text is JSON, one entry per vertex of the geometry.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 
 from qgis.core import (
     QgsGeometry,
@@ -22,6 +23,7 @@ from qgis.core import (
 )
 
 from panoramax.logic.photogrammetry import Sighting
+from panoramax.logic.position_fix import parse_time
 
 FIELD = "visees"
 VERSION = 1
@@ -38,6 +40,13 @@ def _aim(sighting: Sighting) -> dict:
     }
     if sighting.position_accuracy is not None:
         aim["precision_m"] = sighting.position_accuracy
+    if any(sighting.shift):
+        aim["decalage"] = [round(value, 3) for value in sighting.shift]
+    if sighting.time is not None:
+        taken = datetime.fromtimestamp(sighting.time, timezone.utc)
+        aim["heure"] = taken.isoformat()
+    if sighting.rtk:
+        aim["rtk"] = True
     return aim
 
 
@@ -51,6 +60,9 @@ def _sighting(aim: dict) -> Sighting:
         position_accuracy=(
             None if aim.get("precision_m") is None else float(aim["precision_m"])
         ),
+        shift=tuple(float(value) for value in aim.get("decalage") or (0.0, 0.0)),
+        time=parse_time(aim.get("heure")),
+        rtk=bool(aim.get("rtk")),
     )
 
 

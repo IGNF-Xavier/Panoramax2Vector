@@ -29,6 +29,7 @@ from panoramax.logic.photogrammetry import (
     is_below_ground,
     triangulate_many,
 )
+from panoramax.service.altimetry import AltimetryClient
 
 
 @dataclass
@@ -210,6 +211,13 @@ def _on_ground(
     profile, source = _altitudes(
         terrain, [frame.to_wgs84(step * east, step * north) for step in steps]
     )
+    if (not profile or profile[0] is None) and terrain and AltimetryClient.down():
+        return Located(
+            error=_tr(
+                "The IGN altimetry does not answer: aim from two pictures, or "
+                "choose a raster. It is asked again in a minute."
+            )
+        )
     if not profile or profile[0] is None:
         return Located(
             error=_tr(

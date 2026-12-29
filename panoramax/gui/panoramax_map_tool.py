@@ -106,6 +106,8 @@ class PanoramaxMapTool(QgsMapToolPan):
         super().__init__(canvas)
         self.iface = iface
         self.drag_start_position = None
+        #: given the next click instead of opening a picture there
+        self.pick = None
 
         # toolbelt
         self.log = PlgLogger().log
@@ -346,7 +348,11 @@ class PanoramaxMapTool(QgsMapToolPan):
         """On move mouse"""
         # pass the event to the parent class to enable panning
         super().canvasMoveEvent(event)
-        self.iface.mapCanvas().setCursor(Qt.CursorShape.ArrowCursor)
+        self.iface.mapCanvas().setCursor(
+            Qt.CursorShape.ArrowCursor
+            if self.pick is None
+            else Qt.CursorShape.CrossCursor
+        )
 
     def canvasReleaseEvent(self, event):
         """On release mouse"""
@@ -359,6 +365,11 @@ class PanoramaxMapTool(QgsMapToolPan):
             # this was a drag, not a click
             self.drag_start_position = None
             super().canvasReleaseEvent(event)
+            return
+
+        if self.pick is not None:  # a point of the map was asked for
+            self.drag_start_position = None
+            self.pick(self.toMapCoordinates(event.pos()))
             return
 
         # add waiting marker during image download

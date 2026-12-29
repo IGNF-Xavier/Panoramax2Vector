@@ -70,6 +70,27 @@ BANNER_STYLE_WARNING = (
 )
 
 
+class Paragraph(QLabel):
+    """A wrapped text kept whole: a scrolling page does not ask for its height."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWordWrap(True)
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt name
+        super().setText(text)
+        self._fit()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt name
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        # a minimum already set would be given back as the height wanted
+        self.setMinimumHeight(0)
+        self.setMinimumHeight(max(self.heightForWidth(self.width()), 0))
+
+
 class DlgDigitizing(QWidget):
     """Panel used to capture objects by triangulating two sightings.
 
@@ -93,6 +114,11 @@ class DlgDigitizing(QWidget):
     calibrationApplied = pyqtSignal()
     calibrationCancelled = pyqtSignal()
     calibrationPostponed = pyqtSignal()
+    fixRequested = pyqtSignal()
+    fixClosed = pyqtSignal()
+    fixRemoveRequested = pyqtSignal()
+    fixApplyRequested = pyqtSignal()
+    fixReferenceChanged = pyqtSignal(str)
     tabChanged = pyqtSignal(str)  # picked by the user: see TABS
     settingsChanged = pyqtSignal()
     lensChosen = pyqtSignal(str)  # key of the model, empty for none
@@ -392,6 +418,16 @@ class DlgDigitizing(QWidget):
         self.lbl_position = QLabel()
         self.lbl_position.setWordWrap(True)
         form.addRow(self.tr("Shot position"), self.lbl_position)
+        self.btn_fix = QPushButton(self.tr("Fix the position (optional)..."))
+        self.btn_fix.setToolTip(
+            self.tr(
+                "Aim at a mark of the ground and point where it really is on the "
+                "orthophoto: the shooting positions of the campaign move by the gap."
+            )
+        )
+        self.btn_fix.setVisible(False)
+        self.btn_fix.clicked.connect(lambda _=False: self.fixRequested.emit())
+        form.addRow("", self.btn_fix)
         self.btn_restore_height = QPushButton()
         self.btn_restore_height.setVisible(False)
         self.btn_restore_height.clicked.connect(self.restoreHeightRequested)
@@ -777,6 +813,60 @@ class DlgDigitizing(QWidget):
         box.addStretch(1)
         outer.addWidget(self.calibration_box)
 
+        # -- position of the campaign, fixed on landmarks
+        self.fix_box = QWidget()
+        self.fix_box.setVisible(False)
+        box = QVBoxLayout(self.fix_box)
+        box.setContentsMargins(6, 6, 6, 6)
+        title = QLabel(self.tr("Fix the position of this campaign"))
+        title.setStyleSheet("font-weight: bold; font-size: 14px;")
+        title.setWordWrap(True)
+        box.addWidget(title)
+        self.lbl_fix_step = QLabel()
+        self.lbl_fix_step.setWordWrap(True)
+        self.lbl_fix_step.setStyleSheet(BANNER_STYLE_INFO)
+        box.addWidget(self.lbl_fix_step)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(self.tr("Point on")))
+        self.cbo_fix_reference = QComboBox()
+        self.cbo_fix_reference.setToolTip(
+            self.tr(
+                "Any layer of the project: your own PCRS or orthophotograph, "
+                "added through QGIS with your own access rights. A click on a "
+                "vector layer snaps to its vertices."
+            )
+        )
+        self.cbo_fix_reference.activated.connect(
+            lambda _: self.fixReferenceChanged.emit(
+                self.cbo_fix_reference.currentData() or ""
+            )
+        )
+        row.addWidget(self.cbo_fix_reference, 1)
+        box.addLayout(row)
+        self.lbl_fix_result = Paragraph()
+        box.addWidget(self.lbl_fix_result)
+        self.btn_fix_calibrate = QPushButton(self.tr("Calibrate the camera height"))
+        self.btn_fix_calibrate.clicked.connect(
+            lambda _=False: self.calibrateRequested.emit()
+        )
+        box.addWidget(self.btn_fix_calibrate)
+        self.btn_fix_apply = QPushButton()
+        self.btn_fix_apply.clicked.connect(lambda _=False: self.fixApplyRequested.emit())
+        box.addWidget(self.btn_fix_apply)
+        row = QHBoxLayout()
+        self.btn_fix_done = QPushButton(self.tr("Done"))
+        self.btn_fix_done.setStyleSheet(PRIMARY_STYLE)
+        self.btn_fix_done.clicked.connect(lambda _=False: self.fixClosed.emit())
+        self.btn_fix_remove = QPushButton(self.tr("Remove the fix"))
+        self.btn_fix_remove.clicked.connect(
+            lambda _=False: self.fixRemoveRequested.emit()
+        )
+        row.addWidget(self.btn_fix_done, 2)
+        row.addWidget(self.btn_fix_remove, 1)
+        box.addLayout(row)
+        box.addStretch(1)
+        outer.addWidget(self.fix_box)
+
         # -- wiring
         self.btn_save.clicked.connect(self.saveFormRequested)
         self.btn_back.clicked.connect(self.closeFormRequested)
@@ -1092,6 +1182,50 @@ class DlgDigitizing(QWidget):
         self.lbl_measures.setText(measures)
         self.btn_apply_height.setEnabled(can_apply)
         self.btn_add_object.setEnabled(can_add)
+
+    def offer_fix(self, offered: bool) -> None:
+        self.btn_fix.setVisible(offered)
+
+    def show_fix(
+        self,
+        step: str,
+        result: str,
+        movable: int,
+        removable: bool,
+        calibrate: bool = False,
+        references: tuple = (),
+        reference: str = "",
+    ) -> None:
+        """The step of a position fix, in place of the capture."""
+        self.show_tab("capture")
+        self.capture_box.setVisible(False)
+        self.fix_box.setVisible(True)
+        self.lbl_fix_step.setText(step)
+        self.lbl_fix_result.setText(result)
+        self.lbl_fix_result.setVisible(bool(result))
+        self.btn_fix_apply.setVisible(movable > 0)
+        self.btn_fix_apply.setText(
+            (
+                self.tr("Move the objects already captured ({0})")
+                if removable
+                # no landmark left: they go back where the pictures put them
+                else self.tr("Put the objects back where they were ({0})")
+            ).format(movable)
+        )
+        self.btn_fix_remove.setVisible(removable)
+        self.btn_fix_calibrate.setVisible(calibrate)
+        self.cbo_fix_reference.clear()
+        for name, key in references:
+            self.cbo_fix_reference.addItem(name, key)
+        self.cbo_fix_reference.setCurrentIndex(
+            self.cbo_fix_reference.findData(reference)
+        )
+
+    def hide_fix(self) -> None:
+        self.fix_box.setVisible(False)
+        self.capture_box.setVisible(
+            self.form_box.isHidden() and self.calibration_box.isHidden()
+        )
 
     def hide_calibration(self) -> None:
         self.calibration_box.setVisible(False)

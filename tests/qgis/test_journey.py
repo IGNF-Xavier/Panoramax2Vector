@@ -3,11 +3,13 @@
 import json
 import math
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
+from qgis.PyQt.QtWidgets import QApplication
 from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
@@ -111,6 +113,14 @@ class TestJourney(unittest.TestCase):
         self.controller.set_enabled(True)
         self.addCleanup(QgsProject.instance().removeAllMapLayers)
         self.addCleanup(self.controller.cleanup)
+
+    def wait(self) -> None:
+        """Let what runs in the background finish."""
+        end = time.monotonic() + 60
+        while self.controller.busy and time.monotonic() < end:
+            QApplication.processEvents()
+            time.sleep(0.01)
+        self.assertFalse(self.controller.busy)
 
     def memory_layer(self, kind: str) -> QgsVectorLayer:
         layer = QgsVectorLayer(f"{kind}?crs=EPSG:2154", kind, "memory")
@@ -282,6 +292,8 @@ class TestJourney(unittest.TestCase):
         self.assertIn("pic=one", feature["url_photo"])
         self.assertIn("two", feature["source"])
         self.assertGreater(feature["precision_m"], 0)
+        self.wait()  # the address comes after the object
+        feature = next(layer.getFeatures())
         self.assertEqual(feature["adresse"], "6 Rue Cart")
         self.assertEqual(feature["code_insee"], "94067")
 

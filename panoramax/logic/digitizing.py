@@ -152,6 +152,10 @@ class DigitizingSession(QObject):
 
     # -- computation -------------------------------------------------------
 
+    def locate(self, sightings: list):
+        """Where these aims put a point, without touching the object."""
+        return self._solve(sightings)
+
     def _solve(self, sightings: list):
         return self.solver(
             sightings,
