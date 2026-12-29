@@ -10,7 +10,7 @@ Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panor
 
 <sub>Photos : Panoramax, tdelmas, licence etalab-2.0. Orthophoto : IGN.</sub>
 
-> ⚠️ **Prototype expérimental.** La précision absolue est limitée par le GNSS des images et le cap doit souvent être calé à la main. Lisez les [limites connues](#limites-connues) avant d'exploiter les résultats. Retours et corrections bienvenus dans les [tickets](https://github.com/IGNF-Xavier/qgis_panoramax/issues).
+> ⚠️ **Prototype expérimental.** La précision absolue est limitée par le GNSS des images (un [recalage](#recaler-la-position-facultatif) peut la réduire) et le cap doit souvent être calé à la main. Lisez les [limites connues](#limites-connues) avant d'exploiter les résultats. Retours et corrections bienvenus dans les [tickets](https://github.com/IGNF-Xavier/qgis_panoramax/issues).
 
 ## Installation
 
@@ -84,6 +84,22 @@ Chaque objet porte son code de `campagne` et la hauteur utilisée ; le GeoPackag
 
 > L'altitude IGN et l'adresse envoient les positions à `data.geopf.fr` (hors de France, l'adresse vient de `nominatim.openstreetmap.org`). Décochez **Altitude du terrain IGN** et **Adresse et commune** pour l'éviter.
 
+## Recaler la position (facultatif)
+
+La position d'une photo est souvent fausse de plusieurs mètres. Si une marque au sol visible dans la photo se retrouve sur une référence précise, l'écart se mesure et se corrige, **avant ou après** la saisie.
+
+1. Sous la photo, **Recaler la position (facultatif)…** porte sur la campagne affichée.
+2. **Visez le repère** dans la photo (bout de bande piétonne, plaque d'égout), de préférence proche.
+3. **Cliquez sa vraie place** sur la carte : orthophoto très haute résolution de l'IGN, BD ORTHO, ou **votre propre couche** (PCRS, orthophoto, levé ; le clic s'accroche aux sommets d'un vecteur).
+4. Au besoin, posez d'autres repères : chacun vaut à moins de 200 m et 10 min, et à partir de trois endroits l'extension les contrôle les uns par les autres.
+5. **Déplacer les objets déjà saisis** : une seule modification, annulable. Les champs `recalage` et `recalage_m` le disent.
+
+![Deux potelets saisis depuis les photos, avant le recalage dans le couloir de bus, après au bord du trottoir](docs/img/recalage.jpg)
+
+<sub>Montreuil, trois repères : recalage de 5,3 m, contrôle croisé de 1,3 m en médiane. Photos : Panoramax, nassigny, licence etalab-2.0. Orthophoto : IGN.</sub>
+
+Le recalage déplace les prises de vue sans les faire tourner : [calez le cap](#caler-le-cap) d'abord. [Tutoriel illustré et vidéo](https://ignf-xavier.github.io/qgis_panoramax/recalage.html).
+
 ## Couches prêtes à l'emploi
 
 L'onglet **Relevé** vient de lui-même quand rien ne peut recevoir d'objet. Cocher un modèle écrit ses couches dans un GeoPackage (`releve.gpkg` par défaut), avec leurs listes de choix, symboles et formulaires :
@@ -121,6 +137,10 @@ Disponibles dans la boîte à outils, groupe **Panoramax**, et utilisables dans 
 | `panoramax:import_lens` | Ajouter un [modèle d'objectif](https://ignf-xavier.github.io/qgis_panoramax/methodes.html#objectif) (`cameras.json` d'OpenSfM). |
 | `panoramax:calibrate_camera_height` | Calculer la hauteur de caméra à partir d'une dimension connue : largeur au sol ou hauteur d'un objet. |
 | `panoramax:register_campaign` | Enregistrer une campagne de photos dans un GeoPackage. |
+| `panoramax:apply_position_fix` | Déplacer les objets selon le recalage de leur campagne. |
+| `panoramax:check_position_fix` | Contrôler un recalage, repère par repère. |
+| `panoramax:compare_positions` | Mesurer les écarts entre des objets et des points de référence. |
+| `panoramax:terrain_altitude` | Ajouter l'altitude IGN à des points. |
 
 La saisie lance ces mêmes traitements.
 
@@ -153,6 +173,7 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 ## Limites connues
 
 - **Précision absolue** : celle du GNSS des images, souvent 3 à 5 m. Les formes et dimensions sont bien meilleures, à quelques décimètres.
+- **Recalage** : une translation mesurée en quelques points ; elle ne corrige pas un cap faux, dépend de la précision de la référence, et les objets déplacés gardent leur ancienne adresse.
 - **Photos autour** : la recherche des autres prises de vue porte sur 25 m.
 - **Cap** : une caméra portée sur un casque, un sac ou un guidon pivote d'une image à l'autre ; aucune correction fixe ne convient. Multipliez les visées.
 - **Deux visées se croisent toujours** : l'extension avertit quand leurs hauteurs divergent, mais pas toujours ; la troisième reste le vrai contrôle.
@@ -183,7 +204,7 @@ Lancer les tests avec le Python de QGIS :
 Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
 ```powershell
-qgis-plugin-ci package 1.5.0-exp
+qgis-plugin-ci package 1.6.0-exp
 ```
 
 ## Ressources utilisées
@@ -196,7 +217,9 @@ qgis-plugin-ci package 1.5.0-exp
 | [Service de calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) (Géoplateforme) | Interrogation de ces deux modèles. |
 | [Géocodage inversé](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/), BAN-PLUS et Parcellaire Express (Géoplateforme) | Adresse, code postal, code INSEE, commune. |
 | [Nominatim](https://nominatim.org) et les données © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) | Adresse hors de France. |
-| [BD ORTHO](https://geoservices.ign.fr/bdortho) (IGN) | Fond de carte proposé à la prise en main. |
+| [BD ORTHO](https://geoservices.ign.fr/bdortho) (IGN) | Fond de carte proposé à la prise en main, référence du recalage. |
+| Orthophotographies à très haute résolution (IGN, Géoplateforme) | Référence du recalage, jusqu'à 5 cm là où elles ont été levées. |
+| [PCRS](https://cartes.gouv.fr) diffusé par la Géoplateforme | Référence du recalage, là où il est ouvert. |
 | [Lensfun](https://lensfun.github.io), base d'objectifs ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) | Modèles d'objectif de six caméras. |
 | [Standard PCRS 2.0](https://github.com/cnigfr/PCRS) (CNIG) | Modèle PCRS et couches « affleurants » et « murs » du mobilier urbain. |
 | [Standard CNIG Accessibilité du cheminement en voirie](https://cnig.gouv.fr), v2021-10 rév. 2025-03 | Obstacles, passages piétons, stationnement, liste des états. |

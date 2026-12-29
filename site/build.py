@@ -22,6 +22,7 @@ MENU = [
             ("fiche.html", "5. Fiche, photos et adresse"),
             ("hauteur.html", "6. Hauteur d'un objet"),
             ("parcourir.html", "7. Rues et campagnes"),
+            ("recalage.html", "8. Recaler la position"),
             ("precision.html", "Réussir ses visées"),
         ],
     ),
@@ -115,12 +116,14 @@ l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté d
 <a href="fiche.html"><strong>5. Fiche et photos</strong><span>Adresse remplie seule ; les photos visées, datées et cliquables.</span></a>
 <a href="hauteur.html"><strong>6. Hauteur d'un objet</strong><span>Un clic au sommet.</span></a>
 <a href="parcourir.html"><strong>7. Rues et campagnes</strong><span>Changer de date, continuer dans une autre rue.</span></a>
+<a href="recalage.html"><strong>8. Recaler la position</strong><span>Facultatif : un repère au sol corrige le décalage du GNSS.</span></a>
 <a href="essai-terrain.html"><strong>Test sur le terrain</strong><span>15 objets mesurés au mètre : 2 cm d'écart médian.</span></a>
 <a href="methodes.html"><strong>Méthodes</strong><span>Calcul, budget d'erreur, champs et traitements.</span></a>
 <a href="limites.html"><strong>Limites connues</strong><span>Ce qui coince, et comment le contourner.</span></a>
 </div>
 <blockquote><p><strong>Prototype expérimental.</strong> La précision absolue est limitée par le GNSS des photos,
-souvent 3 à 5 m. Lisez <a href="precision.html">Réussir ses visées</a> avant d'exploiter les résultats.</p></blockquote>
+souvent 3 à 5 m, qu'un <a href="recalage.html">recalage sur un repère au sol</a> peut réduire.
+Lisez <a href="precision.html">Réussir ses visées</a> avant d'exploiter les résultats.</p></blockquote>
 <p>Version dérivée de <a href="https://gitlab.com/panoramax/clients/qgis-plugin">l'extension Panoramax officielle</a>,
 à laquelle elle ajoute la saisie d'objets. Licence GPLv3 ou ultérieure.</p>
 """,
@@ -511,6 +514,60 @@ champs, valeurs de listes. Une nouvelle version d'un standard se traite ainsi, s
 """.replace("{REPO}", REPO),
 )
 
+PAGES["recalage.html"] = (
+    "Tutoriel 8 : recaler la position",
+    video("recalage", "Recaler la position d'une campagne, sous-titré.") + """
+<p>La position d'une photo vient du GNSS de l'appareil : elle est souvent fausse de plusieurs mètres, et tous les objets
+saisis depuis cette photo le sont avec elle. Si l'on voit dans la photo une marque au sol que l'on retrouve sur une
+orthophoto ou un plan précis, l'écart entre les deux se mesure et se corrige.</p>
+<blockquote><p><strong>Rien n'est obligatoire.</strong> La saisie fonctionne sans recalage, et le recalage peut se faire
+<strong>après coup</strong> : les objets déjà saisis le suivent.</p></blockquote>
+<h2 id="lancer">1. Lancer le recalage</h2>
+<p>Sous la photo affichée, la ligne <strong>Position du cliché</strong> dit ce que vaut la position publiée. Le bouton
+<strong>Recaler la position (facultatif)…</strong> porte sur la <a href="camera.html#conserve">campagne</a> de cette
+photo.</p>
+""" + figure("recalage-bouton", "Le bouton de recalage, sous la position du cliché.") + """
+<h2 id="viser">2. Viser un repère au sol</h2>
+<p>Dans la photo, visez une marque nette et proche : bout d'une bande de passage piéton, plaque d'égout, angle d'un
+marquage. La viser aussi dans l'autre vue croise les deux visées et rend le point plus sûr.</p>
+<p><strong>Pointer sur</strong> choisit la donnée qui fait foi :</p>
+""" + table(["Référence", "Remarque"], [
+        ["Orthophoto très haute résolution (IGN)", "Jusqu'à 5 cm là où elle a été levée ; proposée d'office"],
+        ["BD ORTHO (IGN)", "Partout en France, moins fine"],
+        ["Une couche de votre projet", "Votre PCRS, votre orthophoto ou un levé, avec vos droits d'accès dans QGIS ; sur une couche vecteur, le clic s'accroche au sommet le plus proche"],
+        ["PCRS public de la Géoplateforme", "Là où il est diffusé seulement"],
+    ]) + figure("recalage-viser", "Étape 1 sur 2 : viser le repère dans la photo, l'orthophoto en référence.") + """
+<h2 id="pointer">3. Cliquer sa vraie place sur la carte</h2>
+<p>La croix orange montre où les photos situent le repère. Cliquez sur la carte là où il est réellement : l'écart
+devient le recalage. Un point à plus de 30 m de la croix est refusé : ce n'est pas la même marque.</p>
+""" + figure("recalage-pointer", "Étape 2 sur 2 : la croix orange est la position calculée depuis la photo.") + """
+<h2 id="plusieurs">4. Poser plusieurs repères</h2>
+<p>L'erreur du GNSS dérive avec le temps : un repère ne vaut qu'à moins de <strong>200 m et 10 min</strong> de sa photo,
+et entre deux repères le décalage passe de l'un à l'autre au fil des heures de prise de vue. Avec des repères à
+<strong>trois endroits</strong>, chacun est retrouvé à partir des autres : c'est l'ordre de grandeur de ce qui reste.</p>
+""" + figure("recalage-controle", "Trois repères, leur contrôle croisé, et deux potelets saisis avant le recalage, encore dans le couloir de bus.") + """
+<p><strong>Sur cet exemple</strong> (boulevard Rouget de Lisle à Montreuil, trois marques au sol sur environ 180 m) :
+recalage de 5,3 m (+2,6 m vers l'est, +4,6 m vers le nord), contrôle croisé de 1,3 m en médiane et 1,7 m au pire.</p>
+<h2 id="appliquer">5. Déplacer les objets déjà saisis</h2>
+<p><strong>Déplacer les objets déjà saisis</strong> recalcule leur position, en une seule modification : enregistrez-la,
+ou annulez-la. Chaque objet dit ensuite ce qui lui a été fait, dans les champs <code>recalage</code>
+(<em>non recalé</em>, <em>recalé</em>, <em>recalé en partie</em>, <em>RTK</em>) et <code>recalage_m</code>.
+<strong>Supprimer le recalage</strong>, puis <strong>Remettre les objets à leur place d'avant</strong>, revient en arrière.
+Les objets saisis ensuite sont recalés d'emblée.</p>
+""" + figure("recalage-apres", "Après : les deux potelets sont au bord du trottoir.") + """
+<h2 id="conseils">Conseils</h2>
+<ul>
+<li><a href="camera.html">Étalonnez la hauteur de caméra</a> d'abord, ou croisez deux visées sur le repère.</li>
+<li><a href="precision.html#cap">Calez le cap</a> d'abord : le recalage déplace les prises de vue, il ne les fait pas tourner.</li>
+<li>Posez des repères au début, au milieu et à la fin de la rue relevée.</li>
+<li>L'adresse n'est pas recalculée par le déplacement : pour la mettre à jour, lancez
+<a href="methodes.html#geocode">panoramax:geocode</a> avec <code>OVERWRITE</code>.</li>
+</ul>
+<p>Le calcul est détaillé dans les <a href="methodes.html#recalage">méthodes</a>, ses limites dans les
+<a href="limites.html#position">limites connues</a>.</p>
+""",
+)
+
 PAGES["precision.html"] = (
     "Réussir ses visées",
     """
@@ -581,6 +638,7 @@ PAGES["methodes.html"] = (
 <li>La position vient de l'<a href="#intersection">intersection de plusieurs directions</a>, ou de la rencontre
 d'<a href="#sol">une direction avec le terrain</a>.</li>
 <li>La <a href="#hauteur">hauteur</a> vient d'une visée au sommet.</li>
+<li>Facultatif : un <a href="#recalage">recalage</a> corrige les positions de prise de vue.</li>
 </ol>
 <p>La visée unique dépend de la <a href="#etalonnage">hauteur de la caméra</a>, qui s'étalonne sur une dimension connue.</p>
 <p>Il s'agit d'intersection de directions à partir de centres de prise de vue et d'orientations <em>publiés</em> : pas
@@ -707,6 +765,26 @@ Alors d = 1,00 / (tan(−9,9°) − tan(−23,0°)) = 4,0 m et H = 4,0 × tan(23
 profondeur à 4 m, sous 2,3°. D'où la consigne : zoomer, prendre proche, multiplier les mesures.</p>
 <p>Plusieurs mesures, des deux sortes : la <strong>médiane</strong> est retenue et la demi-étendue donne la dispersion ;
 au-delà de 8 % de H, l'extension signale le désaccord.</p>
+<h2 id="recalage">Recalage de la position</h2>
+<p>Un repère donne un décalage en mètres : sa place pointée sur la référence, moins sa place calculée depuis la position
+<em>publiée</em> (une visée avec le terrain, ou deux visées croisées). Ce décalage est ajouté aux positions de prise de
+vue ; cap et inclinaison ne changent pas.</p>
+<pre><code>Δ = P_référence - P_calculée          (est, nord)
+S_recalée = S_publiée + Δ(heure)</code></pre>
+""" + table(["Situation de la photo", "Décalage appliqué"], [
+        ["Entre deux repères (à moins de 10 min)", "Interpolation linéaire selon l'heure de prise de vue ; les repères d'un même arrêt (10 s, 30 m) sont moyennés"],
+        ["D'un seul côté des repères", "Celui du repère le plus proche dans le temps"],
+        ["Sans heure de prise de vue", "Moyenne pondérée par l'inverse du carré de la distance"],
+        ["Aucun repère à moins de 200 m et 10 min", "Aucun : la position publiée est gardée"],
+        ["Position RTK fixée", "Aucun"],
+    ]) + """
+<p><strong>Contrôle croisé.</strong> À partir de trois endroits, chacun est retiré à son tour, son décalage prédit par
+les autres, et l'écart avec sa mesure donne la médiane et le maximum affichés. C'est une indication, pas une précision
+garantie : la <code>precision_m</code> des objets reste celle annoncée avec les photos.</p>
+<p>Les repères sont gardés dans la table <code>campagnes_photos</code> (<code>recalage_reperes</code>,
+<code>recalage_reference</code>, <code>decalage_est_m</code>, <code>decalage_nord_m</code>,
+<code>recalage_mesures</code>), et chaque visée déplacée garde son <code>decalage</code> : le recalage peut être refait
+ou retiré sans cumul.</p>
 <h2 id="adresse">Adresse</h2>
 <ol>
 <li>Les parcelles cadastrales à moins de 20 m de l'objet, de la plus proche à la plus lointaine (trois au plus).</li>
@@ -770,13 +848,14 @@ du projet, ou dans <code>Documents/Panoramax</code> si le projet n'est pas enreg
         ["<code>photos_sources</code>", "<a href='fiche.html#photos'>Toutes les photos visées</a> : adresse, date et heure, direction, en JSON"],
         ["<code>campagne</code>, <code>hauteur_camera_m</code>", "<a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée"],
         ["<code>objectif</code>", "Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence"],
+        ["<code>recalage</code>, <code>recalage_m</code>", "Ce que le <a href='#recalage'>recalage</a> a fait à l'objet, et de combien"],
         ["<code>visees</code>", "<a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON"],
         ["PCRS : <code>precisionPlanimetrique</code>", "Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)"],
         ["PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code>", "Valeurs par défaut de la couche, date de la photo, UUID"],
     ]) + """
 <p>Ces champs sont aussi alimentés dans vos couches lorsqu'ils y existent sous le même nom. Une couche d'un GeoPackage
-créé avec une version précédente reçoit les champs <code>objectif</code>, <code>visees</code> et
-<code>photos_sources</code> à la première saisie.</p>
+créé avec une version précédente reçoit les champs <code>objectif</code>, <code>visees</code>,
+<code>photos_sources</code>, <code>recalage</code> et <code>recalage_m</code> à la première saisie.</p>
 <h2 id="visees">Les visées conservées</h2>
 <p>Le champ <code>visees</code> garde, pour chaque sommet de la géométrie, les visées et le sommet mesuré : photo, position
 de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de caméra, la correction de cap et l'objectif.</p>
@@ -789,10 +868,14 @@ de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de camér
         ["API Panoramax (STAC)", "Photos, position, cap, inclinaison, champ de vue"],
         ["<code>data.geopf.fr/altimetrie</code>", "Terrain : <code>ign_lidar_hd_mnt_mono_wld</code>, puis <code>ign_rge_alti_wld</code> là où le LiDAR HD manque"],
         ["<code>data.geopf.fr/wfs/ows</code>", "Adresse : parcelles <code>PARCELLAIRE_EXPRESS</code>, liens <code>BAN-PLUS:lien_adresse_parcelle</code>, adresses <code>BAN.DATA.GOUV:ban</code>"],
+        ["<code>data.geopf.fr/wmts</code>, <code>data.geopf.fr/wms-r/wms</code>", "Orthophoto très haute résolution, BD ORTHO et PCRS public, comme références du recalage"],
         ["<code>data.geopf.fr/geocodage/reverse</code>", "Index <code>address</code>, puis <code>parcel</code>, quand aucune parcelle adressée n'est trouvée"],
         ["<code>nominatim.openstreetmap.org</code>", "Hors de France. Une requête par seconde au plus ; données © les contributeurs d'OpenStreetMap, licence ODbL"],
     ]) + """
 <p>Un raster d'altitude du projet peut remplacer les modèles IGN. Hors de France, choisissez-en un ou travaillez avec deux visées.</p>
+<p>Altitude et adresse sont lues en arrière-plan. Quand un service de la Géoplateforme ne répond pas, l'extension le
+dit, le laisse de côté une minute et la saisie continue : deux visées se passent du terrain, l'adresse se complète
+ensuite.</p>
 <h2 id="traitements">Traitements Processing</h2>
 <p>La saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
 """ + figure("traitement-visees", "Positionner des objets à partir de visées.") + """
@@ -848,6 +931,23 @@ Sorties <code>CAMERA_HEIGHT</code>, <code>SPREAD</code>, <code>MEASURES</code>.<
 <h3 id="register">panoramax:register_campaign</h3>
 <p>Ajoute ou met à jour la ligne d'une campagne dans la table <code>campagnes_photos</code> d'un GeoPackage
 (<code>DATABASE</code>, <code>CAMPAIGN</code>, puis les valeurs à écrire).</p>
+<h3 id="fix">panoramax:apply_position_fix</h3>
+<p>Déplace les objets selon le recalage de leur campagne, à partir des champs <code>campagne</code> et
+<code>visees</code>. La couche en entrée n'est pas modifiée ; relancer le traitement sur son résultat ne change rien.</p>
+<pre><code>processing.run("panoramax:apply_position_fix", {
+    "INPUT": "saisie.gpkg|layername=mobilier",
+    "CAMPAIGNS": "saisie.gpkg",   # la table des campagnes et ses repères
+    "OUTPUT": "TEMPORARY_OUTPUT",
+})</code></pre>
+<h3 id="check">panoramax:check_position_fix</h3>
+<p>Le contrôle croisé d'une campagne (<code>CAMPAIGNS</code> et <code>CAMPAIGN</code>) : un point par endroit mesuré, et
+les sorties <code>STOPS</code>, <code>CHECKED</code>, <code>MEDIAN</code>, <code>MAX</code>.</p>
+<h3 id="compare">panoramax:compare_positions</h3>
+<p>Compare des objets à des points de référence (un levé, des points pris sur le PCRS) : un trait par paire, l'écart
+médian, le plus grand, le décalage commun et la dispersion qui reste une fois celui-ci retiré. Les paires se font par
+un champ commun (<code>FIELD</code>) ou au plus près (<code>REACH</code>).</p>
+<h3 id="terrain">panoramax:terrain_altitude</h3>
+<p>Ajoute à des points leur altitude IGN et le modèle qui l'a donnée.</p>
 <h2 id="format">Format d'un modèle</h2>
 <pre><code>{
   "name": "Mon inventaire",
@@ -886,7 +986,12 @@ PAGES["limites.html"] = (
 <h2 id="position">Position et orientation</h2>
 """ + table(["Limite", "Effet", "Contournement"], [
         ["Précision absolue : celle du GNSS des photos, souvent 3 à 5 m", "L'objet est décalé sur la carte ; ses dimensions restent bien meilleures",
-         "Regarder la ligne <strong>Position du cliché</strong> et préférer des photos levées en RTK ; sinon déplacer le point sur la BD ORTHO avec l'outil sommet de QGIS"],
+         "<a href='recalage.html'>Recaler la position</a> sur un repère au sol ; préférer des photos levées en RTK"],
+        ["Recalage : une translation, mesurée en quelques points", "Elle ne corrige ni un cap faux, ni les écarts entre deux repères ; une erreur de visée ou de pointé du repère se reporte sur tous les objets",
+         "Caler le cap avant, poser au moins trois repères et lire le contrôle croisé"],
+        ["Recalage : la référence a sa propre précision et sa propre date", "Une orthophoto n'est pas un plan topographique ; un marquage a pu être refait",
+         "Pointer sur un PCRS quand vous en avez un, et choisir des marques stables"],
+        ["Objets déplacés par le recalage", "Leur adresse reste celle de l'ancienne position", "Lancer <code>panoramax:geocode</code> avec <code>OVERWRITE</code>"],
         ["Cap publié : celui du véhicule, pas toujours celui de l'image", "Le rayon passe toujours du même côté de l'objet",
          "Régler <strong>Correction d'azimut</strong> sur un objet visible sur la carte, avant de commencer une série"],
         ["Caméra sur casque, sac ou guidon", "Le cap change d'une photo à l'autre", "Choisir une séquence prise depuis un véhicule"],
@@ -957,7 +1062,7 @@ PAGES["developpement.html"] = (
 <p>Les messages sont en anglais dans le code ; <code>panoramax_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.5.0-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.6.0-exp</code></pre>
 <p>Retours et corrections : <a href="{REPO}/issues">tickets</a>. Code : <a href="{REPO}">dépôt</a>.</p>
 """.replace("{REPO}", REPO),
 )
