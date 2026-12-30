@@ -12,17 +12,23 @@ SHARED = (
     "calibration_tags",
     "height_calibration",
     "lens_math",
+    "route",
     "shift_math",
     "tilt",
 )
-#: run in another interpreter: QGIS, Qt and the plugin cannot be imported there
+#: run in another interpreter: QGIS, Qt and the plugin cannot be imported there.
+#: The files are loaded in a package of their own, where they find each other.
 LOAD = """
-import importlib.util, sys
+import importlib.util, pathlib, sys, types
 for name in ("qgis", "PyQt5", "PyQt6", "panoramax2vector"):
     sys.modules[name] = None
-spec = importlib.util.spec_from_file_location("shared", sys.argv[1])
+path = pathlib.Path(sys.argv[1])
+package = types.ModuleType("shared")
+package.__path__ = [str(path.parent)]
+sys.modules["shared"] = package
+spec = importlib.util.spec_from_file_location("shared." + path.stem, path)
 module = importlib.util.module_from_spec(spec)
-sys.modules["shared"] = module
+sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 """
 

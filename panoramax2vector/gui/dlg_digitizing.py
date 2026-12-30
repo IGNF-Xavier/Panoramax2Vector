@@ -49,10 +49,11 @@ from panoramax2vector.gui.style import (
     localised,
 )
 from panoramax2vector.gui.wdg_actions import ActionBar
-from panoramax2vector.gui.wdg_campaign import CampaignPage
+from panoramax2vector.gui.wdg_campaign import FIX, KNOWN, CampaignPage
 from panoramax2vector.gui.wdg_kinds import KindChooser
 from panoramax2vector.gui.wdg_models import ModelsPage
 from panoramax2vector.gui.wdg_objects import ObjectsPage
+from panoramax2vector.gui.wdg_route import RoutePanel
 from panoramax2vector.gui.wdg_points import PointsList
 from panoramax2vector.gui.wdg_settings import SettingsPage
 from panoramax2vector.gui.wdg_survey import SurveyPage
@@ -976,6 +977,8 @@ class DlgDigitizing(QWidget):
         box.addLayout(row)
         self.lbl_fix_result = Paragraph()
         box.addWidget(self.lbl_fix_result)
+        self.route = RoutePanel()
+        box.addWidget(self.route)
         self.btn_fix_calibrate = QPushButton(self.tr("Calibrate the camera height"))
         self.btn_fix_calibrate.clicked.connect(
             lambda _=False: self.calibrateRequested.emit()
@@ -997,8 +1000,7 @@ class DlgDigitizing(QWidget):
         row.addWidget(self.btn_fix_done, 2)
         row.addWidget(self.btn_fix_remove, 1)
         box.addLayout(row)
-        box.addStretch(1)
-        outer.addWidget(self.fix_box)
+        self.campaign.fix_layout.addWidget(self.fix_box)
 
         # -- wiring
         self.btn_save.clicked.connect(self.saveFormRequested)
@@ -1413,9 +1415,10 @@ class DlgDigitizing(QWidget):
         references: tuple = (),
         reference: str = "",
     ) -> None:
-        """The step of a position fix, in place of the capture."""
-        self.show_tab("capture")
-        self.capture_box.setVisible(False)
+        """The step of a position fix, in its part of the campaign tab."""
+        self.show_tab("campaign")
+        self.campaign.set_part(FIX)
+        self.campaign.fix_idle.setVisible(False)
         self.fix_box.setVisible(True)
         self.show_buttons()
         self.lbl_fix_step.setText(localised(step))
@@ -1441,9 +1444,9 @@ class DlgDigitizing(QWidget):
 
     def hide_fix(self) -> None:
         self.fix_box.setVisible(False)
-        self.capture_box.setVisible(
-            self.form_box.isHidden() and self.calibration_box.isHidden()
-        )
+        self.campaign.fix_idle.setVisible(True)
+        if self.campaign.part() == FIX:
+            self.campaign.set_part(KNOWN)
         self.show_buttons()
 
     def hide_calibration(self) -> None:

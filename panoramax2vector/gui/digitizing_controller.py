@@ -1529,6 +1529,7 @@ class DigitizingController(QObject):
         self.refresh_camera_height()
         self.refresh_calibration_status()
         self.update_pair()
+        self.fix.picture_shown()
         self.refresh_overlay()
         self.turn_to_work(self.viewer.pano_widget, self.current_picture)
         self.turn_to_work(self.second_view.pano_widget, self.second_view.picture)

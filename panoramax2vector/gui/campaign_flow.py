@@ -15,7 +15,7 @@ import tempfile
 
 from qgis.PyQt.QtCore import QCoreApplication, QObject
 
-from panoramax2vector.gui.wdg_campaign import KNOWN, STRETCHES
+from panoramax2vector.gui.wdg_campaign import CAMERA, FIX, STRETCHES
 from panoramax2vector.logic import measured_tilt, position_fix
 from panoramax2vector.logic.aimed_pixel import model_of
 from panoramax2vector.logic.calibration import context_from_picture
@@ -72,6 +72,7 @@ class CampaignFlow(QObject):
         page = self.page
         page.captureRequested.connect(lambda: controller.panel.go_to("capture"))
         page.fixRequested.connect(controller.panel.fixRequested)
+        page.fixStartRequested.connect(controller.panel.fixRequested)
         page.partChanged.connect(self._on_part)
         page.measureToggled.connect(self.measure)
         page.tiltTyped.connect(self.type_tilt)
@@ -664,9 +665,21 @@ class CampaignFlow(QObject):
     # -- leaving -----------------------------------------------------------------
 
     def _on_part(self, part: str) -> None:
-        if part == KNOWN:
+        """A part of the tab picked: what another was doing stops."""
+        if part != CAMERA:
             self.stop()
+        if part == FIX:
+            self._start_fix()
+        else:
+            self.c.fix.stop()
 
     def _on_tab(self, name: str) -> None:
         if name != "campaign":
             self.stop()
+            self.c.fix.stop()
+        elif self.page.part() == FIX:
+            self._start_fix()
+
+    def _start_fix(self) -> None:
+        if not self.c.fix.active:
+            self.c.fix.start()

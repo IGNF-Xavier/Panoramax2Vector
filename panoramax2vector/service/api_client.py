@@ -17,6 +17,18 @@ from panoramax2vector.model.picture import Picture
 from panoramax2vector.model.sequence import Sequence
 from panoramax2vector.toolbelt.log_handler import PlgLogger
 
+#: pictures of a sequence asked at once, and pages read at most
+ITEMS_PER_PAGE = 1000
+MAX_PAGES = 100
+
+
+def _in_sequence(pictures) -> list:
+    """Pictures in the order of their sequence, as sent when they say none."""
+    found = list(pictures)
+    if all(isinstance(p.rank_in_sequence, int) for p in found):
+        found.sort(key=lambda p: p.rank_in_sequence)
+    return found
+
 
 class Candidates(list):
     """(picture_id, position) pairs, with the campaign of each picture."""
@@ -348,6 +360,58 @@ class ApiClient:
             callback(sequence)
 
         self._request(f"{self.base_url}/api/collections/{sequence_id}", done)
+
+    def request_items(self, sequence_id: str, callback) -> None:
+        """All the pictures of a sequence, page after page, without blocking.
+
+        :param callback: called with a list of :class:`Picture` in the order of
+            the sequence, or with ``None`` when a page could not be had: part of
+            a route would pass for all of it
+        """
+        url = (
+            f"{self.base_url}/api/collections/{sequence_id}/items"
+            f"?limit={ITEMS_PER_PAGE}"
+        )
+        self._request_page(url, {}, 1, callback)
+
+    def _request_page(self, url: str, found: dict, page: int, callback) -> None:
+        def answered(reply) -> None:
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                callback(None)
+                return
+            try:
+                content = json.loads(bytes(reply.readAll()))
+                items = content["features"]
+                following = next(
+                    (
+                        link["href"]
+                        for link in content.get("links") or []
+                        if link.get("rel") == "next"
+                    ),
+                    "",
+                )
+            except (TypeError, ValueError, KeyError, AttributeError):
+                callback(None)
+                return
+            for item in items:
+                try:
+                    picture = Picture(item)
+                except (TypeError, ValueError, KeyError, AttributeError):
+                    continue  # one picture without a place cuts nothing
+                found[picture.id] = picture
+            if not following or not items:
+                callback(_in_sequence(found.values()))
+                return
+            link = reply.url().resolved(QUrl(following))
+            # only the server which was asked, or which answered for it
+            hosts = {QUrl(self.base_url).host(), reply.url().host()}
+            if page >= MAX_PAGES or link.host() not in hosts:
+                callback(None)
+                return
+            encoded = bytes(link.toEncoded()).decode()
+            self._request_page(encoded, found, page + 1, callback)
+
+        self._send(url, answered)
 
     def request_image(self, url: str, callback) -> None:
         """Fetch an image without blocking; ``None`` when it failed."""

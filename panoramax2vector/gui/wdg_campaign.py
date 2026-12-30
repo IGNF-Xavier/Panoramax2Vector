@@ -31,9 +31,9 @@ from panoramax2vector.logic.lens_entry import fields_of
 from panoramax2vector.logic.lens_math import PROJECTIONS
 from panoramax2vector.logic.tilt import MAX_TILT_DEG
 
-#: the two parts of the page
-KNOWN, CAMERA = "known", "camera"
-PARTS = (KNOWN, CAMERA)
+#: the parts of the page
+KNOWN, CAMERA, FIX = "known", "camera", "fix"
+PARTS = (KNOWN, CAMERA, FIX)
 #: the lines of what is known, in the order shown
 ITEMS = ("lens", "tilt", "height", "position")
 #: fields of stretched pictures offered, "" for pictures which are not
@@ -66,6 +66,7 @@ class CampaignPage(QWidget):
 
     captureRequested = pyqtSignal()
     fixRequested = pyqtSignal()
+    fixStartRequested = pyqtSignal()
     partChanged = pyqtSignal(str)  # see PARTS
     measureToggled = pyqtSignal(bool)
     tiltTyped = pyqtSignal(float, float)  # pitch, roll
@@ -90,6 +91,7 @@ class CampaignPage(QWidget):
         layout.addWidget(self.parts)
         self.parts.addTab(self._known_page(), self.tr("What is known"))
         self.parts.addTab(self._camera_page(), self.tr("Camera and height"))
+        self.parts.addTab(self._fix_page(), self.tr("Position fix"))
         self.parts.currentChanged.connect(
             lambda index: self.partChanged.emit(PARTS[index])
         )
@@ -153,6 +155,35 @@ class CampaignPage(QWidget):
             self.fixRequested.emit()
         else:
             self.show_part(CAMERA)
+
+    # -- position fix ------------------------------------------------------
+
+    def _fix_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 6, 0, 0)
+        #: shown while the steps are not running
+        self.fix_idle = QWidget()
+        idle = QVBoxLayout(self.fix_idle)
+        idle.setContentsMargins(0, 0, 0, 0)
+        idle.addWidget(
+            _muted(
+                self.tr(
+                    "Landmarks set here replace the fix the tags of the pictures "
+                    "carry, for the whole campaign."
+                )
+            )
+        )
+        button = QPushButton(self.tr("Set landmarks"))
+        dress(button, PRIMARY, "mIconGps")
+        button.clicked.connect(lambda _=False: self.fixStartRequested.emit())
+        idle.addWidget(button)
+        layout.addWidget(self.fix_idle)
+        #: the steps of the fix, put here by the panel
+        self.fix_layout = QVBoxLayout()
+        layout.addLayout(self.fix_layout)
+        layout.addStretch(1)
+        return page
 
     # -- camera and height -------------------------------------------------
 
@@ -317,6 +348,12 @@ class CampaignPage(QWidget):
 
     def show_part(self, name: str) -> None:
         self.parts.setCurrentIndex(PARTS.index(name))
+
+    def set_part(self, name: str) -> None:
+        """Bring a part to the front, without reporting it as a choice made."""
+        self.parts.blockSignals(True)
+        self.show_part(name)
+        self.parts.blockSignals(False)
 
     def show_campaign(self, text: str) -> None:
         """The campaign of the picture on screen, empty when there is none."""

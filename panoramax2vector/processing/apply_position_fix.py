@@ -27,6 +27,7 @@ from qgis.core import (
     QgsProcessingParameterFeatureSource,
     QgsProcessingParameterFile,
     QgsProcessingParameterString,
+    QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
@@ -114,6 +115,43 @@ def move_closed_surface(
     return result
 
 
+def edited_by_hand(feature, transform) -> bool:
+    """Whether the geometry of a feature is no longer where its aims put it.
+
+    Aims which do not keep where each vertex was cannot tell.
+
+    :param transform: from WGS84 to the coordinate system of the geometry
+    """
+    geometry = feature.geometry()
+    try:
+        content = json.loads(str(feature[aims.FIELD]))
+        kept = [QgsPointXY(*point["position"]) for point in content["points"]]
+    except (ValueError, KeyError, TypeError):
+        return False
+    found = [
+        transform.transform(
+            QgsPointXY(vertex.x(), vertex.y()),
+            QgsCoordinateTransform.TransformDirection.ReverseTransform,
+        )
+        for vertex in geometry.vertices()
+    ]
+    frame = LocalFrame(kept[0])
+    found = [frame.to_enu(point) for point in found]
+    wanted = [frame.to_enu(point) for point in kept]
+    surface = geometry.type() == QgsWkbTypes.GeometryType.PolygonGeometry
+    shape = content.get("forme")
+    if surface and shape in shapes.SHAPES and len(wanted) == 3 and len(found) == 5:
+        try:  # the corner which was not aimed at, then the ring closes
+            wanted.append(shapes.fourth_corner(*wanted, shape))
+        except ValueError:
+            return True
+    if surface:
+        wanted.append(wanted[0])
+    if len(found) != len(wanted):
+        return True
+    return any(math.dist(a, b) > EDITED_M for a, b in zip(found, wanted))
+
+
 def fixed_feature(
     feature, landmarks: list, transform, campaign: str | None = None
 ) -> QgsFeature | None:
@@ -174,6 +212,7 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
     OUTPUT = "OUTPUT"
     MOVED = "MOVED"
     WITHOUT_AIMS = "WITHOUT_AIMS"
+    EDITED = "EDITED"
 
     def tr(self, message: str) -> str:
         return QCoreApplication.translate(self.__class__.__name__, message)
@@ -192,7 +231,8 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             "Moves captured objects by the position fix measured on landmarks for "
             "their campaign, kept in the table of campaigns of a capture "
             "GeoPackage. Uses the 'campagne' and 'visees' fields. The input layer "
-            "is not changed; running it again on its result changes nothing. It "
+            "is not changed; running it again on its result changes nothing. A "
+            "geometry retouched by hand since its aims is left as it is. It "
             "can be run long after the capture; the fields 'recalage' and "
             "'recalage_m' then say what was done."
         )
@@ -239,6 +279,11 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
         self.addOutput(
             QgsProcessingOutputNumber(
                 self.WITHOUT_AIMS, self.tr("Objects without kept aims")
+            )
+        )
+        self.addOutput(
+            QgsProcessingOutputNumber(
+                self.EDITED, self.tr("Objects retouched by hand, left as they are")
             )
         )
 
@@ -291,7 +336,7 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             self._crs,
             context.transformContext(),
         )
-        known, count, without = {}, 0, 0
+        known, count, without, edited = {}, 0, 0, 0
         total = max(len(self._features), 1)
         for number, feature in enumerate(self._features):
             if feedback.isCanceled():
@@ -300,37 +345,37 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             code = str(feature[CAMPAIGN_FIELD])
             index = feature.fields().lookupField(aims.FIELD)
             stored = feature[index] if index >= 0 else None
-            empty = stored in (None, NULL, "")
+            empty, output = stored in (None, NULL, ""), None
             # each aim takes the fix of the campaign its picture belongs to
             codes = [code] if empty else aims.campaigns(stored, code)
             for one in [one for one in codes if not wanted or one == wanted]:
                 if one not in known:
                     known[one] = self._read_fix(path, one, given, feedback)
-            output = None
             if empty:
                 without += not wanted or code == wanted
             else:
                 try:
                     output = _fix_each_campaign(feature, known, codes, transform)
+                    if output is not None and edited_by_hand(feature, transform):
+                        output, edited = None, edited + 1
                 except ValueError as error:
                     feedback.reportError(f"{feature.id()}: {error}")
-            if output is not None:
-                count += 1
-                if only_moved:
-                    moved = QgsFeature(fields)
-                    moved.setGeometry(output.geometry())
-                    moved.setAttributes(output.attributes() + [feature.id()])
-                    output = moved
-            elif only_moved:
-                continue
-            else:
-                output = QgsFeature(feature)
-            sink.addFeature(output, QgsFeatureSink.Flag.FastInsert)
+            count += output is not None
+            written = _written(feature, output, fields if only_moved else None)
+            if written is not None:
+                sink.addFeature(written, QgsFeatureSink.Flag.FastInsert)
         feedback.pushInfo(self.tr("{} object(s) moved.").format(count))
+        if edited:
+            feedback.pushInfo(
+                self.tr("{} object(s) retouched by hand, left as they are.").format(
+                    edited
+                )
+            )
         return {
             self.OUTPUT: destination,
             self.MOVED: count,
             self.WITHOUT_AIMS: without,
+            self.EDITED: edited,
         }
 
     def _read_fix(self, path, code: str, given: str, feedback) -> list | None:
@@ -344,6 +389,23 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
                 ).format(code)
             )
         return _landmarks(path, code, given)
+
+
+def _written(feature, output, only_moved_fields) -> QgsFeature | None:
+    """What the output holds of a feature.
+
+    :param output: the feature moved, None when it was not
+    :param only_moved_fields: fields of an output keeping only the objects
+        moved, None for an output keeping them all
+    """
+    if only_moved_fields is None:
+        return QgsFeature(feature) if output is None else output
+    if output is None:
+        return None
+    moved = QgsFeature(only_moved_fields)
+    moved.setGeometry(output.geometry())
+    moved.setAttributes(output.attributes() + [feature.id()])
+    return moved
 
 
 def _fix_each_campaign(

@@ -496,7 +496,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                 "campagnes": ";".join(one.campaigns),
                 "photos": ";".join(s.picture_id for s in sightings),
                 "visees": aims.record(
-                    [SimpleNamespace(sightings=sightings, top=None)],
+                    [SimpleNamespace(sightings=sightings, top=None, point=one.point)],
                     height,
                     offset,
                     instance=instance,

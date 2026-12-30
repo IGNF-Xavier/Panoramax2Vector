@@ -182,6 +182,9 @@ def record(
         if vertex.top is not None:
             point["sommet"] = _aim(vertex.top, camera_height, heading_offset, models)
             point["sommet"]["dans_z"] = vertex.height_in_z
+        where = getattr(vertex, "point", None)
+        if where is not None:  # a geometry elsewhere was retouched by hand
+            point["position"] = [round(where.x(), 8), round(where.y(), 8)]
         points.append(point)
     content = {
         "version": VERSION,

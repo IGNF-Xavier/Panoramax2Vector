@@ -1,15 +1,17 @@
 #! python3  # noqa: E265
 
-"""Fixing the position of a campaign, from the capture tab.
+"""Fixing the position of a campaign, from its part of the campaign tab.
 
 Aim at a mark of the ground, point where it really is on the orthophotograph:
-the shooting positions of the campaign move by the gap.
+the shooting positions of the campaign move by the gap. The route of the
+sequence on screen says what the landmarks cover and where others are wanted.
 """
 
 from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from urllib.parse import unquote
 
 from qgis.core import (
@@ -17,6 +19,7 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsFeatureRequest,
+    QgsGeometry,
     QgsPointXY,
     QgsProcessingUtils,
     QgsProject,
@@ -28,13 +31,14 @@ from qgis.gui import QgsVertexMarker
 from qgis.PyQt.QtCore import QCoreApplication, Qt
 from qgis.PyQt.QtGui import QColor
 
+from panoramax2vector.gui.route_item import RouteItem
 from panoramax2vector.gui.wdg_settings import (
     FINE_LAYER,
     add_ortho,
     add_public_pcrs,
     has_ortho,
 )
-from panoramax2vector.logic import aims, position_fix
+from panoramax2vector.logic import aims, position_fix, route
 from panoramax2vector.logic.calibration import context_from_picture
 from panoramax2vector.logic.capture_layers import is_target
 from panoramax2vector.logic.campaigns import campaign_code, geopackage_of, read_campaign
@@ -52,6 +56,23 @@ VIEW_M = 12.0
 SNAP_PX = 12
 #: entry of the list of references adding the open PCRS
 PUBLIC_PCRS = "public-pcrs"
+#: a route being read, and one which could not be
+LOADING, FAILED = "loading", "failed"
+
+
+def shot_of(picture) -> route.Shot:
+    """What the route keeps of a picture."""
+    calibration = getattr(picture, "calibration", None)
+    where = position_fix.picture_position(picture)
+    return route.Shot(
+        picture.get_id(),
+        where.x(),
+        where.y(),
+        position_fix.shot_time(picture),
+        bool(getattr(picture, "rtk_fix", False)),
+        getattr(calibration, "shift", None) is not None,
+        len(getattr(calibration, "landmarks", ())),
+    )
 
 
 class PositionFixFlow:
@@ -77,6 +98,21 @@ class PositionFixFlow:
         self._problem = ""
         self._reference = ""  # id of the layer the landmarks are pointed on
         self._hidden: list = []  # tree nodes hidden to show it
+        #: name of the landmark being pointed again
+        self.replacing = ""
+        #: objects retouched by hand, which the fix leaves alone
+        self.edited_count = 0
+        self._previews: list = []  # (geometry now, after), map coordinates
+        self._routes: dict = {}  # sequence: steps, LOADING or FAILED
+        self._milestones: list = []
+        self._drawn = None  # RouteItem, while the steps are running
+        panel = controller.panel.route
+        panel.retryRequested.connect(self.retry_route)
+        panel.repointRequested.connect(self.repoint)
+        panel.toggleRequested.connect(self.toggle)
+        panel.deleteRequested.connect(self.delete)
+        panel.milestoneRequested.connect(self.go_to_milestone)
+        panel.previewToggled.connect(lambda _: self._draw_route())
         try:
             self._fixes = dict(
                 json.loads(PlgOptionsManager().get_plg_settings().position_fixes)
@@ -227,7 +263,7 @@ class PositionFixFlow:
         controller.stop_calibration()
         controller.session.cancel_pending()
         self.context = context
-        self.first = None
+        self.first, self.replacing = None, ""
         if not has_ortho(QgsProject.instance()):
             add_ortho(QgsProject.instance())
         self.measured = None
@@ -242,6 +278,9 @@ class PositionFixFlow:
         self._release_map()
         self._restore_layers()
         self.context = self.measured = self.first = None
+        self.replacing = ""
+        self._remove_route()
+        self.controller.panel.route.btn_preview.setChecked(False)
         self.controller.panel.hide_fix()
         self.controller.show_position_accuracy()
         self.controller.refresh_overlay()
@@ -258,7 +297,7 @@ class PositionFixFlow:
                 self._say_unreadable()
                 return
             self.context = context  # browsed to another campaign: fix that one
-            self.first = None
+            self.first, self.replacing = None, ""
         session = self.controller.session
         previous, self.first = self.first, sighting
         located, shot = None, sighting
@@ -310,10 +349,21 @@ class PositionFixFlow:
                 ).format(gap)
             )
             return
-        self.store(self.landmarks(self.context) + [landmark])
+        self.store(self._with(landmark))
+        self.replacing = ""
         self._release_map()
         self.measured = self.first = None
         self.show(self.tr("Snapped to a vertex of the reference.") if snapped else "")
+
+    def _with(self, landmark) -> list:
+        """The landmarks of the campaign with this one, in place of the one
+        being pointed again."""
+        landmarks = self.landmarks(self.context)
+        for index, mark in enumerate(landmarks):
+            if self.replacing and mark.id == self.replacing:
+                landmarks[index] = replace(landmark, id=mark.id)
+                return landmarks
+        return landmarks + [landmark]
 
     def remove(self) -> None:
         if not self.active:
@@ -321,6 +371,41 @@ class PositionFixFlow:
         self.store([])
         self._release_map()
         self.measured = self.first = None
+        self.replacing = ""
+        self.show()
+
+    # -- one landmark ---------------------------------------------------------
+
+    def repoint(self, name: str) -> None:
+        """Measure a landmark again, from its picture; twice to give up."""
+        if not self.active or not name:
+            return
+        self._release_map()
+        self.measured = self.first = None
+        self.replacing = "" if self.replacing == name else name
+        mark = next((m for m in self.landmarks(self.context) if m.id == name), None)
+        if self.replacing and mark is not None:
+            self._open(mark.picture_id)
+        self.show()
+
+    def toggle(self, name: str) -> None:
+        """Set a landmark aside, or count it again."""
+        if not self.active or not name:
+            return
+        self.store(
+            [
+                replace(mark, active=not mark.active) if mark.id == name else mark
+                for mark in self.landmarks(self.context)
+            ]
+        )
+        self.show()
+
+    def delete(self, name: str) -> None:
+        if not self.active or not name:
+            return
+        if self.replacing == name:
+            self.replacing = ""
+        self.store([m for m in self.landmarks(self.context) if m.id != name])
         self.show()
 
     def store(self, landmarks: list) -> None:
@@ -339,9 +424,11 @@ class PositionFixFlow:
 
     def hint(self) -> str:
         """Instruction displayed above the pictures while fixing."""
-        if self.measured is None:
-            return self.tr("Aim at a mark of the ground you can also see on the map.")
-        return self.tr("Click on the map where this mark really is.")
+        if self.measured is not None:
+            return self.tr("Click on the map where this mark really is.")
+        if self.replacing:
+            return self.tr("Aim again at the mark of {0}.").format(self.replacing)
+        return self.tr("Aim at a mark of the ground you can also see on the map.")
 
     def show(self, problem: str = "") -> None:
         """Say the step and what is fixed, and count what it would move."""
@@ -350,10 +437,34 @@ class PositionFixFlow:
         self._render()
         self.controller.refresh_overlay()
 
+    def picture_shown(self) -> None:
+        """Another picture on screen: its campaign and its route."""
+        picture = self.controller.current_picture
+        if not self.active or picture is None:
+            return
+        context = context_from_picture(picture)
+        code = campaign_code(context)
+        if (
+            code
+            and code != campaign_code(self.context)
+            and self.measured is None
+            and not self.unreadable(context)
+        ):
+            self.context = context
+            self.first, self.replacing = None, ""
+            self.show()
+        else:
+            self._render()
+
     def _render(self) -> None:
         problem = self._problem
         landmarks = self.landmarks(self.context)
-        if self.measured is None:
+        if self.measured is None and self.replacing:
+            step = self.tr(
+                "Pointing {0} again: aim at its mark, then click on the map. Point "
+                "again once more to give up."
+            ).format(self.replacing)
+        elif self.measured is None:
             step = self.tr(
                 "1/2: aim at a mark of the ground you can also see on the "
                 "reference below: manhole cover, end of a crossing stripe. The "
@@ -428,6 +539,218 @@ class PositionFixFlow:
             references=[(layer.name(), layer.id()) for layer in self.references()]
             + [(self.tr("Add the public PCRS (where there is one)"), PUBLIC_PCRS)],
             reference=self._reference,
+        )
+        self._render_route(landmarks)
+        self._render_objects(bool(used))
+
+    # -- the route of the sequence on screen -----------------------------------
+
+    def _sequence(self) -> str:
+        picture = self.controller.current_picture
+        return str(getattr(picture, "sequence_id", "") or "")
+
+    def steps(self):
+        """Steps of the sequence on screen, asked for when not known yet.
+
+        :return: a list, LOADING, FAILED, or None when there is no way to ask
+        """
+        sequence = self._sequence()
+        if sequence and sequence not in self._routes:
+            self._load(sequence)
+        return self._routes.get(sequence)
+
+    def _load(self, sequence: str) -> None:
+        client = getattr(self.controller.map_tool, "api_client", None)
+        request = getattr(client, "request_items", None)
+        if request is None:
+            return
+
+        def loaded(pictures) -> None:
+            self._routes[sequence] = (
+                FAILED
+                if pictures is None
+                else route.walk([shot_of(picture) for picture in pictures])
+            )
+            if self.active:
+                self._render()
+
+        self._routes[sequence] = LOADING
+        request(sequence, loaded)
+
+    def retry_route(self) -> None:
+        self._routes.pop(self._sequence(), None)
+        if self.active:
+            self._render()
+
+    def _render_route(self, landmarks: list) -> None:
+        """What the panel and the map say of the route and its landmarks."""
+        panel = self.controller.panel.route
+        steps = self.steps()
+        found = steps if isinstance(steps, list) else []
+        states = route.coverage(found, landmarks)
+        self._milestones = route.milestones(found, states, landmarks)
+        if steps == LOADING:
+            panel.show_route(self.tr("Reading the pictures of the sequence..."))
+        elif steps == FAILED:
+            panel.show_route(
+                self.tr("The pictures of this sequence could not be had."), failed=True
+            )
+        elif not found:
+            panel.show_route("")
+        else:
+            panel.show_route(self._covered(found, states))
+        panel.show_marks(self._mark_rows(landmarks, found))
+        panel.show_milestones(
+            [
+                (
+                    one.number,
+                    (
+                        self.tr("Milestone {0}, at {1:.0f} m, after a turn: advised")
+                        if one.after_turn
+                        else self.tr("Milestone {0}, at {1:.0f} m")
+                    ).format(one.number, one.along),
+                )
+                for one in self._milestones
+                if not one.done
+            ]
+        )
+        self._draw_route()
+
+    def _covered(self, steps: list, states: list) -> str:
+        def share(*wanted) -> float:
+            return 100 * sum(state in wanted for state in states) / len(states)
+
+        text = self.tr(
+            "{0:.0f} m, {1} picture(s): {2:.0f} % between two landmarks, {3:.0f} % "
+            "from one side only, {4:.0f} % not fixed."
+        ).format(
+            steps[-1].along,
+            len(steps),
+            share(route.FRAMED),
+            share(route.EXTENDED),
+            share(route.NOT_FIXED),
+        )
+        if route.RTK in states:
+            text += " " + self.tr("RTK: {0:.0f} %.").format(share(route.RTK))
+        return text
+
+    def _mark_rows(self, landmarks: list, steps: list) -> list:
+        """(name, text, suspect, active) of each landmark."""
+        numbers = {name: one.number for one in self._milestones for name in one.marks}
+        here = {step.shot.id for step in steps}
+        rows = []
+        for mark, (gap, suspect) in zip(landmarks, route.review(landmarks)):
+            where = mark.id
+            if mark.id in numbers:
+                where = self.tr("{0}, milestone {1}").format(mark.id, numbers[mark.id])
+            elif steps and mark.picture_id not in here:
+                where = self.tr("{0}, another sequence").format(mark.id)
+            said = []
+            if gap is not None:
+                said.append(self.tr("{0:.1f} m from what the others say").format(gap))
+            if not mark.active:
+                said.append(self.tr("disabled"))
+            elif suspect:
+                said.append(self.tr("suspect, to be checked"))
+            else:
+                said.append(self.tr("used"))
+            rows.append((mark.id, f"{where}\n{' · '.join(said)}", suspect, mark.active))
+        return rows
+
+    def go_to_milestone(self, number: int) -> None:
+        """Show the picture closest to a milestone, and its place on the map."""
+        one = next((m for m in self._milestones if m.number == number), None)
+        if not self.active or one is None:
+            return
+        self._release_map()
+        self.measured = self.first = None
+        canvas = self._canvas()
+        shot = one.step.shot
+        canvas.setCenter(self._to_canvas().transform(QgsPointXY(shot.lon, shot.lat)))
+        canvas.refresh()
+        self._open(shot.id)
+        self.show()
+
+    def _open(self, picture_id: str) -> None:
+        current = self.controller.current_picture
+        if not picture_id or (current is not None and current.get_id() == picture_id):
+            return
+        opened = getattr(self.controller.map_tool, "open_picture", None)
+        if opened is not None:
+            opened(picture_id)
+
+    def _to_canvas(self) -> QgsCoordinateTransform:
+        return QgsCoordinateTransform(
+            QgsCoordinateReferenceSystem(WGS84),
+            self._canvas().mapSettings().destinationCrs(),
+            QgsProject.instance(),
+        )
+
+    def _draw_route(self) -> None:
+        if not self.active:
+            return
+        steps = self._routes.get(self._sequence())
+        steps = steps if isinstance(steps, list) else []
+        landmarks = self.landmarks(self.context)
+        transform = self._to_canvas()
+
+        def place(lon: float, lat: float) -> QgsPointXY:
+            return transform.transform(QgsPointXY(lon, lat))
+
+        if self._drawn is None:
+            self._drawn = RouteItem(self._canvas())
+        self._drawn.show_content(
+            runs=[
+                (state, [place(*point) for point in points])
+                for state, points in route.runs(steps, route.coverage(steps, landmarks))
+            ],
+            milestones=[
+                (place(m.step.shot.lon, m.step.shot.lat), m.number, m.done)
+                for m in self._milestones
+            ],
+            marks=[
+                (
+                    place(*(mark.true or (mark.lon, mark.lat))),
+                    mark.id,
+                    suspect,
+                    mark.active,
+                )
+                for mark, (_gap, suspect) in zip(landmarks, route.review(landmarks))
+            ],
+            preview=(
+                self._previews
+                if self.controller.panel.route.btn_preview.isChecked()
+                else []
+            ),
+        )
+
+    def _remove_route(self) -> None:
+        if self._drawn is not None:
+            self._canvas().scene().removeItem(self._drawn)
+            self._drawn = None
+        self._milestones = []
+
+    def _render_objects(self, fixed: bool) -> None:
+        """What the fix would do to the objects already captured."""
+        said = []
+        if self.movable_count:
+            said.append(
+                self.tr(
+                    "{0} object(s) of the campaign can be computed again from their "
+                    "aims."
+                )
+                if fixed
+                else self.tr("{0} object(s) can go back where their pictures put them.")
+            )
+            said[-1] = said[-1].format(self.movable_count)
+        if self.edited_count:
+            said.append(
+                self.tr(
+                    "{0} geometry(ies) retouched by hand will be left as they are."
+                ).format(self.edited_count)
+            )
+        self.controller.panel.route.show_objects(
+            "\n".join(said), bool(self.movable_count) and not self._moving
         )
 
     def _checked(self, landmarks: list, spread: float) -> str:
@@ -610,18 +933,41 @@ class PositionFixFlow:
         self._generation += 1
         generation = self._generation
         self.movable_count = self.kept_count = self._counting = 0
+        self.edited_count, self._previews = 0, []
 
-        def counted(_layer_id, succeeded, results, _context) -> None:
+        def counted(layer_id, succeeded, results, context) -> None:
             if generation != self._generation:
                 return
             self._counting -= 1
             if succeeded:
                 self.movable_count += int(results["MOVED"])
                 self.kept_count += int(results["WITHOUT_AIMS"])
+                self.edited_count += int(results["EDITED"])
+                self._keep_preview(layer_id, results, context)
             if self.active:
                 self._render()
 
         self._counting = self._start_on_layers(counted)
+
+    def _keep_preview(self, layer_id: str, results: dict, context) -> None:
+        """Where the objects of a layer are, and where the fix would put them."""
+        layer = QgsProject.instance().mapLayer(layer_id)
+        if layer is None or not results["MOVED"]:
+            return
+        output = QgsProcessingUtils.mapLayerFromString(results["OUTPUT"], context)
+        transform = QgsCoordinateTransform(
+            layer.crs(),
+            self._canvas().mapSettings().destinationCrs(),
+            QgsProject.instance(),
+        )
+        for feature in output.getFeatures():
+            pair = (
+                QgsGeometry(layer.getFeature(feature[SOURCE_ID]).geometry()),
+                QgsGeometry(feature.geometry()),
+            )
+            for geometry in pair:
+                geometry.transform(transform)
+            self._previews.append(pair)
 
     def apply(self) -> None:
         """Move the objects of the campaign, as an edit that can be undone."""

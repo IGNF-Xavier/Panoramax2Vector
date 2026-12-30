@@ -218,12 +218,14 @@ def refit(
                     aim["decalage"] = [round(new[0], 3), round(new[1], 3)]
                 if aim is not top:
                     deltas.append((new[0] - old[0], new[1] - old[1]))
-            moves.append(
-                (
-                    sum(d[0] for d in deltas) / len(deltas),
-                    sum(d[1] for d in deltas) / len(deltas),
-                )
+            move = (
+                sum(d[0] for d in deltas) / len(deltas),
+                sum(d[1] for d in deltas) / len(deltas),
             )
+            moves.append(move)
+            if "position" in point:  # the vertex follows its aims
+                where = moved(QgsPointXY(*point["position"]), move)
+                point["position"] = [round(where.x(), 8), round(where.y(), 8)]
     except (KeyError, TypeError, AttributeError, ZeroDivisionError) as error:
         raise ValueError(f"unusable aims: {error}") from error
     return json.dumps(content, ensure_ascii=False, separators=(",", ":")), moves

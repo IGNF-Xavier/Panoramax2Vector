@@ -303,7 +303,7 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             content_text = _overridden(content_text, settings, wanted, code)
         content = aims.parse(content_text)
         has_z = QgsWkbTypes.hasZ(feature.geometry().wkbType())
-        points, accuracies, heights = [], [], []
+        points, accuracies, heights, positions = [], [], [], []
         _from_pixels(content)
         # noted with the object: the camera of its first aim
         camera = content["points"][0]["aims"][0].camera_height
@@ -332,6 +332,7 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
                         break
             heights.append(height)
             accuracies.append(located.result.horizontal_accuracy)
+            positions.append(QgsPointXY(located.result.point))
             where = transform.transform(QgsPointXY(located.result.point))
             altitude = (located.ground_elevation or 0.0) + (
                 height if height and point["top_in_z"] else 0.0
@@ -349,6 +350,7 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
         feature.setGeometry(aims.assemble(points, feature.geometry().wkbType()))
         if _overrides(settings):
             content_text = _with_directions(content_text, content)
+        content_text = _with_positions(content_text, positions)
         summary = aims.per_camera(content_text)
         values = {
             "precision_m": round(max(accuracies), 1),
@@ -366,6 +368,14 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             if index >= 0:
                 feature.setAttribute(index, value)
         return len(aims.campaigns(content_text, code)) > 1
+
+
+def _with_positions(text: str, positions: list) -> str:
+    """The kept aims, saying where each vertex now is."""
+    content = json.loads(text)
+    for point, where in zip(content["points"], positions):
+        point["position"] = [round(where.x(), 8), round(where.y(), 8)]
+    return json.dumps(content, ensure_ascii=False, separators=(",", ":"))
 
 
 def _overrides(settings: dict) -> bool:
