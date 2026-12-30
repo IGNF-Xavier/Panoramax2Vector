@@ -7,7 +7,7 @@ from qgis.core import QgsPointXY
 from qgis.PyQt.QtWidgets import QApplication
 from qgis.testing import start_app
 
-from panoramax.service.api_client import ApiClient
+from panoramax2vector.service.api_client import ApiClient
 
 start_app()
 

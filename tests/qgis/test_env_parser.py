@@ -1,7 +1,7 @@
 import os
 import unittest
 
-from panoramax.toolbelt.env_var_parser import EnvVarParser
+from panoramax2vector.toolbelt.env_var_parser import EnvVarParser
 
 
 class TestEnvVarParser(unittest.TestCase):

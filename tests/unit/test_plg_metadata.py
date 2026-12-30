@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 # project
-from panoramax import __about__
+from panoramax2vector import __about__
 
 # ############################################################################
 # ########## Classes #############

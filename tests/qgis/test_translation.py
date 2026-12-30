@@ -5,10 +5,10 @@ from pathlib import Path
 
 from qgis.PyQt.QtCore import QCoreApplication
 
-from panoramax.gui.dlg_digitizing import DlgDigitizing
-from panoramax.toolbelt.translation import TsTranslator
+from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
+from panoramax2vector.toolbelt.translation import TsTranslator
 
-FRENCH = Path(__file__).parents[2] / "panoramax/resources/i18n/panoramax_fr.ts"
+FRENCH = Path(__file__).parents[2] / "panoramax2vector/resources/i18n/panoramax2vector_fr.ts"
 
 
 class TestFrench(unittest.TestCase):

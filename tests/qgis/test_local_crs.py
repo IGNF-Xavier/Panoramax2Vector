@@ -5,7 +5,7 @@ import unittest
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.testing import start_app
 
-from panoramax.logic.local_crs import is_suitable, local_crs
+from panoramax2vector.logic.local_crs import is_suitable, local_crs
 
 start_app()
 

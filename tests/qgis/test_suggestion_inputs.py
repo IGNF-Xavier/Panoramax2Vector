@@ -5,8 +5,8 @@ import unittest
 
 from qgis.core import QgsDistanceArea, QgsPointXY
 
-from panoramax.gui.panoramax_map_tool import PanoramaxMapTool
-from panoramax.service.api_client import parse_candidates
+from panoramax2vector.gui.panoramax_map_tool import PanoramaxMapTool
+from panoramax2vector.service.api_client import parse_candidates
 
 
 class TestSuggestionInputs(unittest.TestCase):

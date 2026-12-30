@@ -6,9 +6,9 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QApplication
 from qgis.testing import start_app
 
-from panoramax.gui.dlg_digitizing import DlgDigitizing
-from panoramax.gui.dlg_image_viewer import DlgImageViewer
-from panoramax.gui.dlg_second_view import DlgSecondView
+from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
+from panoramax2vector.gui.dlg_image_viewer import DlgImageViewer
+from panoramax2vector.gui.dlg_second_view import DlgSecondView
 
 start_app()
 

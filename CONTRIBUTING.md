@@ -25,6 +25,6 @@ In preparation for the [transition to QGIS4](https://blog.qgis.org/2025/04/17/qg
 The following command can be used to see compatibility adjustments needed for the current codebase :
 
 ```bash
-cd panoramax
+cd panoramax2vector
 docker run --rm -v "$(pwd):/home/pyqgisdev/workdir" ghcr.io/qgis/pyqgis4-checker:main pyqt5_to_pyqt6.py --dry_run .
 ```

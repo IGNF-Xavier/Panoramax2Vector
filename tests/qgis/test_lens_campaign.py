@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 from qgis.core import QgsEditFormConfig, QgsProject, QgsVectorLayer
 
-from panoramax.logic.lens import LENSES_DIR, load_lenses
-from panoramax.toolbelt import PlgOptionsManager
+from panoramax2vector.logic.lens import LENSES_DIR, load_lenses
+from panoramax2vector.toolbelt import PlgOptionsManager
 from tests.qgis import test_journey
 from tests.qgis.test_warp import SUPERVIEW
 

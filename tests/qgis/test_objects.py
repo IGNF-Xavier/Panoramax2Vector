@@ -28,15 +28,15 @@ from qgis.core import (
 )
 from qgis.testing import start_app
 
-from panoramax.gui.panoramax_widget import PanoramaxWidget
-from panoramax.gui.objects_flow import label_of
-from panoramax.logic import aims
-from panoramax.logic.capture_layers import set_target
-from panoramax.logic.detected import SIGN_TAG, read_box
-from panoramax.logic.field_types import STRING
-from panoramax.logic.photogrammetry import LocalFrame
-from panoramax.model.picture import Picture
-from panoramax.processing.detect_objects import DetectObjectsAlgorithm
+from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
+from panoramax2vector.gui.objects_flow import label_of
+from panoramax2vector.logic import aims
+from panoramax2vector.logic.capture_layers import set_target
+from panoramax2vector.logic.detected import SIGN_TAG, read_box
+from panoramax2vector.logic.field_types import STRING
+from panoramax2vector.logic.photogrammetry import LocalFrame
+from panoramax2vector.model.picture import Picture
+from panoramax2vector.processing.detect_objects import DetectObjectsAlgorithm
 from tests.qgis import test_journey
 
 start_app()

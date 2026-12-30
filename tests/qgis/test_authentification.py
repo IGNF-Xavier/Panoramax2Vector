@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 # plugin
-from panoramax.logic.authentification import AuthenticationTools
+from panoramax2vector.logic.authentification import AuthenticationTools
 
 # ############################################################################
 # ########## Classes #############

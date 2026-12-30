@@ -3,7 +3,7 @@ import unittest
 
 from qgis.core import QgsDistanceArea, QgsPointXY
 
-from panoramax.logic.photogrammetry import (
+from panoramax2vector.logic.photogrammetry import (
     Sighting,
     TriangulationError,
     azimuth_to_pano_x,
@@ -354,7 +354,7 @@ class TestFlatPictures(unittest.TestCase):
     FIELD_OF_VIEW = 70.0
 
     def test_a_flat_picture_is_not_treated_as_a_panorama(self) -> None:
-        from panoramax.logic.photogrammetry import is_panoramic
+        from panoramax2vector.logic.photogrammetry import is_panoramic
 
         self.assertTrue(is_panoramic(360))
         self.assertFalse(is_panoramic(self.FIELD_OF_VIEW))

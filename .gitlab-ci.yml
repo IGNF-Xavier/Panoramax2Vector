@@ -6,7 +6,7 @@ stages:
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_FOLDER/.cache/pip"
-  PROJECT_FOLDER: "panoramax"
+  PROJECT_FOLDER: "panoramax2vector"
   REPO_PLUGIN_URL: "https://panoramax.gitlab.io/clients/qgis-plugin/"
   PYTHON_IMAGE: "python:3.12-slim-bullseye"
 

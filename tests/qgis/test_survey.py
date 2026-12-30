@@ -6,13 +6,13 @@ from pathlib import Path
 from qgis.core import QgsProject, QgsVectorLayer
 from qgis.PyQt.QtWidgets import QApplication
 
-from panoramax.logic.capture_layers import (
+from panoramax2vector.logic.capture_layers import (
     available_models,
     is_target,
     set_target,
     titles_of,
 )
-from panoramax.logic.catalogue import merged, plain
+from panoramax2vector.logic.catalogue import merged, plain
 from tests.qgis import test_by_sight, test_journey
 
 

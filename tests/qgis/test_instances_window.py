@@ -4,8 +4,8 @@ import unittest
 
 from qgis.testing import start_app
 
-from panoramax.gui.dck_instances import InstancesDock
-from panoramax.model.instance import Instance
+from panoramax2vector.gui.dck_instances import InstancesDock
+from panoramax2vector.model.instance import Instance
 
 start_app()
 

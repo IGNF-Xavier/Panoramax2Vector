@@ -5,8 +5,8 @@ import unittest
 
 from qgis.core import QgsPointXY
 
-from panoramax.logic.locate import locate
-from panoramax.logic.photogrammetry import LocalFrame, Sighting
+from panoramax2vector.logic.locate import locate
+from panoramax2vector.logic.photogrammetry import LocalFrame, Sighting
 
 CAMERA = 1.7
 FRAME = LocalFrame(QgsPointXY(2.4, 48.85))

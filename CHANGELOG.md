@@ -17,6 +17,11 @@ Unreleased
 -->
 ## 1.7.1-exp - 2026-12-30
 
+### Changed
+
+- The plugin is now called **Panoramax2Vector**, its folder `panoramax2vector` and its processing provider `panoramax2vector` (`panoramax2vector:detect_objects`...): models and scripts calling the former `panoramax:` algorithms must be updated.
+- It installs as a new plugin: uninstall the former `Panoramax` one. Settings, imported data models and lens files are copied under the new name. Saved projects and captured layers keep working.
+
 ### Fixed
 
 - Position fix of a surface closed from three corners: the first corner and the computed one were moved by the shift of another corner when the fix drifted between the aims.

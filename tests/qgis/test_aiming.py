@@ -6,7 +6,7 @@ from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt
 from qgis.PyQt.QtGui import QMouseEvent, QPixmap
 from qgis.PyQt.QtWidgets import QApplication
 
-from panoramax.gui.panoramax_widget import PanoramaxWidget
+from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
 
 IMAGE_WIDTH = 4096
 IMAGE_HEIGHT = 2048

@@ -23,19 +23,19 @@ from qgis.gui import QgsGui, QgsMapCanvas
 from qgis.PyQt.QtGui import QPixmap
 from qgis.testing import start_app
 
-from panoramax.gui.digitizing_controller import DigitizingController
-from panoramax.gui.dlg_digitizing import DlgDigitizing
-from panoramax.gui.dlg_image_viewer import DlgImageViewer
-from panoramax.gui.dlg_second_view import DlgSecondView
-from panoramax.logic.photogrammetry import (
+from panoramax2vector.gui.digitizing_controller import DigitizingController
+from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
+from panoramax2vector.gui.dlg_image_viewer import DlgImageViewer
+from panoramax2vector.gui.dlg_second_view import DlgSecondView
+from panoramax2vector.logic.photogrammetry import (
     LocalFrame,
     Sighting,
     suggest_second_shots,
 )
-from panoramax.logic.data_model import BUNDLED_MODELS, load_model
-from panoramax.logic.model_layers import create_layers
-from panoramax.processing.geocode import GeocodeAlgorithm
-from panoramax.toolbelt import PlgOptionsManager
+from panoramax2vector.logic.data_model import BUNDLED_MODELS, load_model
+from panoramax2vector.logic.model_layers import create_layers
+from panoramax2vector.processing.geocode import GeocodeAlgorithm
+from panoramax2vector.toolbelt import PlgOptionsManager
 
 
 def picture(name: str, latitude: float):

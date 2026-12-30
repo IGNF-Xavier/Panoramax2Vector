@@ -7,7 +7,7 @@ Run ``python site/build.py`` after editing the texts below.
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = "https://github.com/IGNF-Xavier/qgis_panoramax"
+REPO = "https://github.com/IGNF-Xavier/Panoramax2Vector"
 RELEASES = REPO + "/releases"
 
 MENU = [
@@ -190,7 +190,7 @@ def location_csv():
 PAGES["index.html"] = (
     "Saisir des objets depuis les photos de rue",
     f"""
-<p>Une extension QGIS pour consulter les vues immersives <a href="https://panoramax.fr">Panoramax</a>
+<p><strong>Panoramax2Vector</strong> est une extension QGIS pour consulter les vues immersives <a href="https://panoramax.fr">Panoramax</a>
 et <strong>saisir les objets qu'elles montrent</strong> : visez un objet, dites ce que c'est dans la liste,
 l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté des photos.</p>
 {video("demo", "Démonstration complète, sous-titrée.")}
@@ -231,6 +231,8 @@ PAGES["installation.html"] = (
 <li>Dans QGIS : <strong>Extensions → Installer/Gérer les extensions → Installer depuis un ZIP</strong>.</li>
 <li>Redémarrez QGIS si une version précédente était chargée.</li>
 </ol>
+<p>Venant d'une version nommée « Panoramax » (1.7.0-exp ou avant) : désinstallez-la d'abord. Vos réglages, modèles
+et objectifs importés sont repris.</p>
 <p>QGIS 3.44 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : l'onglet
 <a href="prise-en-main.html">Réglages</a> vérifie le reste à la demande.</p>
 <h2 id="demarrer">Démarrer</h2>
@@ -492,15 +494,15 @@ PAGES["parcours.html"] = (
     "De la vidéo à la carte",
     """
 <p>Deux extensions QGIS indépendantes se suivent. <a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a>
-publie les images ; <strong>qgis_panoramax</strong>, décrite ici, en tire des objets cartographiés. Chacune s'utilise
-seule : qgis_panoramax lit les photos de n'importe quel contributeur.</p>
+publie les images ; <strong>Panoramax2Vector</strong>, décrite ici, en tire des objets cartographiés. Chacune s'utilise
+seule : Panoramax2Vector lit les photos de n'importe quel contributeur.</p>
 """ + table(["Étape", "Où", "Ce qui est produit"], [
         ["1. Filmer la rue", "Caméra d'action, 360 ou appareil photo", "Vidéo ou photos, avec le GPS"],
         ["2. Extraire, trier, envoyer", "StreetCam2Panoramax", "Photos sur Panoramax, avec le modèle de l'objectif"],
         ["3. Annoter (facultatif)", "StreetCam2Panoramax ou le site Panoramax", "Cadres et tags sur les photos"],
         ["4. Traitements du serveur", "Panoramax", "Floutage des visages et des plaques, détection des panneaux"],
-        ["5. Étalonner et recaler", "qgis_panoramax : <a href='camera.html'>hauteur</a>, <a href='recalage.html'>position</a>", "Des distances et des positions plus justes, pour la campagne"],
-        ["6. Saisir", "qgis_panoramax : <a href='annotations.html'>annotations</a> ou <a href='deux-visees.html'>nouveaux objets</a>", "Objets dans vos couches, avec photos, dates et précision"],
+        ["5. Étalonner et recaler", "Panoramax2Vector : <a href='camera.html'>hauteur</a>, <a href='recalage.html'>position</a>", "Des distances et des positions plus justes, pour la campagne"],
+        ["6. Saisir", "Panoramax2Vector : <a href='annotations.html'>annotations</a> ou <a href='deux-visees.html'>nouveaux objets</a>", "Objets dans vos couches, avec photos, dates et précision"],
     ]) + """
 <h2 id="passe">Ce qui passe d'une extension à l'autre</h2>
 <p>Rien d'autre que les photos et leurs tags, lus sur Panoramax. Le modèle de l'objectif suit la photo
@@ -728,7 +730,7 @@ Les objets saisis ensuite sont recalés d'emblée.</p>
 <li>Posez des repères au début, au milieu et à la fin de la rue relevée, à moins de 100 m des objets : voir le
 <a href="test-localisation.html">test de localisation</a>.</li>
 <li>L'adresse n'est pas recalculée par le déplacement : pour la mettre à jour, lancez
-<a href="methodes.html#geocode">panoramax:geocode</a> avec <code>OVERWRITE</code>.</li>
+<a href="methodes.html#geocode">panoramax2vector:geocode</a> avec <code>OVERWRITE</code>.</li>
 </ul>
 <p>Le calcul est détaillé dans les <a href="methodes.html#recalage">méthodes</a>, ses limites dans les
 <a href="limites.html#position">limites connues</a>.</p>
@@ -1146,14 +1148,14 @@ ensuite.</p>
 <h2 id="traitements">Traitements Processing</h2>
 <p>La saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
 """ + figure("traitement-visees", "Positionner des objets à partir de visées.") + """
-<h3 id="create">panoramax:create_layers</h3>
+<h3 id="create">panoramax2vector:create_layers</h3>
 """ + table(["Paramètre", "Rôle"], [
         ["<code>MODEL</code>", "0 mobilier urbain, 1 PCRS 2.0"],
         ["<code>MODEL_FILE</code>", "Fichier JSON, qui remplace <code>MODEL</code>"],
         ["<code>CRS</code>", "Système des couches"],
         ["<code>OUTPUT</code>", "GeoPackage, complété s'il existe"],
     ]) + """
-<h3 id="locate">panoramax:locate_from_aims</h3>
+<h3 id="locate">panoramax2vector:locate_from_aims</h3>
 <p>Entrée : des points aux <em>positions de prise de vue</em>, un par visée.</p>
 """ + table(["Champ d'entrée", "Contenu"], [
         ["<code>object_id</code>", "Regroupe les visées d'un même point"],
@@ -1169,59 +1171,59 @@ ensuite.</p>
 Un objet impossible à positionner n'a pas de géométrie et dit pourquoi dans <code>error</code>.</p>
 <pre><code>import processing
 
-resultat = processing.run("panoramax:locate_from_aims", {
+resultat = processing.run("panoramax2vector:locate_from_aims", {
     "INPUT": "visees.gpkg|layername=visees",
     "CAMERA_HEIGHT": 1.6,
     "USE_IGN": True,
     "OUTPUT": "objets.gpkg",
 })</code></pre>
-<h3 id="geocode">panoramax:geocode</h3>
+<h3 id="geocode">panoramax2vector:geocode</h3>
 <p>Ajoute <code>adresse</code>, <code>code_postal</code>, <code>code_insee</code> et <code>commune</code> à une couche
 quelconque. <code>OVERWRITE</code> remplace les valeurs déjà présentes.</p>
-<h3 id="recompute">panoramax:recompute_from_aims</h3>
+<h3 id="recompute">panoramax2vector:recompute_from_aims</h3>
 <p>Recalcule la géométrie et la hauteur des objets à partir de leur champ <code>visees</code>, après un étalonnage ou un
 calage du cap. La couche en entrée n'est pas modifiée.</p>
-<pre><code>processing.run("panoramax:recompute_from_aims", {
+<pre><code>processing.run("panoramax2vector:recompute_from_aims", {
     "INPUT": "saisie.gpkg|layername=mobilier",
     "CAMERA_HEIGHT": 1.72,      # absent : la hauteur gardée avec chaque objet
     "HEADING_SHIFT": 0.0,       # degrés ajoutés aux azimuts
     "USE_IGN": True,
     "OUTPUT": "TEMPORARY_OUTPUT",
 })</code></pre>
-<h3 id="import-lens">panoramax:import_lens</h3>
+<h3 id="import-lens">panoramax2vector:import_lens</h3>
 <p>Ajoute les caméras d'un <code>cameras.json</code> (<code>INPUT</code>) aux <a href='#objectif'>modèles d'objectif</a> du profil QGIS.</p>
-<h3 id="calibrate">panoramax:calibrate_camera_height</h3>
+<h3 id="calibrate">panoramax2vector:calibrate_camera_height</h3>
 <p>Entrée : des points avec <code>measure_id</code>, <code>azimuth</code> et <code>elevation</code>. Une largeur demande trois
 points par mesure (deux sur un bord, puis un sur l'autre) et le paramètre <code>WIDTH</code>. Un objet en demande deux
 (pied, puis sommet) avec une colonne <code>height</code> (hauteur réelle) et, facultativement, <code>ground</code> (Δz).
 Sorties <code>CAMERA_HEIGHT</code>, <code>SPREAD</code>, <code>MEASURES</code>.</p>
-<h3 id="register">panoramax:register_campaign</h3>
+<h3 id="register">panoramax2vector:register_campaign</h3>
 <p>Ajoute ou met à jour la ligne d'une campagne dans la table <code>campagnes_photos</code> d'un GeoPackage
 (<code>DATABASE</code>, <code>CAMPAIGN</code>, puis les valeurs à écrire).</p>
-<h3 id="fix">panoramax:apply_position_fix</h3>
+<h3 id="fix">panoramax2vector:apply_position_fix</h3>
 <p>Déplace les objets selon le recalage de leur campagne, à partir des champs <code>campagne</code> et
 <code>visees</code>. La couche en entrée n'est pas modifiée ; relancer le traitement sur son résultat ne change rien.</p>
-<pre><code>processing.run("panoramax:apply_position_fix", {
+<pre><code>processing.run("panoramax2vector:apply_position_fix", {
     "INPUT": "saisie.gpkg|layername=mobilier",
     "CAMPAIGNS": "saisie.gpkg",   # la table des campagnes et ses repères
     "OUTPUT": "TEMPORARY_OUTPUT",
 })</code></pre>
-<h3 id="check">panoramax:check_position_fix</h3>
+<h3 id="check">panoramax2vector:check_position_fix</h3>
 <p>Le contrôle croisé d'une campagne (<code>CAMPAIGNS</code> et <code>CAMPAIGN</code>) : un point par endroit mesuré, et
 les sorties <code>STOPS</code>, <code>CHECKED</code>, <code>MEDIAN</code>, <code>MAX</code>.</p>
-<h3 id="compare">panoramax:compare_positions</h3>
+<h3 id="compare">panoramax2vector:compare_positions</h3>
 <p>Compare des objets à des points de référence (un levé, des points pris sur le PCRS) : un trait par paire, l'écart
 médian, le plus grand, le décalage commun et la dispersion qui reste une fois celui-ci retiré. Les paires se font par
 un champ commun (<code>FIELD</code>) ou au plus près (<code>REACH</code>).</p>
-<h3 id="terrain">panoramax:terrain_altitude</h3>
+<h3 id="terrain">panoramax2vector:terrain_altitude</h3>
 <p>Ajoute à des points leur altitude IGN et le modèle qui l'a donnée.</p>
-<h3 id="detect">panoramax:detect_objects</h3>
+<h3 id="detect">panoramax2vector:detect_objects</h3>
 <p>Propose des objets à partir des cadres publiés avec les photos d'une emprise (<code>EXTENT</code>,
 <code>INSTANCE</code>). <code>CAMPAIGNS</code> désigne un GeoPackage de saisie, pour reprendre la hauteur de caméra,
 le cap et le recalage de chaque campagne. <code>MIN_VIEWS</code> et <code>MIN_CONFIDENCE</code> écartent les
 détections isolées ou incertaines. Un objet cadré sur une seule photo est placé par son pied, de façon approchée :
 ces positions sont des propositions à vérifier.</p>
-<h3 id="surfaces">panoramax:complete_surfaces</h3>
+<h3 id="surfaces">panoramax2vector:complete_surfaces</h3>
 <p>Ajoute le quatrième coin aux polygones qui n'en ont que trois, en rectangle (angles droits, premier côté
 conservé) ou en parallélogramme (<code>SHAPE</code>). Les autres polygones sont recopiés ; la couche d'entrée n'est pas
 modifiée.</p>
@@ -1268,7 +1270,7 @@ PAGES["limites.html"] = (
          "Caler le cap avant, poser au moins trois repères et lire le contrôle croisé"],
         ["Recalage : la référence a sa propre précision et sa propre date", "Une orthophoto n'est pas un plan topographique ; un marquage a pu être refait",
          "Pointer sur un PCRS quand vous en avez un, et choisir des marques stables"],
-        ["Objets déplacés par le recalage", "Leur adresse reste celle de l'ancienne position", "Lancer <code>panoramax:geocode</code> avec <code>OVERWRITE</code>"],
+        ["Objets déplacés par le recalage", "Leur adresse reste celle de l'ancienne position", "Lancer <code>panoramax2vector:geocode</code> avec <code>OVERWRITE</code>"],
         ["Cap publié : celui du véhicule, pas toujours celui de l'image", "Le rayon passe toujours du même côté de l'objet",
          "Régler <strong>Correction d'azimut</strong> sur un objet visible sur la carte, avant de commencer une série"],
         ["Caméra sur casque, sac ou guidon", "Le cap change d'une photo à l'autre", "Choisir une séquence prise depuis un véhicule"],
@@ -1324,11 +1326,11 @@ PAGES["developpement.html"] = (
     f"""
 <h2 id="organisation">Organisation</h2>
 """ + table(["Dossier", "Contenu"], [
-        ["<code>panoramax/logic/</code>", "Géométrie, terrain, déroulé de la saisie, modèles de données, calage du cap"],
-        ["<code>panoramax/processing/</code>", "Traitements, appelés aussi par le panneau"],
-        ["<code>panoramax/service/</code>", "API Panoramax, altimétrie, géocodage"],
-        ["<code>panoramax/gui/</code>", "Visionneuse, panneau, affichage sur la carte"],
-        ["<code>panoramax/resources/models/</code>", "Modèles de données JSON"],
+        ["<code>panoramax2vector/logic/</code>", "Géométrie, terrain, déroulé de la saisie, modèles de données, calage du cap"],
+        ["<code>panoramax2vector/processing/</code>", "Traitements, appelés aussi par le panneau"],
+        ["<code>panoramax2vector/service/</code>", "API Panoramax, altimétrie, géocodage"],
+        ["<code>panoramax2vector/gui/</code>", "Visionneuse, panneau, affichage sur la carte"],
+        ["<code>panoramax2vector/resources/models/</code>", "Modèles de données JSON"],
         ["<code>tests/</code>", "Tests unitaires et tests avec QGIS"],
         ["<code>site/</code>", "Cette documentation (<code>build.py</code>)"],
     ]) + """
@@ -1336,7 +1338,7 @@ PAGES["developpement.html"] = (
 <pre><code>&amp; "C:\\Program Files\\QGIS 4.4.0\\bin\\python-qgis.bat" -m pytest tests -o addopts=""</code></pre>
 <p>Ils ne touchent pas au réseau.</p>
 <h2 id="traductions">Traductions</h2>
-<p>Les messages sont en anglais dans le code ; <code>panoramax_fr.ts</code> est lu au démarrage quand aucun fichier
+<p>Les messages sont en anglais dans le code ; <code>panoramax2vector_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
 <pre><code>qgis-plugin-ci package 1.7.1-exp</code></pre>
@@ -1358,14 +1360,14 @@ def page(name, title, body):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Panoramax pour QGIS</title>
+<title>{title} · Panoramax2Vector</title>
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
 <input type="checkbox" id="menu" class="menu-toggle">
 <header class="topbar">
 <label for="menu" class="burger" aria-label="Menu">&#9776;</label>
-<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="brand" href="index.html">Panoramax2Vector</a>
 <a class="gh" href="{REPO}">GitHub</a>
 </header>
 <div class="shell">

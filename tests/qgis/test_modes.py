@@ -15,15 +15,15 @@ from qgis.core import (
 from qgis.gui import QgsGui
 from qgis.testing import start_app
 
-from panoramax.gui.wdg_points import PointsList
-from panoramax.logic import dismissed
-from panoramax.logic.capture_layers import available_models, set_target, stands
-from panoramax.logic.data_model import BUNDLED_MODELS, load_model
-from panoramax.logic.digitizing import DigitizingSession, SessionState, Sighting
-from panoramax.logic.field_types import DOUBLE
-from panoramax.logic.model_layers import create_layers
-from panoramax.logic.photogrammetry import LocalFrame
-from panoramax.model.picture import Picture
+from panoramax2vector.gui.wdg_points import PointsList
+from panoramax2vector.logic import dismissed
+from panoramax2vector.logic.capture_layers import available_models, set_target, stands
+from panoramax2vector.logic.data_model import BUNDLED_MODELS, load_model
+from panoramax2vector.logic.digitizing import DigitizingSession, SessionState, Sighting
+from panoramax2vector.logic.field_types import DOUBLE
+from panoramax2vector.logic.model_layers import create_layers
+from panoramax2vector.logic.photogrammetry import LocalFrame
+from panoramax2vector.model.picture import Picture
 from tests.qgis import test_journey, test_objects
 
 start_app()

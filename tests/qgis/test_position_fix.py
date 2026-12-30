@@ -23,14 +23,14 @@ from qgis.core import (
 )
 from qgis.testing import start_app
 
-from panoramax.gui.wdg_settings import add_ortho, has_ortho
-from panoramax.logic import aims, position_fix, shapes
-from panoramax.logic.calibration import context_from_picture
-from panoramax.logic.campaigns import campaign_code, read_campaign, write_campaign
-from panoramax.logic.photogrammetry import LocalFrame, Sighting
-from panoramax.processing.apply_position_fix import ApplyPositionFixAlgorithm
-from panoramax.processing.check_position_fix import CheckPositionFixAlgorithm
-from panoramax.processing.compare_positions import (
+from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
+from panoramax2vector.logic import aims, position_fix, shapes
+from panoramax2vector.logic.calibration import context_from_picture
+from panoramax2vector.logic.campaigns import campaign_code, read_campaign, write_campaign
+from panoramax2vector.logic.photogrammetry import LocalFrame, Sighting
+from panoramax2vector.processing.apply_position_fix import ApplyPositionFixAlgorithm
+from panoramax2vector.processing.check_position_fix import CheckPositionFixAlgorithm
+from panoramax2vector.processing.compare_positions import (
     ComparePositionsAlgorithm,
     pair,
     statistics,

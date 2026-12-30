@@ -7,8 +7,8 @@ from qgis.PyQt.QtCore import QPoint
 from qgis.PyQt.QtGui import QColor, QPixmap
 from qgis.PyQt.QtWidgets import QApplication
 
-from panoramax.gui.panoramax_widget import PanoramaxWidget
-from panoramax.logic.tilt import camera_to_level, level_to_camera, normalize_tilt
+from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
+from panoramax2vector.logic.tilt import camera_to_level, level_to_camera, normalize_tilt
 
 
 class TestTilt(unittest.TestCase):

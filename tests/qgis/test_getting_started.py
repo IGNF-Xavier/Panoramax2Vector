@@ -11,26 +11,26 @@ from unittest import mock
 from qgis.core import QgsProject, QgsVectorLayer
 from qgis.testing import start_app
 
-from panoramax.gui.wdg_model_editor import ModelEditor
-from panoramax.gui.wdg_models import ModelsPage, read_content
-from panoramax.gui.wdg_settings import has_ortho
-from panoramax.logic import data_model
-from panoramax.logic.calibration import CalibrationLibrary, context_from_picture
-from panoramax.logic.campaigns import (
+from panoramax2vector.gui.wdg_model_editor import ModelEditor
+from panoramax2vector.gui.wdg_models import ModelsPage, read_content
+from panoramax2vector.gui.wdg_settings import has_ortho
+from panoramax2vector.logic import data_model
+from panoramax2vector.logic.calibration import CalibrationLibrary, context_from_picture
+from panoramax2vector.logic.campaigns import (
     CALIBRATED,
     campaign_code,
     geopackage_of,
     read_campaign,
     table_source,
 )
-from panoramax.logic.data_model import BUNDLED_MODELS, ModelError, load_model
-from panoramax.logic.height_calibration import (
+from panoramax2vector.logic.data_model import BUNDLED_MODELS, ModelError, load_model
+from panoramax2vector.logic.height_calibration import (
     CalibrationError,
     camera_height,
     camera_height_from_object,
 )
-from panoramax.model.picture import _camera_height
-from panoramax.processing.runner import run_algorithm
+from panoramax2vector.model.picture import _camera_height
+from panoramax2vector.processing.runner import run_algorithm
 from tests.qgis.test_journey import ONE, TWO, TestJourney
 
 start_app()

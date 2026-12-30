@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from qgis.core import QgsPointXY
 from qgis.testing import start_app
 
-from panoramax.gui.dlg_image_viewer import DlgImageViewer
-from panoramax.gui.panoramax_map_tool import PanoramaxMapTool
-from panoramax.logic.nearby import ahead, newest, per_campaign
+from panoramax2vector.gui.dlg_image_viewer import DlgImageViewer
+from panoramax2vector.gui.panoramax_map_tool import PanoramaxMapTool
+from panoramax2vector.logic.nearby import ahead, newest, per_campaign
 
 start_app()
 

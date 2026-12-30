@@ -18,8 +18,8 @@ from unittest.mock import patch
 from qgis.testing import unittest
 
 # project
-from panoramax.__about__ import __version__
-from panoramax.toolbelt.preferences import (
+from panoramax2vector.__about__ import __version__
+from panoramax2vector.toolbelt.preferences import (
     PREFIX_ENV_VARIABLE,
     PlgOptionsManager,
     PlgSettingsStructure,

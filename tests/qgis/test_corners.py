@@ -19,13 +19,13 @@ from qgis.core import (
 )
 from qgis.testing import start_app
 
-from panoramax.logic import shapes
-from panoramax.logic.data_model import DataModel, ModelLayer
-from panoramax.logic.digitizing import SessionState
-from panoramax.logic.field_types import STRING
-from panoramax.logic.model_layers import create_layers, ensure_capture_fields
-from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
-from panoramax.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
+from panoramax2vector.logic import shapes
+from panoramax2vector.logic.data_model import DataModel, ModelLayer
+from panoramax2vector.logic.digitizing import SessionState
+from panoramax2vector.logic.field_types import STRING
+from panoramax2vector.logic.model_layers import create_layers, ensure_capture_fields
+from panoramax2vector.processing.locate_from_aims import LocateFromAimsAlgorithm
+from panoramax2vector.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
 from tests.qgis import test_by_sight, test_journey
 
 start_app()

@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from panoramax.logic import lens as lens_module
-from panoramax.logic.lens import (
+from panoramax2vector.logic import lens as lens_module
+from panoramax2vector.logic.lens import (
     LENSES_DIR,
     TAG,
     LensError,
@@ -19,8 +19,8 @@ from panoramax.logic.lens import (
     parse_cameras,
     parse_lens,
 )
-from panoramax.logic.photogrammetry import pixel_to_angles, project
-from panoramax.model.picture import _tag_value
+from panoramax2vector.logic.photogrammetry import pixel_to_angles, project
+from panoramax2vector.model.picture import _tag_value
 
 WIDTH, HEIGHT = 1920, 1080
 HEADING = 47.0

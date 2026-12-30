@@ -5,10 +5,10 @@ import unittest
 
 from qgis.core import QgsPointXY
 
-from panoramax.logic.digitizing import DigitizingSession
-from panoramax.logic.ground import profile_distances, ray_ground_distance
-from panoramax.logic.photogrammetry import LocalFrame, Sighting
-from panoramax.service.altimetry import parse_elevations
+from panoramax2vector.logic.digitizing import DigitizingSession
+from panoramax2vector.logic.ground import profile_distances, ray_ground_distance
+from panoramax2vector.logic.photogrammetry import LocalFrame, Sighting
+from panoramax2vector.service.altimetry import parse_elevations
 
 CAMERA = QgsPointXY(2.3522, 48.8566)
 

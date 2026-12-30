@@ -1,6 +1,6 @@
 """Scope of a heading calibration: same author, same day, or ask again."""
 
-from panoramax.logic.calibration import (
+from panoramax2vector.logic.calibration import (
     CalibrationContext,
     CalibrationLibrary,
     context_from_picture,

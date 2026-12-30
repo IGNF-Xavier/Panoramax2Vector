@@ -1,0 +1,25 @@
+[general]
+name=Panoramax2Vector
+about=Tools related to Panoramax project (based on GeoVisio stack). Documentation (in French): https://ignf-xavier.github.io/Panoramax2Vector/
+category=Web
+hasProcessingProvider=yes
+description=Display your immersive views hosted on a Panoramax instance and digitize objects from them.
+icon=resources/images/logo_panoramax_qgis.png
+tags=panoramax,mapillary,geovisio,street view,immersive,digitizing,photogrammetry
+
+# credits and contact
+author=Julien Moura, Florent Fougères, Quentin Gouhoury, Paul-Emmanuel Gautreau
+email=panoramax+qgis@panoramax.fr
+homepage=https://ignf-xavier.github.io/Panoramax2Vector/
+repository=https://github.com/IGNF-Xavier/Panoramax2Vector
+tracker=https://github.com/IGNF-Xavier/Panoramax2Vector/issues
+
+# experimental flag
+deprecated=False
+experimental=True
+qgisMinimumVersion=3.44
+qgisMaximumVersion=4.99
+
+# versioning
+version=1.7.1-exp
+changelog=

@@ -6,8 +6,8 @@ from urllib.parse import unquote
 
 from qgis.core import QgsPointXY
 
-from panoramax.logic.photogrammetry import LocalFrame
-from panoramax.service.geocoding import (
+from panoramax2vector.logic.photogrammetry import LocalFrame
+from panoramax2vector.service.geocoding import (
     LINKS,
     PARCELS,
     GeocodingClient,

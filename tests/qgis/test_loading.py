@@ -9,7 +9,7 @@ from qgis.PyQt.QtGui import QPixmap
 from qgis.PyQt.QtWidgets import QMainWindow
 from qgis.testing import start_app
 
-from panoramax.gui.panoramax_map_tool import PanoramaxMapTool
+from panoramax2vector.gui.panoramax_map_tool import PanoramaxMapTool
 
 start_app()
 

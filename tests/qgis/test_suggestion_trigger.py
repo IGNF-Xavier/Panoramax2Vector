@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from qgis.core import QgsPointXY
 from qgis.gui import QgsMapCanvas
 
-from panoramax.gui.digitizing_controller import DigitizingController
-from panoramax.gui.dlg_digitizing import DlgDigitizing
-from panoramax.gui.dlg_second_view import DlgSecondView
+from panoramax2vector.gui.digitizing_controller import DigitizingController
+from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
+from panoramax2vector.gui.dlg_second_view import DlgSecondView
 
 
 class _Signal:

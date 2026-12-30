@@ -19,10 +19,10 @@ from qgis.core import (
 from qgis.PyQt.QtWidgets import QApplication, QPushButton, QWidget
 from qgis.testing import start_app
 
-from panoramax.gui.wdg_actions import ActionBar
-from panoramax.logic import shapes
-from panoramax.logic.digitizing import SessionState
-from panoramax.processing.runner import run_algorithm, start_algorithm
+from panoramax2vector.gui.wdg_actions import ActionBar
+from panoramax2vector.logic import shapes
+from panoramax2vector.logic.digitizing import SessionState
+from panoramax2vector.processing.runner import run_algorithm, start_algorithm
 from tests.qgis import test_journey
 
 start_app()
@@ -224,7 +224,7 @@ class TestRobustness(unittest.TestCase):
         said, done = [], []
 
         def hear(message, tag, level) -> None:
-            if tag == "Panoramax":
+            if tag == "Panoramax2Vector":
                 said.append(message)
 
         log = QgsApplication.messageLog()

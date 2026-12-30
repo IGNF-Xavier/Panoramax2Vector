@@ -17,11 +17,11 @@ from qgis.core import (
 )
 from qgis.testing import start_app
 
-from panoramax.logic.field_types import STRING
-from panoramax.processing.geocode import GeocodeAlgorithm
-from panoramax.processing.terrain_altitude import TerrainAltitudeAlgorithm
-from panoramax.service.altimetry import RESOURCES, AltimetryClient
-from panoramax.service.geocoding import GeocodingClient
+from panoramax2vector.logic.field_types import STRING
+from panoramax2vector.processing.geocode import GeocodeAlgorithm
+from panoramax2vector.processing.terrain_altitude import TerrainAltitudeAlgorithm
+from panoramax2vector.service.altimetry import RESOURCES, AltimetryClient
+from panoramax2vector.service.geocoding import GeocodingClient
 from tests.qgis import test_journey
 
 start_app()

@@ -11,9 +11,9 @@ from qgis.PyQt.QtCore import QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import QApplication, QDialog, QLabel
 
-from panoramax.gui.picture_links import PictureLinks
-from panoramax.logic.catalogue import table_name, type_field, values_of
-from panoramax.service.api_client import parse_candidates
+from panoramax2vector.gui.picture_links import PictureLinks
+from panoramax2vector.logic.catalogue import table_name, type_field, values_of
+from panoramax2vector.service.api_client import parse_candidates
 from tests.qgis import test_journey
 
 

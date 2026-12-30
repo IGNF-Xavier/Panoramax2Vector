@@ -4,7 +4,7 @@ import json
 import math
 import unittest
 
-from panoramax.logic.lens import from_warp_tag
+from panoramax2vector.logic.lens import from_warp_tag
 
 # the SuperView example of StreetCam2Panoramax
 SUPERVIEW = {

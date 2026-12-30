@@ -8,12 +8,12 @@ from qgis.gui import QgsMapCanvas
 from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt
 from qgis.PyQt.QtGui import QKeyEvent, QPixmap
 
-from panoramax.gui.digitizing_controller import DigitizingController
-from panoramax.gui.dlg_digitizing import DlgDigitizing
-from panoramax.gui.dlg_image_viewer import DlgImageViewer
-from panoramax.gui.dlg_second_view import DlgSecondView
-from panoramax.gui.panoramax_widget import PanoramaxWidget
-from panoramax.logic.photogrammetry import Sighting, expected_direction
+from panoramax2vector.gui.digitizing_controller import DigitizingController
+from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
+from panoramax2vector.gui.dlg_image_viewer import DlgImageViewer
+from panoramax2vector.gui.dlg_second_view import DlgSecondView
+from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
+from panoramax2vector.logic.photogrammetry import Sighting, expected_direction
 
 
 def picture(name: str, latitude: float, next_name: str | None):

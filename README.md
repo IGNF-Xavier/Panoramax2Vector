@@ -1,22 +1,24 @@
-# Panoramax - extension QGIS avec saisie d'objets dans les images
+# Panoramax2Vector - extension QGIS de saisie d'objets dans les images Panoramax
 
 Consultez les vues immersives [Panoramax](https://panoramax.fr) dans QGIS et saisissez les objets qu'elles montrent : visez un objet sur deux prises de vue (ou une seule, à son pied), dites ce que c'est dans la liste, l'extension calcule sa position et son altitude, puis ouvre le formulaire de la couche.
 
-Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panoramax/clients/qgis-plugin), à laquelle elle ajoute la saisie d'objets.
+Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panoramax/clients/qgis-plugin), à laquelle elle ajoute la saisie d'objets. Elle s'appelait « Panoramax » jusqu'à la version 1.7.0-exp.
 
-**[Documentation, tutoriels et vidéos](https://ignf-xavier.github.io/qgis_panoramax/)** · **[Méthodes et calculs](https://ignf-xavier.github.io/qgis_panoramax/methodes.html)**
+**[Documentation, tutoriels et vidéos](https://ignf-xavier.github.io/Panoramax2Vector/)** · **[Méthodes et calculs](https://ignf-xavier.github.io/Panoramax2Vector/methodes.html)**
 
 ![Un panneau saisi depuis deux photos de rue : visée dans la photo, point calculé sur la carte, fiche préremplie avec les photos datées et cliquables](docs/img/apercu.jpg)
 
 <sub>Photos : Panoramax, tdelmas, licence etalab-2.0. Orthophoto : IGN.</sub>
 
-> ⚠️ **Prototype expérimental.** La précision absolue est limitée par le GNSS des images (un [recalage](#recaler-la-position-facultatif) peut la réduire) et le cap doit souvent être calé à la main. Lisez les [limites connues](#limites-connues) avant d'exploiter les résultats. Retours et corrections bienvenus dans les [tickets](https://github.com/IGNF-Xavier/qgis_panoramax/issues).
+> ⚠️ **Prototype expérimental.** La précision absolue est limitée par le GNSS des images (un [recalage](#recaler-la-position-facultatif) peut la réduire) et le cap doit souvent être calé à la main. Lisez les [limites connues](#limites-connues) avant d'exploiter les résultats. Retours et corrections bienvenus dans les [tickets](https://github.com/IGNF-Xavier/Panoramax2Vector/issues).
 
 ## Installation
 
-1. Téléchargez le zip depuis la [page des versions publiées](https://github.com/IGNF-Xavier/qgis_panoramax/releases).
+1. Téléchargez le zip depuis la [page des versions publiées](https://github.com/IGNF-Xavier/Panoramax2Vector/releases).
 2. Dans QGIS : **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**.
 3. Redémarrez QGIS si une version précédente était chargée.
+
+Venant d'une version nommée « Panoramax » (1.7.0-exp ou avant) : désinstallez-la d'abord. Vos réglages, modèles et objectifs importés sont repris.
 
 Fonctionne avec QGIS 3.44 ou plus récent, QGIS 4 compris. Rien d'autre à installer. Le panneau sous la carte a quatre onglets, **Saisie**, **Relevé**, **Modèles** et **Réglages** : aucune fenêtre ne s'ouvre par-dessus QGIS. **Réglages** dit ce qui est prêt (fond BD ORTHO, services, Traitement) et le complète. Des liens mènent d'un onglet à l'autre : depuis la saisie vers les réglages ou le relevé, et vers la saisie dès qu'une question sur les photos attend.
 
@@ -115,7 +117,7 @@ La position d'une photo est souvent fausse de plusieurs mètres. Si une marque a
 
 <sub>Montreuil, trois repères : recalage de 5,3 m, contrôle croisé de 1,3 m en médiane. Photos : Panoramax, nassigny, licence etalab-2.0. Orthophoto : IGN.</sub>
 
-Le recalage déplace les prises de vue sans les faire tourner : [calez le cap](#caler-le-cap) d'abord. [Tutoriel illustré et vidéo](https://ignf-xavier.github.io/qgis_panoramax/recalage.html).
+Le recalage déplace les prises de vue sans les faire tourner : [calez le cap](#caler-le-cap) d'abord. [Tutoriel illustré et vidéo](https://ignf-xavier.github.io/Panoramax2Vector/recalage.html).
 
 ## Couches prêtes à l'emploi
 
@@ -143,23 +145,23 @@ L'onglet **Modèles** permet d'importer, d'exporter, de dupliquer et d'éditer u
 
 ## Traitements
 
-Disponibles dans la boîte à outils, groupe **Panoramax**, et utilisables dans le modeleur :
+Disponibles dans la boîte à outils, groupe **Panoramax2Vector**, et utilisables dans le modeleur :
 
 | Traitement | Rôle |
 | :-- | :-- |
-| `panoramax:create_layers` | Créer les couches d'un modèle. |
-| `panoramax:detect_objects` | Proposer des objets à partir des cadres publiés avec les photos. |
-| `panoramax:locate_from_aims` | Positionner des objets à partir d'une couche de visées (azimut, site), avec leur hauteur. |
-| `panoramax:geocode` | Ajouter adresse et commune à une couche existante. |
-| `panoramax:recompute_from_aims` | Recalculer des objets à partir de leurs visées, après un étalonnage ou un calage du cap. |
-| `panoramax:import_lens` | Ajouter un [modèle d'objectif](https://ignf-xavier.github.io/qgis_panoramax/methodes.html#objectif) (`cameras.json` d'OpenSfM). |
-| `panoramax:calibrate_camera_height` | Calculer la hauteur de caméra à partir d'une dimension connue : largeur au sol ou hauteur d'un objet. |
-| `panoramax:register_campaign` | Enregistrer une campagne de photos dans un GeoPackage. |
-| `panoramax:apply_position_fix` | Déplacer les objets selon le recalage de leur campagne. |
-| `panoramax:check_position_fix` | Contrôler un recalage, repère par repère. |
-| `panoramax:compare_positions` | Mesurer les écarts entre des objets et des points de référence. |
-| `panoramax:terrain_altitude` | Ajouter l'altitude IGN à des points. |
-| `panoramax:complete_surfaces` | Fermer les surfaces dont trois coins seulement ont été saisis. |
+| `panoramax2vector:create_layers` | Créer les couches d'un modèle. |
+| `panoramax2vector:detect_objects` | Proposer des objets à partir des cadres publiés avec les photos. |
+| `panoramax2vector:locate_from_aims` | Positionner des objets à partir d'une couche de visées (azimut, site), avec leur hauteur. |
+| `panoramax2vector:geocode` | Ajouter adresse et commune à une couche existante. |
+| `panoramax2vector:recompute_from_aims` | Recalculer des objets à partir de leurs visées, après un étalonnage ou un calage du cap. |
+| `panoramax2vector:import_lens` | Ajouter un [modèle d'objectif](https://ignf-xavier.github.io/Panoramax2Vector/methodes.html#objectif) (`cameras.json` d'OpenSfM). |
+| `panoramax2vector:calibrate_camera_height` | Calculer la hauteur de caméra à partir d'une dimension connue : largeur au sol ou hauteur d'un objet. |
+| `panoramax2vector:register_campaign` | Enregistrer une campagne de photos dans un GeoPackage. |
+| `panoramax2vector:apply_position_fix` | Déplacer les objets selon le recalage de leur campagne. |
+| `panoramax2vector:check_position_fix` | Contrôler un recalage, repère par repère. |
+| `panoramax2vector:compare_positions` | Mesurer les écarts entre des objets et des points de référence. |
+| `panoramax2vector:terrain_altitude` | Ajouter l'altitude IGN à des points. |
+| `panoramax2vector:complete_surfaces` | Fermer les surfaces dont trois coins seulement ont été saisis. |
 
 La saisie lance ces mêmes traitements.
 
@@ -179,7 +181,7 @@ Le réglage est mémorisé par **session** : appareil, auteur et jour de prise d
 | Même appareil et même auteur, autre jour | La dernière valeur connue, signalée en orange : à vérifier par une visée. |
 | Autre appareil ou autre auteur | Celle de cet équipement s'il est connu, sinon zéro. |
 
-Si l'erreur augmente en s'éloignant du centre de l'image, le cap n'est pas en cause : vérifiez dans le journal de QGIS (onglet `Panoramax`) qu'une image annoncée 360° est bien au format 2:1.
+Si l'erreur augmente en s'éloignant du centre de l'image, le cap n'est pas en cause : vérifiez dans le journal de QGIS (onglet `Panoramax2Vector`) qu'une image annoncée 360° est bien au format 2:1.
 
 ## Juger la qualité d'un point
 
@@ -191,7 +193,7 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 
 ## Limites connues
 
-- **Précision absolue** : celle du GNSS des images, 4 à 12 m sur les [campagnes sans RTK mesurées](https://ignf-xavier.github.io/qgis_panoramax/test-localisation.html). Les formes et dimensions sont bien meilleures, à quelques décimètres.
+- **Précision absolue** : celle du GNSS des images, 4 à 12 m sur les [campagnes sans RTK mesurées](https://ignf-xavier.github.io/Panoramax2Vector/test-localisation.html). Les formes et dimensions sont bien meilleures, à quelques décimètres.
 - **Recalage** : une translation mesurée en quelques points ; elle ne corrige pas un cap faux, dépend de la précision de la référence, et les objets déplacés gardent leur ancienne adresse.
 - **Photos autour** : la recherche des autres prises de vue porte sur 25 m.
 - **Cap** : une caméra portée sur un casque, un sac ou un guidon pivote d'une image à l'autre ; aucune correction fixe ne convient. Multipliez les visées.
@@ -212,11 +214,11 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 
 | Dossier | Contenu |
 | :-- | :-- |
-| `panoramax/logic/` | Photogrammétrie, déroulé de la saisie, calage du cap (sans interface). |
-| `panoramax/gui/` | Visionneuse, panneau de saisie, affichage sur la carte. |
-| `panoramax/processing/` | Algorithmes de la boîte à outils de traitements. |
-| `panoramax/service/` | Appels à l'API Panoramax, à l'altimétrie et au géocodage. |
-| `panoramax/resources/models/` | Modèles de données. |
+| `panoramax2vector/logic/` | Photogrammétrie, déroulé de la saisie, calage du cap (sans interface). |
+| `panoramax2vector/gui/` | Visionneuse, panneau de saisie, affichage sur la carte. |
+| `panoramax2vector/processing/` | Algorithmes de la boîte à outils de traitements. |
+| `panoramax2vector/service/` | Appels à l'API Panoramax, à l'altimétrie et au géocodage. |
+| `panoramax2vector/resources/models/` | Modèles de données. |
 | `tests/` | Tests unitaires et tests avec QGIS. |
 
 Lancer les tests avec le Python de QGIS :

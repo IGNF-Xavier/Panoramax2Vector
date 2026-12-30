@@ -18,12 +18,12 @@ from qgis.core import (
     QgsWkbTypes,
 )
 
-from panoramax.logic import aims
-from panoramax.logic.digitizing import DigitizingSession, SessionState
-from panoramax.logic.model_layers import ensure_capture_fields
-from panoramax.logic.photogrammetry import LocalFrame, Sighting
-from panoramax.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
-from panoramax.processing.runner import run_algorithm
+from panoramax2vector.logic import aims
+from panoramax2vector.logic.digitizing import DigitizingSession, SessionState
+from panoramax2vector.logic.model_layers import ensure_capture_fields
+from panoramax2vector.logic.photogrammetry import LocalFrame, Sighting
+from panoramax2vector.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
+from panoramax2vector.processing.runner import run_algorithm
 from tests.qgis.test_journey import TestJourney
 
 FRAME = LocalFrame(QgsPointXY(2.4, 48.85))

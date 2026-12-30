@@ -1,4 +1,4 @@
-from panoramax.logic.image_viewer import compute_center_x_for_heading
+from panoramax2vector.logic.image_viewer import compute_center_x_for_heading
 
 
 def test_center_on_heading_0deg():

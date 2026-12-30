@@ -25,13 +25,13 @@ couches QGIS (GeoPackage)
 
 | Dossier | Rôle | Règle |
 | :-- | :-- | :-- |
-| `panoramax/gui` | Widgets et enchaînement | Aucun calcul géométrique : il est demandé à `logic` ou à un traitement |
-| `panoramax/logic` | Calculs, modèles de données, état de la saisie | Testable sans interface |
-| `panoramax/processing` | Algorithmes de la boîte à outils | L'interface lance ces mêmes classes |
-| `panoramax/service` | Réseau : Panoramax, altimétrie, géocodage | Un échec ne bloque pas la saisie |
-| `panoramax/model` | Photo, séquence, instance | Objets de valeur |
-| `panoramax/toolbelt` | Réglages, journal, traductions | |
-| `panoramax/resources` | Modèles de données, objectifs, styles, traductions | Données, pas de code |
+| `panoramax2vector/gui` | Widgets et enchaînement | Aucun calcul géométrique : il est demandé à `logic` ou à un traitement |
+| `panoramax2vector/logic` | Calculs, modèles de données, état de la saisie | Testable sans interface |
+| `panoramax2vector/processing` | Algorithmes de la boîte à outils | L'interface lance ces mêmes classes |
+| `panoramax2vector/service` | Réseau : Panoramax, altimétrie, géocodage | Un échec ne bloque pas la saisie |
+| `panoramax2vector/model` | Photo, séquence, instance | Objets de valeur |
+| `panoramax2vector/toolbelt` | Réglages, journal, traductions | |
+| `panoramax2vector/resources` | Modèles de données, objectifs, styles, traductions | Données, pas de code |
 
 ### Composants principaux
 
@@ -62,14 +62,14 @@ Règle de fil d'exécution : **une couche se lit dans `prepareAlgorithm`** (fil 
 `processAlgorithm` (fil de la tâche). La lire depuis la tâche peut faire tomber QGIS si la couche est retirée
 pendant le calcul.
 
-`panoramax:compare_positions` n'est proposé que dans la boîte à outils.
+`panoramax2vector:compare_positions` n'est proposé que dans la boîte à outils.
 
 ## Flux d'une saisie
 
 1. Clic sur la carte : la photo est demandée sans bloquer (`ApiClient.request_*`).
 2. Clic dans la photo : la position du pixel devient un azimut et un site (objectif, inclinaison, cap).
 3. Les altitudes nécessaires sont lues en tâche de fond puis gardées en mémoire.
-4. `panoramax:locate_from_aims` calcule la position et la précision.
+4. `panoramax2vector:locate_from_aims` calcule la position et la précision.
 5. Le type choisi désigne la couche ; l'adresse est lue en tâche de fond.
 6. L'objet est ajouté à la couche en édition. **L'extension n'enregistre jamais la couche** à la place de
    l'utilisateur.
@@ -89,7 +89,7 @@ pendant le calcul.
 - **Nouveau modèle de données** : un JSON dans l'onglet Modèles ; pour un modèle fourni, `resources/models`.
 - **Nouveau traitement** : classe dans `processing`, ajout dans `provider.py`, et dans `ALGORITHMS` de `runner.py`
   si l'interface le lance.
-- **Nouvel objectif** : `cameras.json` par `panoramax:import_lens`, ou `resources/lenses`.
+- **Nouvel objectif** : `cameras.json` par `panoramax2vector:import_lens`, ou `resources/lenses`.
 - **Nouveau modèle d'altitude** : `RESOURCES` dans `service/altimetry.py`.
 
 ## Compatibilité QGIS 3 et 4
@@ -112,4 +112,4 @@ Le même code sert PyQt5 et PyQt6 :
 - La recherche des annotations est limitée à une emprise de 1,5 km de large.
 
 Les limites d'usage sont décrites sur la
-[page des limites connues](https://ignf-xavier.github.io/qgis_panoramax/limites.html).
+[page des limites connues](https://ignf-xavier.github.io/Panoramax2Vector/limites.html).
