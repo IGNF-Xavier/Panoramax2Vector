@@ -25,6 +25,7 @@ caption: Contribution guide
 maxdepth: 1
 ---
 development/contribute
+development/architecture
 development/environment
 development/documentation
 development/translation

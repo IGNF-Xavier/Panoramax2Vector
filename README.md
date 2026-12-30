@@ -45,6 +45,8 @@ Une seule image ne donne pas la distance d'un objet. Deux façons de l'obtenir :
 4. **Point** : la fiche s'ouvre à côté des photos. **Ligne ou surface** : visez les sommets suivants, puis **Terminer et remplir le formulaire**.
 5. **Enregistrer l'objet** l'ajoute à la couche ; le suivant se saisit aussitôt.
 
+Sur un projet vide, la carte ne situe rien : les couches sont créées à la première photo, en Lambert-93 en France (système officiel outre-mer, sinon zone UTM). La carte, elle, garde son système.
+
 L'extension n'enregistre pas la couche : sauvegardez vos modifications vous-même.
 
 ### Retrouver les photos d'un objet
@@ -53,11 +55,17 @@ La fiche se termine par un tableau des photos visées, avec leur **date et leur 
 
 ### Choisir la deuxième prise de vue
 
-L'image suivante convient souvent. Sinon, après la première visée, des **carrés verts** signalent sur la carte jusqu'à 8 prises de vue bien placées, pour un objet situé entre 5 et 30 m de la trajectoire. Le bouton **Voir une vue conseillée** les affiche l'une après l'autre dans la seconde vue. Le choix est purement géométrique : un mur, un véhicule ou un arbre peut masquer l'objet.
+L'image suivante convient souvent. Sinon, après la première visée, des **carrés verts** signalent sur la carte jusqu'à 8 prises de vue bien placées, pour un objet situé entre 5 et 30 m de la trajectoire. Le bouton **Voir une vue conseillée** les affiche l'une après l'autre dans la seconde vue. Le choix est purement géométrique : pour une photo plane, seules les prises de vue qui cadrent l'emplacement attendu sont proposées, mais un mur, un véhicule ou un arbre peut masquer l'objet.
 
 ### Visée unique
 
 Cochez **Visée unique**, dans les réglages, et indiquez la **hauteur de la caméra** : un clic au pied de l'objet suffit. À réserver aux objets posés au sol, à moins de 15 m.
+
+Pour un seul objet caché sur les autres photos, pas besoin de l'option : après la première visée, **Visible sur cette photo seulement**.
+
+### Surface dont un coin est caché
+
+Après trois coins, **Fermer en rectangle** ou **Fermer en parallélogramme**. Les couches de surfaces gardent leur aire dans `surface_m2`.
 
 ### Hauteur de caméra, par campagne
 
@@ -83,6 +91,15 @@ Chaque objet porte son code de `campagne` et la hauteur utilisée ; le GeoPackag
 | Tracer l'origine de la mesure | **Champ source** reçoit l'instance, les images utilisées et leur date. |
 
 > L'altitude IGN et l'adresse envoient les positions à `data.geopf.fr` (hors de France, l'adresse vient de `nominatim.openstreetmap.org`). Décochez **Altitude du terrain IGN** et **Adresse et commune** pour l'éviter.
+
+## Objets repérés dans les photos
+
+Certaines photos arrivent avec des cadres : panneaux détectés par l'instance Panoramax, ou objets encadrés par la personne qui les a versées. Dans **Saisie**, **Chercher les objets des photos** réunit ceux de l'emprise affichée et les présente un à un, sur place :
+
+- les tags du cadre sont affichés tels que publiés ; **le type de l'objet est choisi par l'opérateur** dans ses couches. Seuls les panneaux détectés par l'instance reçoivent d'office le type « Panneau de signalisation » ;
+- le code d'un panneau est celui que Panoramax calcule, parfois un jour ou deux après le versement. Un panneau se valide sans l'attendre : une recherche ultérieure ajoute le code à ceux déjà saisis, sans remplacer un code choisi à la main ;
+- un objet encadré sur une seule photo est posé au sol ; un clic sur le même objet dans la photo de droite, le long de la bande orange, donne la deuxième visée ;
+- les cadres et les repères de la carte sont cliquables.
 
 ## Recaler la position (facultatif)
 
@@ -131,6 +148,7 @@ Disponibles dans la boîte à outils, groupe **Panoramax**, et utilisables dans 
 | Traitement | Rôle |
 | :-- | :-- |
 | `panoramax:create_layers` | Créer les couches d'un modèle. |
+| `panoramax:detect_objects` | Proposer des objets à partir des cadres publiés avec les photos. |
 | `panoramax:locate_from_aims` | Positionner des objets à partir d'une couche de visées (azimut, site), avec leur hauteur. |
 | `panoramax:geocode` | Ajouter adresse et commune à une couche existante. |
 | `panoramax:recompute_from_aims` | Recalculer des objets à partir de leurs visées, après un étalonnage ou un calage du cap. |
@@ -141,6 +159,7 @@ Disponibles dans la boîte à outils, groupe **Panoramax**, et utilisables dans 
 | `panoramax:check_position_fix` | Contrôler un recalage, repère par repère. |
 | `panoramax:compare_positions` | Mesurer les écarts entre des objets et des points de référence. |
 | `panoramax:terrain_altitude` | Ajouter l'altitude IGN à des points. |
+| `panoramax:complete_surfaces` | Fermer les surfaces dont trois coins seulement ont été saisis. |
 
 La saisie lance ces mêmes traitements.
 
@@ -183,6 +202,11 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 - **GNSS d'une photo à l'autre** : en rue étroite, deux photos voisines peuvent se contredire de 2 à 3 m ; deux visées placent alors moins bien l'objet qu'une seule. Contrôlez avec une troisième et l'orthophoto.
 - **Images planes** : le modèle d'objectif vient de la photo (tag `camera:distortion`) ou d'un `cameras.json` importé ; quelques GoPro sont fournies. Les couches créées prennent le CRS du projet, sauf s'il est en degrés ou en Web Mercator : Lambert-93, système officiel outre-mer, sinon zone UTM. Les photos étirées (SuperView, HyperView) sont lues avec leur tag `camera:warp`. Le modèle reconnu d'après la photo est à confirmer une fois par campagne ; sans modèle, rien n'est bloqué, visez près du centre.
 - **Pas d'ajustement de faisceaux** : positions et orientations sont prises telles que publiées.
+
+## Feuille de route
+
+- **Correspondance des types** : elle deviendrait possible si les modèles de cette extension étaient repris à la saisie des annotations dans [StreetCam2Panoramax](https://github.com/IGNF-Xavier/StreetCam2Panoramax). Aujourd'hui les tags y sont libres, donc seulement affichés.
+- **Autres objets détectés** : à terme, une détection automatique d'autres mobiliers, comme pour les panneaux aujourd'hui.
 
 ## Développement
 

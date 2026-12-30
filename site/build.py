@@ -11,7 +11,7 @@ REPO = "https://github.com/IGNF-Xavier/qgis_panoramax"
 RELEASES = REPO + "/releases"
 
 MENU = [
-    ("Découvrir", [("index.html", "Accueil"), ("installation.html", "Installation"), ("prise-en-main.html", "Prise en main")]),
+    ("Découvrir", [("index.html", "Accueil"), ("installation.html", "Installation"), ("prise-en-main.html", "Prise en main"), ("parcours.html", "De la vidéo à la carte")]),
     (
         "Tutoriels",
         [
@@ -23,6 +23,7 @@ MENU = [
             ("hauteur.html", "6. Hauteur d'un objet"),
             ("parcourir.html", "7. Rues et campagnes"),
             ("recalage.html", "8. Recaler la position"),
+            ("annotations.html", "9. Annotations des photos"),
             ("precision.html", "Réussir ses visées"),
         ],
     ),
@@ -207,6 +208,7 @@ l'extension calcule sa position et son altitude, puis ouvre sa fiche à côté d
 <a href="hauteur.html"><strong>6. Hauteur d'un objet</strong><span>Un clic au sommet.</span></a>
 <a href="parcourir.html"><strong>7. Rues et campagnes</strong><span>Changer de date, continuer dans une autre rue.</span></a>
 <a href="recalage.html"><strong>8. Recaler la position</strong><span>Facultatif : un repère au sol corrige le décalage du GNSS.</span></a>
+<a href="annotations.html"><strong>9. Annotations</strong><span>Les objets déjà encadrés sur les photos, présentés un à un.</span></a>
 <a href="test-localisation.html"><strong>Test 1 : localisation</strong><span>Erreur des photos et gain du recalage, avec et sans RTK.</span></a>
 <a href="essai-terrain.html"><strong>Test 2 : hauteurs</strong><span>15 objets mesurés au mètre : 2 cm d'écart médian.</span></a>
 <a href="methodes.html"><strong>Méthodes</strong><span>Calcul, budget d'erreur, champs et traitements.</span></a>
@@ -277,7 +279,12 @@ l'accès à Panoramax et à la Géoplateforme et l'extension Traitement, et port
         ["Des couches, mais il en manque", "Le panneau le signale ; l'onglet <strong>Relevé</strong> puis <strong>Commencer</strong> les ajoute à côté des autres"],
         ["Des GeoPackages, mais aucun projet", "<strong>Ouvrir des couches existantes…</strong>, puis cochez au besoin d'autres modèles"],
         ["Rien", "Le mobilier urbain est proposé coché : <strong>Commencer</strong> suffit (<a href='modeles.html'>autres modèles</a>)"],
-    ]) + """
+        ["Rien, et une carte encore vide", "<strong>Commencer</strong>, puis un clic sur une rue : les couches sont créées à la première photo, dans le système de coordonnées du lieu"],
+    ]) + figure("commencer-sans-lieu", "Projet vide : le panneau attend la première photo.") + figure("premiere-photo", "À la première photo, les couches sont créées en Lambert-93.") + """
+<h2 id="systeme">Système de coordonnées</h2>
+<p>La carte reste dans le système du projet, souvent le Web Mercator avec les fonds en ligne. Les couches de saisie, elles,
+ne sont pas créées en Web Mercator, qui allonge les longueurs d'environ 50 % en France : Lambert-93, système officiel
+outre-mer, sinon zone UTM. Un projet déjà dans un système métrique adapté le garde.</p>
 <h2 id="ordre">Dans quel ordre</h2>
 <ol>
 <li><a href="modeles.html">Cocher ce que vous relevez</a>, une fois : c'est retenu.</li>
@@ -395,7 +402,7 @@ l'intersection des deux directions.</p>
 l'objet : c'est une aide, pas une reconnaissance d'image.</p>
 <h2 id="conseillee">Si la photo suivante ne convient pas</h2>
 <p><strong>Voir une vue conseillée</strong> affiche une prise de vue mieux placée ; des carrés verts les situent
-aussi sur la carte. Celles de la même campagne que la première visée sont proposées d'abord.</p>
+aussi sur la carte. Celles de la même campagne que la première visée sont proposées d'abord. Pour une photo plane, seules celles qui cadrent l'emplacement attendu le sont ; un obstacle peut tout de même masquer l'objet.</p>
 """ + figure("vue-conseillee", "Une vue conseillée.") + """
 <h2 id="seconde">Deuxième visée</h2>
 <p>Visez le même point : la position et l'altitude sont calculées.</p>
@@ -432,11 +439,79 @@ la saisie y mène), et vérifiez la <strong>hauteur de la caméra</strong> au-de
 <p>Cliquez là où l'objet touche le sol, puis dites ce que c'est. Pour une ligne ou une surface, visez les sommets
 suivants, puis <strong>Terminer et remplir le formulaire</strong>.</p>
 """ + figure("sommets", "Les quatre coins visés au sol.") + figure("surface", "La surface en Lambert-93, avec un Z, sur la BD ORTHO.") + """
+<h2 id="trois-coins">Quand le quatrième coin est caché</h2>
+<p>Après trois coins d'une surface, deux boutons la ferment : <strong>Fermer en rectangle</strong> ou <strong>Fermer en parallélogramme</strong>.
+Le rectangle impose les angles droits et conserve le côté entre les deux premiers coins. Si une même photo montre les
+trois coins, la forme est calculée depuis cette photo seule : ses points s'accordent mieux entre eux que ceux de photos
+différentes, dont les positions GNSS diffèrent. <strong>Garder les 3 coins</strong> laisse un triangle.</p>
+<p>Les couches de surfaces reçoivent le champ <code>surface_m2</code>, recalculé quand la géométrie change. Le traitement
+<strong>Fermer les surfaces à partir de trois coins</strong> fait la même chose sur une couche déjà saisie.</p>
+<h2 id="une-photo">Visible sur une seule photo</h2>
+<p>Après une première visée, <strong>Visible sur cette photo seulement</strong> pose le point au sol sans seconde photo,
+pour cet objet seulement. La précision affichée en tient compte.</p>
+""" + figure("fiche-photo-seule", "Un objet posé depuis une seule photo, et sa fiche.") + """
 <h2 id="limites">Quand l'utiliser</h2>
 <ul>
 <li>Objets posés au sol, à moins de 15 m : au-delà, un avertissement s'affiche ; au-delà de 40 m, la visée est refusée.</li>
 <li>Le rayon doit descendre d'au moins 2° sous l'horizontale.</li>
 <li>La distance dépend de la hauteur de caméra et du relief : une bordure de trottoir la déplace de quelques décimètres.</li>
+</ul>
+""",
+)
+
+PAGES["annotations.html"] = (
+    "Tutoriel 9 : les objets annotés sur les photos",
+    """
+<p>Certaines photos arrivent avec des cadres : des panneaux détectés par l'instance Panoramax, ou des objets encadrés
+par la personne qui les a versées. Le plugin les rassemble et les présente un à un, sans quitter l'onglet
+<strong>Saisie</strong>.</p>
+<h2 id="charger">Charger</h2>
+<p>Affichez la zone sur la carte (1,5 km de large au plus), cliquez <strong>Annotations Panoramax</strong>, puis
+<strong>Charger les annotations</strong>. La recherche se fait en arrière-plan.</p>
+""" + figure("annotations", "Cinq panneaux trouvés : cadres sur les photos, repères sur la carte, vignettes dans le panneau.") + """
+<h2 id="saisir">Saisir un objet</h2>
+<p>La photo se tourne vers l'objet, et la photo de droite en montre une autre qui le voit aussi. Le cadre ne sert qu'à
+retrouver l'objet : la position vient de vos clics. Cliquez son <strong>pied</strong> au sol puis son <strong>sommet</strong>
+pour un objet ponctuel, chacun de ses points pour une ligne ou une surface.</p>
+""" + table(["Touche", "Effet"], [
+        ["<kbd>Entrée</kbd>", "Saisir l'objet présenté"],
+        ["<kbd>→</kbd>", "Passer au suivant sans rien décider"],
+        ["<kbd>X</kbd>", "Écarter : mis de côté avec son motif, sans être proposé de nouveau"],
+    ]) + """
+<h2 id="types">Type et code</h2>
+<p>Les tags d'un cadre sont affichés tels que publiés : <strong>le type est choisi par vous</strong> parmi ceux de vos
+couches. Seuls les panneaux détectés par l'instance reçoivent d'office le type « Panneau de signalisation ». Leur code est
+calculé par Panoramax, parfois un jour ou deux après le versement : validez sans l'attendre, une recherche ultérieure
+l'ajoute aux panneaux déjà saisis, sans remplacer un code choisi à la main.</p>
+<h2 id="deja">Objets déjà saisis</h2>
+<p>Un objet déjà présent dans vos couches n'est pas reproposé, et le panneau dit combien ont été reconnus.</p>
+""",
+)
+
+PAGES["parcours.html"] = (
+    "De la vidéo à la carte",
+    """
+<p>Deux extensions QGIS indépendantes se suivent. <a href="https://github.com/IGNF-Xavier/StreetCam2Panoramax">StreetCam2Panoramax</a>
+publie les images ; <strong>qgis_panoramax</strong>, décrite ici, en tire des objets cartographiés. Chacune s'utilise
+seule : qgis_panoramax lit les photos de n'importe quel contributeur.</p>
+""" + table(["Étape", "Où", "Ce qui est produit"], [
+        ["1. Filmer la rue", "Caméra d'action, 360 ou appareil photo", "Vidéo ou photos, avec le GPS"],
+        ["2. Extraire, trier, envoyer", "StreetCam2Panoramax", "Photos sur Panoramax, avec le modèle de l'objectif"],
+        ["3. Annoter (facultatif)", "StreetCam2Panoramax ou le site Panoramax", "Cadres et tags sur les photos"],
+        ["4. Traitements du serveur", "Panoramax", "Floutage des visages et des plaques, détection des panneaux"],
+        ["5. Étalonner et recaler", "qgis_panoramax : <a href='camera.html'>hauteur</a>, <a href='recalage.html'>position</a>", "Des distances et des positions plus justes, pour la campagne"],
+        ["6. Saisir", "qgis_panoramax : <a href='annotations.html'>annotations</a> ou <a href='deux-visees.html'>nouveaux objets</a>", "Objets dans vos couches, avec photos, dates et précision"],
+    ]) + """
+<h2 id="passe">Ce qui passe d'une extension à l'autre</h2>
+<p>Rien d'autre que les photos et leurs tags, lus sur Panoramax. Le modèle de l'objectif suit la photo
+(<code>camera:distortion</code>, ou <code>camera:warp</code> pour une image étirée) et s'applique sans réglage. Les objets
+encadrés à l'envoi reviennent comme <a href="annotations.html">annotations</a> ; leurs tags sont informatifs.</p>
+<h2 id="conseils">Pour des photos faciles à exploiter</h2>
+<ul>
+<li>Une photo tous les quelques mètres : deux visées ont besoin de deux points de vue rapprochés mais distincts.</li>
+<li>Caméra fixe et droite : une hauteur et un cap constants s'étalonnent une fois par campagne.</li>
+<li>En rue, un passage sur chaque trottoir aide à voir les objets masqués.</li>
+<li>Les images 360 permettent de viser aussi vers l'arrière.</li>
 </ul>
 """,
 )
@@ -1140,6 +1215,16 @@ médian, le plus grand, le décalage commun et la dispersion qui reste une fois 
 un champ commun (<code>FIELD</code>) ou au plus près (<code>REACH</code>).</p>
 <h3 id="terrain">panoramax:terrain_altitude</h3>
 <p>Ajoute à des points leur altitude IGN et le modèle qui l'a donnée.</p>
+<h3 id="detect">panoramax:detect_objects</h3>
+<p>Propose des objets à partir des cadres publiés avec les photos d'une emprise (<code>EXTENT</code>,
+<code>INSTANCE</code>). <code>CAMPAIGNS</code> désigne un GeoPackage de saisie, pour reprendre la hauteur de caméra,
+le cap et le recalage de chaque campagne. <code>MIN_VIEWS</code> et <code>MIN_CONFIDENCE</code> écartent les
+détections isolées ou incertaines. Un objet cadré sur une seule photo est placé par son pied, de façon approchée :
+ces positions sont des propositions à vérifier.</p>
+<h3 id="surfaces">panoramax:complete_surfaces</h3>
+<p>Ajoute le quatrième coin aux polygones qui n'en ont que trois, en rectangle (angles droits, premier côté
+conservé) ou en parallélogramme (<code>SHAPE</code>). Les autres polygones sont recopiés ; la couche d'entrée n'est pas
+modifiée.</p>
 <h2 id="format">Format d'un modèle</h2>
 <pre><code>{
   "name": "Mon inventaire",
