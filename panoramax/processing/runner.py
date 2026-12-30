@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from qgis.core import (
+    Qgis,
     QgsApplication,
     QgsProcessingAlgRunnerTask,
     QgsProcessingContext,
@@ -18,13 +19,16 @@ from panoramax.processing.calibrate_camera_height import (
     CalibrateCameraHeightAlgorithm,
 )
 from panoramax.processing.check_position_fix import CheckPositionFixAlgorithm
+from panoramax.processing.complete_surfaces import CompleteSurfacesAlgorithm
 from panoramax.processing.create_layers import CreateLayersAlgorithm
+from panoramax.processing.detect_objects import DetectObjectsAlgorithm
 from panoramax.processing.geocode import GeocodeAlgorithm
 from panoramax.processing.import_lens import ImportLensAlgorithm
 from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
 from panoramax.processing.recompute_from_aims import RecomputeFromAimsAlgorithm
 from panoramax.processing.register_campaign import RegisterCampaignAlgorithm
 from panoramax.processing.terrain_altitude import TerrainAltitudeAlgorithm
+from panoramax.toolbelt import PlgLogger
 
 #: The algorithms the interface runs: the very classes the toolbox offers.
 ALGORITHMS = {
@@ -38,6 +42,8 @@ ALGORITHMS = {
     "apply_position_fix": ApplyPositionFixAlgorithm,
     "check_position_fix": CheckPositionFixAlgorithm,
     "terrain_altitude": TerrainAltitudeAlgorithm,
+    "detect_objects": DetectObjectsAlgorithm,
+    "complete_surfaces": CompleteSurfacesAlgorithm,
 }
 
 #: what a task running in the background needs, kept until it is done
@@ -83,6 +89,11 @@ def start_algorithm(name: str, parameters: dict, done) -> None:
 
     def finished(succeeded: bool, results: dict) -> None:
         try:
+            if not succeeded:  # the interface sends the user to this log
+                PlgLogger.log(
+                    f"panoramax:{name}: {feedback.textLog().strip()}",
+                    log_level=Qgis.MessageLevel.Warning,
+                )
             done(succeeded, results, context)
         finally:
             _running.pop(key, None)

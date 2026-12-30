@@ -28,5 +28,29 @@ class TestSuggestionInputs(unittest.TestCase):
         }
         self.assertEqual([item[0] for item in parse_candidates(payload)], ["a"])
 
+    def test_the_frame_of_each_picture_is_read(self) -> None:
+        where = {"coordinates": [2.0, 48.0]}
+        payload = {
+            "features": [
+                {
+                    "id": "flat",
+                    "geometry": where,
+                    "properties": {
+                        "view:azimuth": 12,
+                        "pers:interior_orientation": {"field_of_view": 85},
+                    },
+                },
+                {"id": "bare", "geometry": where},
+                {
+                    "id": "odd",
+                    "geometry": where,
+                    "properties": {"view:azimuth": "north"},
+                },
+            ]
+        }
+        found = parse_candidates(payload)
+        self.assertEqual([item[0] for item in found], ["flat", "bare", "odd"])
+        self.assertEqual(found.views, {"flat": (12.0, 85.0)})
+
     def test_empty_answer(self) -> None:
         self.assertEqual(parse_candidates(None), [])

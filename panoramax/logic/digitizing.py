@@ -11,7 +11,7 @@ pictures, yields its height and therefore its Z.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 
 from qgis.core import QgsPointXY
@@ -86,12 +86,18 @@ class DigitizingSession(QObject):
         self.measure_height: bool = False
         self.angular_accuracy: float = DEFAULT_ANGULAR_ACCURACY_DEG
         self.position_accuracy: float = DEFAULT_POSITION_ACCURACY_M
+        #: how a surface of three corners is closed, empty when it is not
+        self.shape: str = ""
+        #: the corners as aimed, when the shape replaced them
+        self._as_aimed: list[Vertex] = []
         #: the target takes a single point: no further aim once it is located
         self.single_point: bool = False
         #: locate ground points from one aim instead of two
         self.single_aim: bool = False
         #: height of the camera above the ground, used by single aims
         self.camera_height: float = DEFAULT_CAMERA_HEIGHT_M
+        #: point being aimed at again, the last one when None
+        self.refining: int | None = None
         #: callable returning (altitudes, source name) for a list of points
         self.terrain = None
         #: computes a position from aims; the plugin runs it through Processing
@@ -101,15 +107,15 @@ class DigitizingSession(QObject):
 
     def start(self) -> None:
         """Begin a new feature."""
-        self.vertices = []
-        self.pending = None
+        self.vertices, self.shape, self._as_aimed = [], "", []
+        self.pending = self.refining = None
         self.state = SessionState.AWAIT_FIRST
         self.changed.emit()
 
     def abort(self) -> None:
         """Drop everything and go back to idle."""
-        self.vertices = []
-        self.pending = None
+        self.vertices, self.shape, self._as_aimed = [], "", []
+        self.pending = self.refining = None
         self.state = SessionState.IDLE
         self.changed.emit()
 
@@ -120,6 +126,13 @@ class DigitizingSession(QObject):
     @property
     def last_vertex(self) -> Vertex | None:
         return self.vertices[-1] if self.vertices else None
+
+    @property
+    def refined_vertex(self) -> Vertex | None:
+        """The point one more aim goes to."""
+        if self.refining is not None and 0 <= self.refining < len(self.vertices):
+            return self.vertices[self.refining]
+        return self.last_vertex
 
     # -- sightings ---------------------------------------------------------
 
@@ -132,15 +145,9 @@ class DigitizingSession(QObject):
         if self.state is SessionState.IDLE:
             return False
         if self.state is SessionState.AWAIT_FIRST:
+            # one point only: every further click makes it better
             if self.single_point and self.vertices:
-                self.message.emit(
-                    self.tr(
-                        "The point is already located: fill in its form, add an aim "
-                        "to check it, or delete it to start over."
-                    ),
-                    True,
-                )
-                return False
+                return self._store_refinement(sighting)
             if self.single_aim:
                 return self._store_single(sighting)
             return self._store_first(sighting)
@@ -149,6 +156,96 @@ class DigitizingSession(QObject):
         if self.state is SessionState.AWAIT_REFINE:
             return self._store_refinement(sighting)
         return self._store_apex(sighting)
+
+    def take(self, sightings: list) -> bool:
+        """The first vertex from aims already taken, those of a detection."""
+        if self.state is not SessionState.AWAIT_FIRST or self.vertices:
+            return False
+        located = self._solve(sightings)
+        if located.result is None:
+            self.message.emit(located.error, True)
+            return False
+        vertex = self._vertex(located, list(sightings))
+        self.vertices.append(vertex)
+        self.shape = ""
+        self.vertexAdded.emit(vertex)
+        self.changed.emit()
+        return True
+
+    # -- corners which cannot be aimed at twice, or at all -----------------
+
+    def ground_pending(self) -> bool:
+        """The point waiting for its second aim is on the ground: one aim does."""
+        if self.state is not SessionState.AWAIT_SECOND or self.pending is None:
+            return False
+        sighting, self.pending = self.pending, None
+        self.state = SessionState.AWAIT_FIRST
+        if self._store_single(sighting):
+            return True
+        self.pending, self.state = sighting, SessionState.AWAIT_SECOND
+        return False
+
+    def close_shape(self, shape: str) -> bool:
+        """Three corners are known: the surface is closed with this shape.
+
+        When one picture shows all three, they are placed from it alone: its
+        errors move the three together and leave the shape as it is.
+        """
+        if self.state is not SessionState.AWAIT_FIRST or len(self.vertices) != 3:
+            return False
+        self.open_shape()
+        together = self._from_one_picture()
+        if together:
+            self._as_aimed, self.vertices = self.vertices, together
+        self.shape = shape
+        self.changed.emit()
+        return True
+
+    def open_shape(self) -> None:
+        """Back to the corners as they were aimed."""
+        if self._as_aimed:
+            self.vertices = self._as_aimed
+        self.shape, self._as_aimed = "", []
+
+    def _from_one_picture(self) -> list:
+        """The corners placed from a picture showing them all, else nothing.
+
+        The nearest such picture wins. Nothing changes when each corner already
+        has this single aim.
+        """
+        aims = [
+            {sighting.picture_id: sighting for sighting in vertex.sightings}
+            for vertex in self.vertices
+        ]
+        common = set.intersection(*(set(corner) for corner in aims))
+        if all(len(corner) == 1 for corner in aims):
+            return []
+        best, reach = [], None
+        for picture in sorted(common):
+            found = [
+                (self._solve([corner[picture]]), corner[picture]) for corner in aims
+            ]
+            if any(located.result is None for located, _ in found):
+                continue
+            total = sum(located.result.distances[0] for located, _ in found)
+            if reach is None or total < reach:
+                reach = total
+                best = [
+                    replace(
+                        vertex,
+                        point=located.result.point,
+                        result=located.result,
+                        sightings=[sighting],
+                        camera_height=located.camera_height,
+                        ground_elevation=located.ground_elevation,
+                        ground_source=located.ground_source,
+                        notes=list(located.notes),
+                        radial=located.radial,
+                        checks=0,
+                    )
+                    for vertex, (located, sighting) in zip(self.vertices, found)
+                ]
+        return best
 
     # -- computation -------------------------------------------------------
 
@@ -187,6 +284,7 @@ class DigitizingSession(QObject):
 
         vertex = self._vertex(located, [sighting])
         warnings = located.result.warnings
+        self.open_shape()
         self.vertices.append(vertex)
         self.state = (
             SessionState.AWAIT_APEX if self.measure_height else SessionState.AWAIT_FIRST
@@ -235,18 +333,15 @@ class DigitizingSession(QObject):
         result = located.result
         vertex = self._vertex(located, [self.pending, sighting])
 
+        self.open_shape()
         self.vertices.append(vertex)
         self.pending = None
         self.state = (
             SessionState.AWAIT_APEX if self.measure_height else SessionState.AWAIT_FIRST
         )
         if self.measure_height:
-            self.message.emit(
-                self.tr(
-                    "Vertex {} located. Now aim at the top of the object to get its height."
-                ).format(len(self.vertices)),
-                False,
-            )
+            # the instruction says what to click: only a weak intersection here
+            self.message.emit(" ".join(vertex.notes), bool(vertex.notes))
         elif vertex.notes:
             # a weak intersection deserves better than a neutral banner
             self.message.emit(
@@ -280,6 +375,16 @@ class DigitizingSession(QObject):
         self.changed.emit()
         return True
 
+    def ask_top(self) -> bool:
+        """Ask for the top of the last point, located before it was wanted."""
+        if not self.vertices or self.vertices[-1].height is not None:
+            return False
+        self.pending = self.refining = None
+        self.state = SessionState.AWAIT_APEX
+        self.message.emit("", False)  # the instruction says what to click
+        self.changed.emit()
+        return True
+
     def measure_top(self, sighting: Sighting) -> float | None:
         """Height of an object already located, from one more aim at its top.
 
@@ -308,12 +413,14 @@ class DigitizingSession(QObject):
                 index = position
                 break
         if index is None:
-            self.message.emit(
-                self.tr(
-                    "The top must be aimed at from one of the two pictures used for this point."
-                ),
-                True,
+            text = self.tr(
+                "The top must be aimed at from one of the two pictures used for this point."
             )
+            if vertex is not None and len(vertex.sightings) == 1:
+                text = self.tr(
+                    "The top must be aimed at on the picture used for this point."
+                )
+            self.message.emit(text, True)
             return False
 
         distance = vertex.result.distances[index]
@@ -354,8 +461,10 @@ class DigitizingSession(QObject):
 
     # -- undo --------------------------------------------------------------
 
-    def start_refinement(self) -> bool:
-        """Ask for one more aim on the last vertex.
+    def start_refinement(self, index: int | None = None) -> bool:
+        """Ask for one more aim on a vertex, the last one by default.
+
+        A point half aimed at is kept: its first aim waits meanwhile.
 
         Two rays always meet somewhere, so a pair cannot contradict itself. A
         third aim over-determines the position: it averages out the pointing
@@ -365,6 +474,9 @@ class DigitizingSession(QObject):
         if not self.vertices:
             self.message.emit(self.tr("No vertex to refine yet."), True)
             return False
+        self.refining = index if isinstance(index, int) else None
+        if isinstance(self.refining, bool):  # a button saying it was clicked
+            self.refining = None
         self.state = SessionState.AWAIT_REFINE
         self.message.emit(
             self.tr(
@@ -377,8 +489,8 @@ class DigitizingSession(QObject):
         return True
 
     def _store_refinement(self, sighting: Sighting) -> bool:
-        """Add a sighting to the last vertex and adjust it again."""
-        vertex = self.last_vertex
+        """Add a sighting to a vertex and adjust it again."""
+        vertex = self.refined_vertex
         if vertex is None:
             self.state = SessionState.AWAIT_FIRST
             self.changed.emit()
@@ -389,7 +501,7 @@ class DigitizingSession(QObject):
         if not self._adjust(vertex, candidates, previous):
             return False
         vertex.checks += 1
-        self.state = SessionState.AWAIT_FIRST
+        self._resume()
         self.changed.emit()
         return True
 
@@ -440,18 +552,35 @@ class DigitizingSession(QObject):
 
     def cancel_pending(self) -> None:
         """Forget the sighting currently waiting for its counterpart."""
-        if self.state in (SessionState.AWAIT_APEX, SessionState.AWAIT_REFINE):
+        if self.state is SessionState.AWAIT_REFINE:
+            self._resume()
+        elif self.state is SessionState.AWAIT_APEX:
             self.state = SessionState.AWAIT_FIRST
         else:
             self.pending = None
             self.state = SessionState.AWAIT_FIRST
         self.changed.emit()
 
+    def _resume(self) -> None:
+        """Back to where the operator was before aiming at a point again."""
+        self.refining = None
+        last = self.last_vertex
+        if self.pending:
+            self.state = SessionState.AWAIT_SECOND
+        elif self.measure_height and last is not None and last.height is None:
+            self.state = SessionState.AWAIT_APEX
+        else:
+            self.state = SessionState.AWAIT_FIRST
+
     def remove_last_vertex(self) -> None:
-        """Drop the last computed vertex."""
+        """Drop the last computed vertex, or first the one deduced."""
+        if self.shape:
+            self.open_shape()
+            self.changed.emit()
+            return
         if self.vertices:
             self.vertices.pop()
-        self.pending = None
+        self.pending = self.refining = None
         self.state = SessionState.AWAIT_FIRST
         self.changed.emit()
 

@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from qgis.PyQt.QtCore import QCoreApplication
+from qgis.PyQt.QtCore import QCoreApplication, QLocale
 from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsDistanceArea,
@@ -456,10 +456,9 @@ def triangulate(
         raise TriangulationError(
             QCoreApplication.translate(
                 "Photogrammetry",
-                "Aims too parallel ({:.1f}°). Typical of an object in line with the track, "
-                "ahead or behind: the two rays merge. Aim at it from a shot offset to the "
-                "side, or pick two pictures on either side of the object.",
-            ).format(intersection_angle)
+                "Aims too parallel ({}°): aim from a picture offset to the side, "
+                "or from two pictures on either side of the object.",
+            ).format(QLocale().toString(float(intersection_angle), "f", 1))
         )
 
     delta = (origin_second[0], origin_second[1])
@@ -700,6 +699,7 @@ def suggest_second_shots(
     offset_range: tuple[float, float] = PLAUSIBLE_OFFSET_FROM_TRAJECTORY_M,
     distance_range: tuple[float, float] | None = None,
     reach: float = MAX_DISTANCE_M,
+    views: dict | None = None,
 ) -> list[SecondShotSuggestion]:
     """Rank nearby shots by how good a counterpart they would make.
 
@@ -717,6 +717,8 @@ def suggest_second_shots(
         the terrain for instance; it then replaces the guess from the trajectory
     :param reach: furthest a shot may stand from the object and still show it
     :param offset_range: plausible (near, far) distance to the trajectory
+    :param views: ``picture_id -> (heading, field of view)``; a flat picture is
+        only offered when the object falls within its frame
     :return: suggestions sorted best first, reliable ones before weak ones
     """
     plausible = distance_range or plausible_offset_range(
@@ -746,6 +748,15 @@ def suggest_second_shots(
             # too close to the pending shot to be a genuinely different
             # viewpoint, even though it may still triangulate on paper
             continue
+
+        view = (views or {}).get(picture_id)
+        if view is not None and not is_panoramic(view[1]):
+            east, north = sample_points[len(sample_points) // 2]
+            bearing = math.degrees(
+                math.atan2(east - candidate_east, north - candidate_north)
+            )
+            if abs((bearing - view[0] + 180.0) % 360.0 - 180.0) > view[1] / 2.0:
+                continue  # behind the camera, or beside its frame
 
         angles: list[float] = []
         distances: list[float] = []

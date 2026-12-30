@@ -11,8 +11,10 @@ plugin are in ``resources/models``.
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from qgis.core import QgsApplication
@@ -112,6 +114,8 @@ class ModelLayer:
     fields: tuple
     #: field whose values get one colour each
     symbology: str | None = None
+    #: types lying on the ground, with no top to measure; "*" for all of them
+    flat: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -125,8 +129,20 @@ class DataModel:
 def load_model(path: str | Path) -> DataModel:
     """Read and check a model file.
 
+    A model is read once, until its file changes: the list of types asks for it
+    at every step of a capture.
+
     :raises ModelError: with the reason, when the file cannot be used
     """
+    try:
+        state = os.stat(path)
+    except OSError as error:
+        raise ModelError(f"{path}: {error}") from error
+    return _read_model(str(path), state.st_mtime_ns, state.st_size)
+
+
+@lru_cache(maxsize=32)
+def _read_model(path: str, _changed: int, _size: int) -> DataModel:
     try:
         content = json.loads(Path(path).read_text(encoding="utf-8"))
         lists = content.get("lists", {})
@@ -169,7 +185,14 @@ def _layer(item: dict, lists: dict, common: list) -> ModelLayer:
         colour=item.get("colour", "#1e88e5"),
         fields=fields,
         symbology=symbology,
+        flat=_flat(item.get("flat", [])),
     )
+
+
+def _flat(value) -> tuple:
+    if value is True:
+        return ("*",)
+    return tuple(str(label) for label in value or ())
 
 
 def _field(entry: dict, lists: dict, defaults: dict, table: str) -> ModelField:

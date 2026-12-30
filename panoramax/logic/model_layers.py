@@ -37,6 +37,7 @@ from qgis.PyQt.QtGui import QColor
 from panoramax.logic.catalogue import values_of
 from panoramax.logic.data_model import DataModel, ModelField, ModelLayer
 from panoramax.logic.field_types import BOOLEAN, DATE, DOUBLE, INTEGER, STRING
+from panoramax.logic.local_crs import is_suitable
 
 #: QGIS 3.30 and later: text and expressions inside a form
 QgsAttributeEditorTextElement = getattr(core, "QgsAttributeEditorTextElement", None)
@@ -74,6 +75,9 @@ MEASURED_FIELDS = (
     ModelField("recalage_m", "number", "Recalage (m)"),
 )
 
+#: Given to surfaces only, and kept up to date by QGIS when they are reshaped.
+SURFACE_FIELD = ModelField("surface_m2", "number", "Surface (m²)")
+
 #: Fields a layer made by an earlier version does not have yet.
 ADDED_FIELDS = (
     "objectif",
@@ -102,9 +106,10 @@ PALETTE = (
 def all_fields(layer: ModelLayer) -> tuple:
     """Fields of the model, then those the plugin needs and the model lacks."""
     declared = {field.name for field in layer.fields}
+    surface = (SURFACE_FIELD,) if "Polygon" in layer.geometry else ()
     return layer.fields + tuple(
         field
-        for field in LOCATION_FIELDS + MEASURED_FIELDS
+        for field in LOCATION_FIELDS + surface + MEASURED_FIELDS
         if field.name not in declared
     )
 
@@ -189,7 +194,8 @@ def _value_map(values) -> QgsEditorWidgetSetup:
 def _configure(layer: QgsVectorLayer, fields: tuple) -> None:
     """Labels, lists, defaults and constraints of some fields."""
     config = layer.editFormConfig()
-    measured = {field.name for field in MEASURED_FIELDS}
+    # the height may be typed too, when it was measured by other means
+    measured = {field.name for field in MEASURED_FIELDS} - {"hauteur"}
     for field in fields:
         index = layer.fields().lookupField(field.name)
         layer.setFieldAlias(index, field.label)
@@ -209,6 +215,13 @@ def _configure(layer: QgsVectorLayer, fields: tuple) -> None:
                 QgsFieldConstraints.Constraint.ConstraintNotNull,
                 QgsFieldConstraints.ConstraintStrength.ConstraintStrengthHard,
             )
+        if field.name == SURFACE_FIELD.name:
+            # on the plane of the layer, else on the ellipsoid of the project
+            area = "area($geometry)" if is_suitable(layer.crs()) else "$area"
+            layer.setDefaultValueDefinition(
+                index, QgsDefaultValue(f"round({area}, 2)", True)
+            )
+            config.setReadOnly(index, True)
         if field.name in measured:
             config.setReadOnly(index, True)
     fid = layer.fields().lookupField("fid")
@@ -230,22 +243,42 @@ def ensure_capture_fields(layer: QgsVectorLayer) -> bool:
     if (
         layer.providerType() != "ogr"
         or ".gpkg" not in layer.source().lower()
-        or layer.isEditable()
         or fields.lookupField("campagne") < 0
     ):
+        return False
+    _unlock_height(layer)
+    if layer.isModified():
         return False
     missing = tuple(
         item
         for item in MEASURED_FIELDS
         if item.name in ADDED_FIELDS and fields.lookupField(item.name) < 0
     )
-    if not missing or not layer.dataProvider().addAttributes(
+    surface = layer.geometryType() == QgsWkbTypes.GeometryType.PolygonGeometry
+    if surface and fields.lookupField(SURFACE_FIELD.name) < 0:
+        missing += (SURFACE_FIELD,)
+    if not missing:
+        return False
+    # left in edit mode with nothing to save: closed so the fields can be added
+    if layer.isEditable() and not layer.commitChanges():
+        return False
+    if not layer.dataProvider().addAttributes(
         [QgsField(item.name, _TYPES[item.type]) for item in missing]
     ):
         return False
     layer.updateFields()
     _configure(layer, missing)
+    _show_in_form(layer, missing)
     return True
+
+
+def _unlock_height(layer: QgsVectorLayer) -> None:
+    """Layers of an earlier version did not let the height be typed."""
+    index = layer.fields().lookupField("hauteur")
+    config = layer.editFormConfig()
+    if index >= 0 and config.readOnly(index):
+        config.setReadOnly(index, False)
+        layer.setEditFormConfig(config)
 
 
 def _complete(layer: QgsVectorLayer, item: ModelLayer) -> bool:
@@ -260,6 +293,7 @@ def _complete(layer: QgsVectorLayer, item: ModelLayer) -> bool:
             raise OSError(f"{item.table}: new fields cannot be added")
         layer.updateFields()
         _configure(layer, tuple(missing))
+        _show_in_form(layer, tuple(missing))
     if any(field.name == "photos_sources" for field in missing):
         photo_links(layer)
     changed = bool(missing)
@@ -386,9 +420,9 @@ def photo_links(layer: QgsVectorLayer) -> None:
     if QgsAttributeEditorTextElement is None:
         return
     config = layer.editFormConfig()
-    generated = config.layout() != Qgis.AttributeFormLayout.DragAndDrop
+    generated = config.layout() != _drag_and_drop()
     if generated:
-        config.setLayout(Qgis.AttributeFormLayout.DragAndDrop)
+        config.setLayout(_drag_and_drop())
     # asked for only now: changing the layout copies the configuration
     root = config.invisibleRootContainer()
     if generated:
@@ -400,6 +434,42 @@ def photo_links(layer: QgsVectorLayer) -> None:
     table = QgsAttributeEditorTextElement("Photos sources", root)
     table.setText(PHOTO_TABLE)
     root.addChildElement(table)
+    layer.setEditFormConfig(config)
+
+
+def _drag_and_drop():
+    """The layout made field by field, under its name before QGIS 3.32."""
+    layouts = getattr(Qgis, "AttributeFormLayout", None)
+    if layouts is None:
+        return QgsEditFormConfig.EditorLayout.TabLayout
+    return layouts.DragAndDrop
+
+
+def _show_in_form(layer: QgsVectorLayer, fields: tuple) -> None:
+    """Put new fields in a form laid out field by field, above the pictures."""
+    config = layer.editFormConfig()
+    if config.layout() != _drag_and_drop():
+        return  # the generated form shows every field
+    root = config.invisibleRootContainer()
+    shown = {element.name() for element in root.children()}
+    added = [
+        item.name
+        for item in fields
+        if item.name not in shown | {"url_photo", "photos_sources", "visees"}
+    ]
+    if not added:
+        return
+    kept = [element.clone(root) for element in root.children()]
+    last = [element for element in kept if element.name() == "Photos sources"]
+    root.clear()
+    for element in kept:
+        if element not in last:
+            root.addChildElement(element)
+    for name in added:
+        index = layer.fields().lookupField(name)
+        root.addChildElement(QgsAttributeEditorField(name, index, root))
+    for element in last:
+        root.addChildElement(element)
     layer.setEditFormConfig(config)
 
 

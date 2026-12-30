@@ -1,6 +1,6 @@
 {
   "name": "Mobilier urbain",
-  "version": "1.1",
+  "version": "1.2",
   "standards": [
     {
       "name": "PCRS",
@@ -94,6 +94,7 @@
             "Borne",
             "Plot anti-stationnement",
             "Arceau vélos",
+            "Box à vélos",
             "Panneau de signalisation",
             "Panneau d'information",
             "Abri voyageurs",
@@ -113,11 +114,14 @@
         {"name": "etat", "type": "string", "label": "État", "values": "etat"},
         {"name": "statut", "type": "string", "label": "Statut", "values": "statut"},
         {"name": "gene_passage", "type": "boolean", "label": "Gêne le passage"},
+        {"name": "code_panneau", "type": "string", "label": "Code du panneau"},
+        {"name": "plaquette", "type": "string", "label": "Plaquette"},
         {"name": "commentaire", "type": "string", "label": "Commentaire"}
       ]
     },
     {
       "table": "affleurants",
+      "flat": ["Avaloir", "Tampon, plaque, chambre", "Branchement, vanne, bouche à clé"],
       "title": "Affleurants et poteaux (PCRS)",
       "geometry": "PointZ",
       "colour": "#6d4c41",
@@ -193,6 +197,7 @@
     },
     {
       "table": "obstacles",
+      "flat": ["ressaut", "pente ponctuelle forte", "dévers ponctuel fort", "surface irrégulière", "grille", "avaloir", "traversée de piste cyclable"],
       "title": "Obstacles (accessibilité)",
       "geometry": "PointZ",
       "colour": "#d81b60",
@@ -295,6 +300,7 @@
     },
     {
       "table": "passages_pietons",
+      "flat": true,
       "title": "Passages piétons",
       "geometry": "PolygonZ",
       "colour": "#eceff1",
@@ -339,6 +345,7 @@
     },
     {
       "table": "stationnement",
+      "flat": true,
       "title": "Stationnement",
       "geometry": "PolygonZ",
       "colour": "#3949ab",
@@ -388,6 +395,7 @@
     },
     {
       "table": "espaces_verts",
+      "flat": ["Parterre", "Pelouse", "Pied d'arbre"],
       "title": "Parterres et espaces verts",
       "geometry": "PolygonZ",
       "colour": "#7cb342",

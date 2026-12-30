@@ -72,6 +72,8 @@ def record(
     heading_offset: float = 0.0,
     lens: str | None = None,
     instance: str = "",
+    annotation: dict | None = None,
+    shape: str = "",
 ) -> str:
     """The text kept with an object captured from these vertices.
 
@@ -94,6 +96,10 @@ def record(
         content["objectif"] = lens
     if instance:
         content["instance"] = instance
+    if shape:  # how the corner which was not aimed at is deduced
+        content["forme"] = shape
+    if annotation:  # the frames of the annotation it was captured from
+        content["annotation"] = annotation
     return json.dumps(content, ensure_ascii=False, separators=(",", ":"))
 
 

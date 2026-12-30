@@ -18,7 +18,9 @@ from panoramax.processing.calibrate_camera_height import (
     CalibrateCameraHeightAlgorithm,
 )
 from panoramax.processing.check_position_fix import CheckPositionFixAlgorithm
+from panoramax.processing.complete_surfaces import CompleteSurfacesAlgorithm
 from panoramax.processing.create_layers import CreateLayersAlgorithm
+from panoramax.processing.detect_objects import DetectObjectsAlgorithm
 from panoramax.processing.geocode import GeocodeAlgorithm
 from panoramax.processing.import_lens import ImportLensAlgorithm
 from panoramax.processing.locate_from_aims import LocateFromAimsAlgorithm
@@ -48,6 +50,8 @@ class PluginPanoramaxProvider(QgsProcessingProvider):
         self.addAlgorithm(CheckPositionFixAlgorithm())
         self.addAlgorithm(ComparePositionsAlgorithm())
         self.addAlgorithm(TerrainAltitudeAlgorithm())
+        self.addAlgorithm(DetectObjectsAlgorithm())
+        self.addAlgorithm(CompleteSurfacesAlgorithm())
 
     def id(self) -> str:
         """Unique provider id, used for identifying it. This string should be unique, \

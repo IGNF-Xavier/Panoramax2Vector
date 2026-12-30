@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 
 from qgis.core import QgsProviderRegistry, QgsVectorLayer
@@ -90,7 +91,12 @@ def table_of(layer):
     """(GeoPackage, table) behind a layer, None for anything else."""
     if not isinstance(layer, QgsVectorLayer) or layer.providerType() != "ogr":
         return None
-    path, _, rest = layer.source().partition("|")
+    return _table_in(layer.source())
+
+
+@lru_cache(maxsize=1024)
+def _table_in(source: str):
+    path, _, rest = source.partition("|")
     if not path.lower().endswith(".gpkg"):
         return None
     for part in rest.split("|"):
@@ -130,6 +136,19 @@ def models_of(layer, models: list) -> list:
     if not found or not made_for_capture(layer):
         return []
     return [item for item in models if found[1] in item.tables]
+
+
+def stands(layer, label: str, models: list) -> bool:
+    """Whether an object of this type of the layer has a top to measure.
+
+    A model says which of its types lie on the ground; anything else may stand.
+    """
+    found = models_of(layer, models)
+    if not found:
+        return True
+    table = table_of(layer)[1]
+    flat = next(item for item in found[0].model.layers if item.table == table).flat
+    return "*" not in flat and label not in flat
 
 
 def active_models(layers: list, models: list, keys: list, order=()) -> list:

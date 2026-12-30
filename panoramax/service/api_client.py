@@ -25,6 +25,8 @@ class Candidates(list):
         super().__init__(pairs)
         #: picture_id -> (day, author, camera model)
         self.campaigns = {}
+        #: picture_id -> (heading, horizontal field of view), in degrees
+        self.views = {}
 
 
 def _campaign(feature: dict) -> tuple:
@@ -35,6 +37,18 @@ def _campaign(feature: dict) -> tuple:
         str(properties.get("geovisio:producer") or ""),
         str(camera or (properties.get("exif") or {}).get("Exif.Image.Model") or ""),
     )
+
+
+def _view(feature: dict) -> tuple | None:
+    properties = feature.get("properties") or {}
+    orientation = properties.get("pers:interior_orientation") or {}
+    try:
+        return (
+            float(properties["view:azimuth"]),
+            float(orientation["field_of_view"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def parse_candidates(payload) -> list:
@@ -49,6 +63,9 @@ def parse_candidates(payload) -> list:
             lon, lat = feature["geometry"]["coordinates"][:2]
             candidates.append((feature["id"], QgsPointXY(lon, lat)))
             candidates.campaigns[feature["id"]] = _campaign(feature)
+            view = _view(feature)
+            if view:
+                candidates.views[feature["id"]] = view
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
     return candidates
@@ -100,8 +117,8 @@ class ApiClient:
         reply = self.__get(url, params)
         if reply.error() != QNetworkReply.NetworkError.NoError:
             raise Exception(
-                f"API request error: {reply.errorString()}. \
-                Please check the instance URL and your network connection."
+                f"API request error: {reply.errorString()}. "
+                "Please check the instance URL and your network connection."
             )
         result = reply.content().data().decode()
         if not result:
@@ -130,8 +147,8 @@ class ApiClient:
         reply = self.__get(url)
         if reply.error() != QNetworkReply.NetworkError.NoError:
             raise Exception(
-                f"API request error: {reply.errorString()}. \
-                Please check the instance URL and your network connection."
+                f"API request error: {reply.errorString()}. "
+                "Please check the instance URL and your network connection."
             )
         data = reply.content()
         if not data:
@@ -296,6 +313,50 @@ class ApiClient:
         """
         url = f"{self.base_url}/api/search?bbox={bbox}&limit={limit}"
         return self._send(url, partial(self._on_candidates, callback=callback))
+
+    def request_newest(self, bbox: str, callback):
+        """The picture to open in an area, without blocking the interface.
+
+        :param bbox: bounding box, as a 'minx,miny,maxx,maxy' string
+        :param callback: called with (picture, answered): the latest picture
+            of the area, ``None`` when there is none, and whether the server
+            did answer
+        """
+
+        def done(pictures) -> None:
+            if not pictures:
+                callback(None, pictures is not None)
+                return
+            # several campaigns may cover the spot: the latest one by default
+            west, south, east, north = map(float, bbox.split(","))
+            middle = QgsPointXY((west + east) / 2, (south + north) / 2)
+            callback(newest(pictures, middle), True)
+
+        url = f"{self.base_url}/api/search?bbox={bbox}&limit=30"
+        return self._send(url, partial(self._on_nearby, callback=done))
+
+    def request_sequence(self, sequence_id: str, callback) -> None:
+        """Fetch a sequence without blocking; ``None`` when it failed."""
+
+        def done(data) -> None:
+            try:
+                sequence = Sequence(json.loads(data))
+            except (TypeError, ValueError, KeyError, AttributeError):
+                sequence = None
+            callback(sequence)
+
+        self._request(f"{self.base_url}/api/collections/{sequence_id}", done)
+
+    def request_image(self, url: str, callback) -> None:
+        """Fetch an image without blocking; ``None`` when it failed."""
+
+        def done(data) -> None:
+            pixmap = QPixmap()
+            if data is None or not pixmap.loadFromData(QByteArray(data)):
+                pixmap = None
+            callback(pixmap)
+
+        self._request(url, done)
 
     def request_nearby(self, point, radius: float, callback):
         """The pictures around a point, without blocking the interface.

@@ -26,7 +26,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
-from panoramax.logic import aims
+from panoramax.logic import aims, shapes
 from panoramax.logic.locate import locate
 from panoramax.logic.photogrammetry import (
     DEFAULT_ANGULAR_ACCURACY_DEG,
@@ -234,6 +234,8 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
                 else QgsPoint(where.x(), where.y())
             )
 
+        if content.get("forme") and len(points) == 3:
+            points = shapes.complete_ring(points, transform.destinationCrs(), content["forme"])
         feature.setGeometry(aims.assemble(points, feature.geometry().wkbType()))
         values = {
             "precision_m": round(max(accuracies), 1),

@@ -124,6 +124,7 @@
   "layers": [
     {
       "table": "affleurant",
+      "flat": ["Avaloir", "Tampon, plaque, chambre", "Branchement, vanne, bouche à clé"],
       "title": "Affleurants",
       "geometry": "PointZ",
       "colour": "#6d4c41",
@@ -193,6 +194,7 @@
     },
     {
       "table": "seuil",
+      "flat": true,
       "title": "Seuils",
       "geometry": "LineStringZ",
       "colour": "#ef6c00",
@@ -201,6 +203,7 @@
     },
     {
       "table": "marche_escalier",
+      "flat": true,
       "title": "Marches d'escalier",
       "geometry": "LineStringZ",
       "colour": "#ff8f00",
@@ -233,6 +236,7 @@
     },
     {
       "table": "limite_voirie",
+      "flat": true,
       "title": "Limites de voirie",
       "geometry": "LineStringZ",
       "colour": "#1565c0",
@@ -241,6 +245,7 @@
     },
     {
       "table": "rail",
+      "flat": true,
       "title": "Rails",
       "geometry": "LineStringZ",
       "colour": "#37474f",
@@ -288,6 +293,7 @@
     },
     {
       "table": "numero_voirie",
+      "flat": true,
       "title": "Numéros de voirie",
       "geometry": "PointZ",
       "colour": "#0277bd",
@@ -305,6 +311,7 @@
     },
     {
       "table": "nom_voirie",
+      "flat": true,
       "title": "Noms de voirie",
       "geometry": "PointZ",
       "colour": "#01579b",

@@ -302,6 +302,37 @@ class TestSecondShotSuggestions(unittest.TestCase):
         self.assertEqual(len(suggestions), 3)
         self.assertEqual(len(spread_suggestions(suggestions, 8)), 2)
 
+    def test_a_flat_picture_must_have_the_object_in_its_frame(self) -> None:
+        # the aim goes east: a shot 20 m further north, heading north, has the
+        # object behind its right shoulder; one looking back south-east sees it
+        ahead = _project(self.camera_first, 20.0, 0.0)
+        views = {"picture-ahead": (0.0, 90.0)}
+        found = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-ahead", ahead)],
+            views=views,
+        )
+        self.assertEqual(found, [])
+        views = {"picture-ahead": (135.0, 90.0)}
+        found = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-ahead", ahead)],
+            views=views,
+        )
+        self.assertEqual([item.picture_id for item in found], ["picture-ahead"])
+
+    def test_a_panorama_shows_the_object_whatever_its_heading(self) -> None:
+        ahead = _project(self.camera_first, 20.0, 0.0)
+        found = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-ahead", ahead)],
+            views={"picture-ahead": (0.0, 360.0)},
+        )
+        self.assertEqual(len(found), 1)
+
     def test_excludes_the_pending_picture_itself(self) -> None:
         suggestions = suggest_second_shots(
             self.sighting,
