@@ -63,8 +63,8 @@ __all__ = [
     "unreadable",
 ]
 
-#: version of the ``visees`` text read and written here
-AIMS_VERSION = 1
+#: version of the ``visees`` text written here: each aim keeps its pixel
+AIMS_VERSION = 2
 #: shooting positions published as good as this need no fix, in meters
 PRECISE_M = 0.5
 #: fields of an object saying what a fix did to it
@@ -158,6 +158,10 @@ def check_version(content) -> None:
     :raises ValueError: when the version is not the one read here
     """
     version = content.get("version") if isinstance(content, dict) else None
+    if version == 1:
+        raise ValueError(
+            "aims of version 1, without their pixels: they are not computed again"
+        )
     if version != AIMS_VERSION:
         raise ValueError(f"unknown version of the aims: {version}")
 

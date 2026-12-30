@@ -58,7 +58,7 @@ class TestTaggedPictures(unittest.TestCase):
         """Fixing then removing landmarks gives the fix of the tags back."""
         record = json.dumps(
             {
-                "version": 1,
+                "version": 2,
                 "hauteur_camera_m": 1.2,
                 "points": [
                     {

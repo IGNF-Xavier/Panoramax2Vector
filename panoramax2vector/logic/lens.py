@@ -20,6 +20,7 @@ from qgis.core import QgsApplication
 
 from panoramax2vector.logic.lens_math import (
     PROJECTIONS,
+    RATIO_TOLERANCE,
     TAG,
     WARP_TAG,
     Lens,
@@ -36,6 +37,7 @@ from panoramax2vector.logic.lens_math import (
 __all__ = [
     "LENSES_DIR",
     "PROJECTIONS",
+    "RATIO_TOLERANCE",
     "STRETCHED",
     "TAG",
     "WARP_TAG",

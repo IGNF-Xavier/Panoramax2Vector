@@ -2689,6 +2689,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>RecomputeFromAimsAlgorithm</name>
     <message>
+      <source>Lens of flat pictures, empty: the one in use</source>
+      <translation>Objectif des photos planes, vide : celui en cours</translation>
+    </message>
+    <message>
+      <source>{} aim(s) could not take this lens: no pixel kept, a stretched picture, or another shape of picture.</source>
+      <translation>{} visée(s) n'ont pas pu prendre cet objectif : pas de pixel gardé, photo étirée ou autre format de photo.</translation>
+    </message>
+    <message>
+      <source>No correction (ideal lens)</source>
+      <translation>Sans correction (objectif idéal)</translation>
+    </message>
+    <message>
       <source>{} object(s) aimed at from several campaigns: each aim was computed with the settings of its own camera, noted in the 'calcul_campagnes' field.</source>
       <translation>{} objet(s) visés depuis plusieurs campagnes : chaque visée a été calculée avec les réglages de sa propre caméra, notés dans le champ « calcul_campagnes ».</translation>
     </message>
@@ -2717,8 +2729,8 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Recalculer des objets à partir de leurs visées</translation>
     </message>
     <message>
-      <source>Computes the geometry and the height of captured objects again from the aims kept in their 'visees' field, after a change of camera height, of heading correction or of terrain model. A camera height and a turn belong to one campaign and only change the aims made in it: name it when the objects come from several. An object aimed at from several campaigns is computed with the settings of each camera, noted in its 'calcul_campagnes' field. The input layer is not changed. Objects without aims are copied as they are.</source>
-      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des visées gardées dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap ou de modèle de terrain. Une hauteur de caméra et une rotation valent pour une campagne et ne changent que les visées faites dans celle-ci : nommez-la quand les objets en ont plusieurs. Un objet visé depuis plusieurs campagnes est calculé avec les réglages de chaque caméra, notés dans son champ « calcul_campagnes ». La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
+      <source>Computes the geometry and the height of captured objects again from the pixels aimed at, kept in their 'visees' field, after a change of camera height, of heading correction, of lens or of terrain model. A camera height, a turn and a lens belong to one campaign and only change the aims made in it: name it when the objects come from several. Lens: empty keeps the one in use, 'captured' goes back to the one of the click, 'none' reads an ideal lens. An object aimed at from several campaigns is computed with the settings of each camera, noted in its 'calcul_campagnes' field. The input layer is not changed. Objects without aims are copied as they are.</source>
+      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des pixels visés, gardés dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap, d'objectif ou de modèle de terrain. Une hauteur de caméra, une rotation et un objectif valent pour une campagne et ne changent que les visées faites dans celle-ci : nommez-la quand les objets en ont plusieurs. Objectif : vide garde celui en cours, « captured » revient à celui du clic, « none » lit un objectif idéal. Un objet visé depuis plusieurs campagnes est calculé avec les réglages de chaque caméra, notés dans son champ « calcul_campagnes ». La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
     </message>
     <message>
       <source>Camera height (m), empty: as captured</source>
@@ -2741,12 +2753,12 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>{} objet(s) n'ont pas pu être recalculés.</translation>
     </message>
     <message>
-      <source>Campaign the height and the turn belong to</source>
-      <translation>Campagne concernée par la hauteur et la rotation</translation>
+      <source>Campaign the height, the turn and the lens belong to</source>
+      <translation>Campagne concernée par la hauteur, la rotation et l'objectif</translation>
     </message>
     <message>
-      <source>These objects come from several campaigns ({}): name the one this camera height or turn belongs to.</source>
-      <translation>Ces objets viennent de plusieurs campagnes ({}) : nommez celle à laquelle appartient cette hauteur de caméra ou cette rotation.</translation>
+      <source>These objects come from several campaigns ({}): name the one this camera height, turn or lens belongs to.</source>
+      <translation>Ces objets viennent de plusieurs campagnes ({}) : nommez celle à laquelle appartient cette hauteur de caméra, cette rotation ou cet objectif.</translation>
     </message>
   </context>
   <context>

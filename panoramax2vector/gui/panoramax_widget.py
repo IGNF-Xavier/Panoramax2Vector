@@ -21,6 +21,7 @@ from qgis.PyQt.QtGui import (
 )
 from qgis.PyQt.QtWidgets import QApplication, QWidget
 
+from panoramax2vector.logic.aimed_pixel import AimedPixel
 from panoramax2vector.logic.image_viewer import compute_center_x_for_heading
 from panoramax2vector.logic.photogrammetry import (
     pixel_to_angles,
@@ -108,6 +109,8 @@ class PanoramaxWidget(QWidget):
         self.is_360 = True
         #: lens model of a flat picture, None for an ideal one
         self.lens = None
+        #: the pixel of the last aim, read by whoever takes ``aimed``
+        self.aimed_pixel = None
         #: (pitch, roll) of the camera, in degrees
         self.tilt = (0.0, 0.0)
 
@@ -484,6 +487,26 @@ class PanoramaxWidget(QWidget):
             (pano_y - self.sourceRect.y()) * scale_y,
         )
 
+    def pixel_at(self, pos) -> AimedPixel | None:
+        """The pixel of the picture shown at a given widget position.
+
+        :param pos: position inside the widget
+        """
+        pano_pos = self.widget_to_pano(pos)
+        if pano_pos is None or self.source is None:
+            return None
+        width, height = self.source.width(), self.source.height()
+        x = (pano_pos.x() - width) / width
+        return AimedPixel(
+            x % 1.0 if self.is_360 else x,
+            pano_pos.y() / height,
+            width,
+            height,
+            self.field_of_view,
+            self.initial_heading,
+            *self.tilt,
+        )
+
     def angles_at(self, pos):
         """Absolute angles aimed at a given widget position.
 
@@ -604,6 +627,7 @@ class PanoramaxWidget(QWidget):
         # and it is unaffected by any drift during the click
         angles = self.angles_at(press_pos)
         if angles is not None:
+            self.aimed_pixel = self.pixel_at(press_pos)
             self.aimed.emit(angles[0], angles[1])
 
     # ------------------------------------------------------------------
@@ -792,13 +816,19 @@ class PanoramaxWidget(QWidget):
                 for point in self._plumb_point(azimuth, elevation):
                     if not (-20 < point.x() < self.width() + 20):
                         continue
-                    for width, colour in ((5, QColor(0, 0, 0)), (3, QColor(255, 120, 255))):
+                    for width, colour in (
+                        (5, QColor(0, 0, 0)),
+                        (3, QColor(255, 120, 255)),
+                    ):
                         qp.setPen(QPen(colour, width))
                         qp.drawLine(
                             QPointF(point.x() - 7, point.y()),
                             QPointF(point.x() + 7, point.y()),
                         )
-                    for shift, colour in ((1, QColor(0, 0, 0)), (0, QColor(255, 255, 255))):
+                    for shift, colour in (
+                        (1, QColor(0, 0, 0)),
+                        (0, QColor(255, 255, 255)),
+                    ):
                         qp.setPen(colour)
                         qp.drawText(
                             QPointF(point.x() + 11 + shift, point.y() + 5 + shift),

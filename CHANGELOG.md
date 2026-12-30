@@ -28,6 +28,12 @@ Unreleased
 - Camera height noted with each aim (`hauteur_m` in `visees`): a second view showing another campaign uses its own.
 - Recomputing from aims gives a camera height or a turn to the aims of one campaign only; it has to be named when the objects come from several.
 - An object aimed at from several campaigns is computed with the settings of each camera (height, heading correction, lens, position fix), with a warning; they are noted in the new `calcul_campagnes` field of the objects.
+- Each aim keeps the pixel clicked, the lens, the tilt and the heading of the picture (`visees` version 2): recomputing starts from the pixel.
+- Recomputing from aims can read the flat pictures of a campaign with another lens, and go back to the one of the click.
+
+### Changed
+
+- Objects captured by an earlier version keep their geometry but are no longer recomputed nor moved by a position fix: their aims have no pixel.
 
 ### Fixed
 

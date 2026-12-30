@@ -24,20 +24,73 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
+from panoramax2vector.logic.aimed_pixel import NO_ATTITUDE, AimedPixel
 from panoramax2vector.logic.photogrammetry import Sighting
-from panoramax2vector.logic.position_fix import (
-    AIMS_VERSION,
-    check_version,
-    parse_time,
-)
+from panoramax2vector.logic.position_fix import AIMS_VERSION, parse_time
 
 FIELD = "visees"
 #: what each camera was computed with, when the aims come from several campaigns
 SUMMARY_FIELD = "calcul_campagnes"
 VERSION = AIMS_VERSION
+#: version 1 has no pixel: read to recognise objects, never computed again
+READ_VERSIONS = (1, VERSION)
 
 
-def _aim(sighting: Sighting, camera_height: float, heading_offset: float) -> dict:
+def add_model(models: dict, model: dict) -> str:
+    """The name of a lens model among those of an object, added when new."""
+    for key, known in models.items():
+        if known == model:
+            return key
+    base = str(model.get("cle") or "objectif")
+    key, number = base, 2
+    while key in models:
+        key, number = f"{base}_{number}", number + 1
+    models[key] = model
+    return key
+
+
+def _pixel(sighting: Sighting, models: dict) -> dict:
+    """What an aim keeps of its click."""
+    seen = sighting.pixel
+    if seen is None:
+        return {}
+    return {
+        "pixel": {"x": round(seen.x, 6), "y": round(seen.y, 6)},
+        "image": {
+            "largeur": seen.width,
+            "hauteur": seen.height,
+            "champ_deg": seen.field_of_view,
+        },
+        "modele": (
+            None if sighting.model is None else add_model(models, sighting.model)
+        ),
+        "cap_photo_deg": round(seen.heading, 4),
+        "tangage": round(seen.pitch, 3),
+        "roulis": round(seen.roll, 3),
+        "source_attitude": seen.attitude_source,
+    }
+
+
+def _read_pixel(aim: dict) -> AimedPixel | None:
+    if not aim.get("pixel"):
+        return None
+    image = aim["image"]
+    return AimedPixel(
+        x=float(aim["pixel"]["x"]),
+        y=float(aim["pixel"]["y"]),
+        width=int(image["largeur"]),
+        height=int(image["hauteur"]),
+        field_of_view=float(image["champ_deg"]),
+        heading=float(aim["cap_photo_deg"]),
+        pitch=float(aim.get("tangage") or 0.0),
+        roll=float(aim.get("roulis") or 0.0),
+        attitude_source=str(aim.get("source_attitude") or NO_ATTITUDE),
+    )
+
+
+def _aim(
+    sighting: Sighting, camera_height: float, heading_offset: float, models: dict
+) -> dict:
     aim = {
         "photo": sighting.picture_id,
         "lon": round(sighting.origin.x(), 7),
@@ -58,6 +111,7 @@ def _aim(sighting: Sighting, camera_height: float, heading_offset: float) -> dic
     ):
         if value:
             aim[key] = value
+    aim.update(_pixel(sighting, models))
     if sighting.position_accuracy is not None:
         aim["precision_m"] = sighting.position_accuracy
     if any(sighting.shift):
@@ -72,8 +126,10 @@ def _aim(sighting: Sighting, camera_height: float, heading_offset: float) -> dic
     return aim
 
 
-def _sighting(aim: dict) -> Sighting:
+def _sighting(aim: dict, models: dict) -> Sighting:
     return Sighting(
+        pixel=_read_pixel(aim),
+        model=models[aim["modele"]] if aim.get("modele") else None,
         picture_id=str(aim["photo"]),
         origin=QgsPointXY(float(aim["lon"]), float(aim["lat"])),
         azimuth=float(aim["azimut"]),
@@ -115,16 +171,16 @@ def record(
 
     Azimuths are stored as they were used, heading correction included.
     """
-    points = []
+    points, models = [], {}
     for vertex in vertices:
         point = {
             "visees": [
-                _aim(sighting, camera_height, heading_offset)
+                _aim(sighting, camera_height, heading_offset, models)
                 for sighting in vertex.sightings
             ]
         }
         if vertex.top is not None:
-            point["sommet"] = _aim(vertex.top, camera_height, heading_offset)
+            point["sommet"] = _aim(vertex.top, camera_height, heading_offset, models)
             point["sommet"]["dans_z"] = vertex.height_in_z
         points.append(point)
     content = {
@@ -133,6 +189,8 @@ def record(
         "correction_cap_deg": round(heading_offset, 2),
         "points": points,
     }
+    if models:
+        content["modeles"] = models
     if lens:
         content["objectif"] = lens
     if instance:
@@ -153,14 +211,16 @@ def parse(text) -> dict:
     """
     try:
         content = json.loads(str(text))
-        check_version(content)
+        if content.get("version") not in READ_VERSIONS:
+            raise ValueError(f"unknown version of the aims: {content.get('version')}")
+        models = content.get("modeles") or {}
         points = []
         for point in content["points"]:
             top = point.get("sommet")
             points.append(
                 {
-                    "aims": [_sighting(aim) for aim in point["visees"]],
-                    "top": _sighting(top) if top else None,
+                    "aims": [_sighting(aim, models) for aim in point["visees"]],
+                    "top": _sighting(top, models) if top else None,
                     "top_in_z": bool(top.get("dans_z", True)) if top else True,
                 }
             )

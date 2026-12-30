@@ -14,6 +14,7 @@ import json
 import math
 import tempfile
 import typing
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -62,6 +63,7 @@ from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
 from panoramax2vector.gui.wdg_survey import ModelRow
 from panoramax2vector.logic import aims as kept_aims
 from panoramax2vector.logic import calibration_tags, position_fix, shapes
+from panoramax2vector.logic.aimed_pixel import attitude_source, model_of
 from panoramax2vector.logic.catalogue import kinds_of, table_name, type_field
 from panoramax2vector.logic.capture_layers import (
     OWN_COLOUR,
@@ -2057,11 +2059,13 @@ class DigitizingController(QObject):
 
     def on_aimed_main(self, azimuth: float, elevation: float) -> None:
         """A click in the main viewer."""
-        self.handle_aim(azimuth, elevation, self.current_picture)
+        seen = self.viewer.pano_widget.aimed_pixel
+        self.handle_aim(azimuth, elevation, self.current_picture, seen)
 
     def on_aimed_pinned(self, azimuth: float, elevation: float) -> None:
         """A click in the pinned view."""
-        self.handle_aim(azimuth, elevation, self.second_view.picture)
+        seen = self.second_view.pano_widget.aimed_pixel
+        self.handle_aim(azimuth, elevation, self.second_view.picture, seen)
 
     def _can_aim(self, picture) -> bool:
         """Whether a click on this picture can be an aim; say why when not."""
@@ -2100,8 +2104,11 @@ class DigitizingController(QObject):
         self.panel.set_message(reason, "warning")
         return False
 
-    def handle_aim(self, azimuth: float, elevation: float, picture) -> None:
-        """Turn a click into a sighting, or explain why it cannot be one."""
+    def handle_aim(self, azimuth: float, elevation: float, picture, seen=None) -> None:
+        """Turn a click into a sighting, or explain why it cannot be one.
+
+        :param seen: the pixel clicked, kept to compute the aim again later
+        """
         if not self.enabled:
             return
         if self.calibrating is None and self.form is not None:
@@ -2136,6 +2143,12 @@ class DigitizingController(QObject):
             camera=context.camera_model,
             heading_offset=offset,
             lens=lens or "",
+            pixel=seen
+            and replace(
+                seen,
+                attitude_source=attitude_source(picture, seen.pitch, seen.roll),
+            ),
+            model=model_of(self.lens_of(picture)) if self._flat(picture) else None,
             picture_id=picture.get_id(),
             origin=where,
             shift=shift,

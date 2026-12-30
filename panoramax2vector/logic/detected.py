@@ -27,6 +27,11 @@ from dataclasses import dataclass, field
 from qgis.core import QgsPointXY
 
 from panoramax2vector.logic import position_fix
+from panoramax2vector.logic.aimed_pixel import (
+    AimedPixel,
+    attitude_source,
+    model_of,
+)
 from panoramax2vector.logic.lens_choice import chosen_lens
 from panoramax2vector.logic.photogrammetry import (
     MIN_INTERSECTION_ANGLE_DEG,
@@ -264,6 +269,7 @@ def detections(
             return []
     heading = float(picture.heading) + heading_offset
     tilt = normalize_tilt(picture.pitch, picture.roll)
+    model = model_of(lens)
 
     def angles(x: float, y: float) -> tuple[float, float]:
         # the centre copy of the tripled pixmap the viewer paints
@@ -290,6 +296,17 @@ def detections(
         if span <= 0:
             continue
         sighting = Sighting(
+            pixel=AimedPixel(
+                x / width,
+                aimed_at / height,
+                int(width),
+                int(height),
+                field_of_view,
+                float(picture.heading),
+                *tilt,
+                attitude_source(picture, *tilt),
+            ),
+            model=model,
             campaign=campaign,
             camera=str(picture.camera_model or ""),
             heading_offset=heading_offset,

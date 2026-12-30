@@ -191,7 +191,7 @@ class TestUnreadableData(unittest.TestCase):
 
     def test_aims_of_an_unknown_version_are_not_rewritten(self) -> None:
         text = aims.record([vertex(aim())], 1.7)
-        later = text.replace('"version":1', '"version":9')
+        later = text.replace('"version":2', '"version":9')
         with self.assertRaises(ValueError):
             aims.parse(later)
         with self.assertRaises(ValueError):

@@ -138,6 +138,10 @@ class Sighting:
     heading_offset: float | None = None
     #: lens model its picture was read with, empty for none
     lens: str = ""
+    #: the pixel clicked, :class:`~panoramax2vector.logic.aimed_pixel.AimedPixel`
+    pixel: object = None
+    #: the lens or warp as data, None for a panorama or an ideal lens
+    model: dict | None = None
 
     @property
     def direction(self) -> tuple[float, float]:
