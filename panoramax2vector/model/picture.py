@@ -94,12 +94,13 @@ class Picture:
         # the same instant, written with the offset of where it was taken
         self.date_local = properties.get("datetimetz")
         self.license_name = properties.get("license")
-        interior_orientation = properties.get("pers:interior_orientation")
+        # some pictures say nothing of their optics: they are still shown
+        interior_orientation = properties.get("pers:interior_orientation") or {}
         self.field_of_view = interior_orientation.get("field_of_view")
         # Camera model: the mounting offset and the projection both belong to
         # the rig, so the model is part of the identity of a calibration.
-        self.camera_model = interior_orientation.get("camera_model") or properties.get(
-            "exif", {}
+        self.camera_model = interior_orientation.get("camera_model") or (
+            properties.get("exif") or {}
         ).get("Exif.Image.Model")
 
         #: (width, height) of the camera sensor, which lens models depend on
@@ -189,6 +190,15 @@ class Picture:
 
     def get_field_of_view(self):
         return self.field_of_view
+
+    def settle_field(self, width: int, height: int) -> None:
+        """Field of view of a picture which gives none, once its pixels are read.
+
+        An image twice as wide as high is taken for a 360° one. Any other stays
+        unknown, and is read as a flat picture.
+        """
+        if not self.field_of_view and height and abs(width / height - 2.0) <= 0.02:
+            self.field_of_view = 360
 
     def has_tilt(self) -> bool:
         """Whether the picture declares how the camera was tilted."""

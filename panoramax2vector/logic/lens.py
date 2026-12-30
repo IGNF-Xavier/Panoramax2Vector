@@ -11,6 +11,7 @@ in ``resources/lenses`` and a user can import their own. What a model does is in
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -26,7 +27,6 @@ from panoramax2vector.logic.lens_math import (
     Warp,
     from_tag,
     from_warp_tag,
-    load_lenses,
     parse_cameras,
     parse_lens,
     parse_warp,
@@ -49,12 +49,52 @@ __all__ = [
     "parse_cameras",
     "parse_lens",
     "parse_warp",
+    "read_lens_file",
     "streetcam_lenses_dir",
     "tag_problem",
     "user_lenses_dir",
 ]
 
 LENSES_DIR = Path(__file__).resolve().parent.parent / "resources" / "lenses"
+
+
+def read_lens_file(path: str | Path) -> tuple[list, list]:
+    """The cameras of a file, and why some of its entries are left aside.
+
+    A stretched entry (``camera:warp``), which StreetCam2Panoramax may keep in
+    the shared folder, is not read here and does not spoil the other cameras. A
+    camera which cannot be used rejects the whole file, and is named.
+
+    :raises LensError: with the reason, when the file gives no camera
+    """
+    path = Path(path)
+    try:
+        content = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        raise LensError(str(error)) from error
+    if not isinstance(content, dict) or not content:
+        raise LensError("the file holds no camera")
+    if {"width", "projection_type", "camera"} & set(content):
+        content = {path.stem: content}
+    lenses, aside = [], []
+    for key, entry in content.items():
+        if isinstance(entry, dict) and (
+            "camera" in entry or entry.get("projection_type") == "warp"
+        ):
+            aside.append(f"{key}: a stretched picture entry, not read from a file")
+            continue
+        try:
+            lenses.append(parse_lens(entry, key))
+        except LensError as error:
+            raise LensError(f"camera '{key}': {error}") from error
+    if not lenses:
+        raise LensError(" ; ".join(aside))
+    return lenses, aside
+
+
+def load_lenses(path: str | Path) -> list:
+    """The cameras of a file, see :func:`read_lens_file`."""
+    return read_lens_file(path)[0]
 
 
 def user_lenses_dir() -> Path:
@@ -64,7 +104,12 @@ def user_lenses_dir() -> Path:
 
 def streetcam_lenses_dir() -> Path:
     """Where StreetCam2Panoramax keeps the models imported in it."""
-    root = os.environ.get("APPDATA") or Path.home() / ".config"
+    # the rule of StreetCam2Panoramax
+    root = (
+        os.environ.get("APPDATA")
+        or os.environ.get("XDG_CONFIG_HOME")
+        or Path.home() / ".config"
+    )
     return Path(root) / "streetcam2panoramax" / "objectifs"
 
 
@@ -75,12 +120,15 @@ def _newest_first(folder: Path) -> list:
     )
 
 
-def all_lenses() -> list:
+def all_lenses(problems: list | None = None) -> list:
     """Usable models, the user's first: a camera of the same key replaces ours.
 
     The models imported in this plugin, then those of StreetCam2Panoramax, then
     the bundled ones.
+
+    :param problems: receives, for each file or entry left aside, its reason
     """
+    problems = [] if problems is None else problems
     found = {}
     for paths in (
         _newest_first(user_lenses_dir()),
@@ -89,9 +137,11 @@ def all_lenses() -> list:
     ):
         for path in paths:
             try:
-                lenses = load_lenses(path)
-            except LensError:
+                lenses, aside = read_lens_file(path)
+            except LensError as error:
+                problems.append(f"{path.name}: {error}")
                 continue
+            problems.extend(f"{path.name}: {reason}" for reason in aside)
             for lens in lenses:
                 found.setdefault(lens.key, lens)
     return list(found.values())

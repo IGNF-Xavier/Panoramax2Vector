@@ -13,7 +13,22 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication, QDateTime, Qt
 
-from panoramax2vector.logic.campaigns import TABLE, table_source, write_campaign
+from panoramax2vector.logic import position_fix
+from panoramax2vector.logic.campaigns import (
+    TABLE,
+    read_campaign,
+    table_source,
+    write_campaign,
+)
+
+#: what a position fix writes in the record of a campaign
+FIX_COLUMNS = (
+    "recalage_reperes",
+    "recalage_reference",
+    "recalage_mesures",
+    "decalage_est_m",
+    "decalage_nord_m",
+)
 
 
 class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
@@ -118,9 +133,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
     def processAlgorithm(self, parameters, context, feedback):
         path = self.parameterAsString(parameters, self.DATABASE, context)
         row = {
-            "mise_a_jour": QDateTime.currentDateTime().toString(
-                Qt.DateFormat.ISODate
-            )
+            "mise_a_jour": QDateTime.currentDateTime().toString(Qt.DateFormat.ISODate)
         }
         for key, column in self.TEXTS:
             if parameters.get(key) is not None:
@@ -133,6 +146,16 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             row[column] = read(parameters, key, context)
         if not row.get("campagne"):
             raise QgsProcessingException(self.tr("The campaign needs a name."))
+        kept = (read_campaign(path, row["campagne"]) or {}).get("recalage_reperes")
+        if "recalage_reperes" in row and position_fix.unreadable(kept):
+            for column in FIX_COLUMNS:
+                row.pop(column, None)
+            feedback.pushWarning(
+                self.tr(
+                    "Campaign {}: its landmarks cannot be read, they are left as "
+                    "they are."
+                ).format(row["campagne"])
+            )
         try:
             write_campaign(path, row)
         except OSError as error:

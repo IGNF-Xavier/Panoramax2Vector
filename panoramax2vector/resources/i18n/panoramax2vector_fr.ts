@@ -2635,6 +2635,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <source>Landmarks of the position fix</source>
         <translation>Repères du recalage</translation>
     </message>
+    <message>
+      <source>Campaign {}: its landmarks cannot be read, they are left as they are.</source>
+      <translation>Campagne {} : ses repères sont illisibles, ils sont laissés tels quels.</translation>
+    </message>
 </context>
   <context>
     <name>Panoramax2VectorProvider</name>
@@ -2701,8 +2705,8 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Recalculer des objets à partir de leurs visées</translation>
     </message>
     <message>
-      <source>Computes the geometry and the height of captured objects again from the aims kept in their 'visees' field, after a change of camera height, of heading correction or of terrain model. The input layer is not changed. Objects without aims are copied as they are.</source>
-      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des visées gardées dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap ou de modèle de terrain. La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
+      <source>Computes the geometry and the height of captured objects again from the aims kept in their 'visees' field, after a change of camera height, of heading correction or of terrain model. A camera height and a turn belong to one campaign: name it, the other objects are then copied as they are. The input layer is not changed. Objects without aims are copied as they are.</source>
+      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des visées gardées dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap ou de modèle de terrain. Une hauteur de caméra et une rotation valent pour une campagne : nommez-la, les autres objets sont alors copiés tels quels. La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
     </message>
     <message>
       <source>Camera height (m), empty: as captured</source>
@@ -2723,6 +2727,14 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>{} object(s) could not be computed again.</source>
       <translation>{} objet(s) n'ont pas pu être recalculés.</translation>
+    </message>
+    <message>
+      <source>Campaign, empty: every object</source>
+      <translation>Campagne, vide : tous les objets</translation>
+    </message>
+    <message>
+      <source>The same camera height and turn were applied to {} campaigns: name one to leave the others as they are.</source>
+      <translation>La même hauteur de caméra et la même rotation ont été appliquées à {} campagnes : nommez-en une pour laisser les autres telles quelles.</translation>
     </message>
   </context>
   <context>
@@ -3138,6 +3150,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <source>These pictures already carry a position fix of {0:.1f} m. Landmarks set here replace it for the whole campaign.</source>
         <translation>Ces photos portent déjà un recalage de {0:.1f} m. Des repères posés ici le remplacent pour toute la campagne.</translation>
     </message>
+    <message>
+      <source>The landmarks of this campaign cannot be read in the GeoPackage: they are left as they are. Correct or empty the field recalage_reperes first.</source>
+      <translation>Les repères de cette campagne sont illisibles dans le GeoPackage : ils sont laissés tels quels. Corrigez ou videz d'abord le champ recalage_reperes.</translation>
+    </message>
 </context>
 <context>
     <name>FieldTable</name>
@@ -3235,6 +3251,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
         <source>The layer has no field '{}'.</source>
         <translation>La couche n'a pas de champ « {} ».</translation>
+    </message>
+    <message>
+      <source>Campaign {}: its landmarks cannot be read, its objects are left as they are.</source>
+      <translation>Campagne {} : ses repères sont illisibles, ses objets sont laissés tels quels.</translation>
     </message>
 </context>
 <context>
@@ -3933,6 +3953,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
         <source>{} pictures have a calibration tag which was left aside: unreadable, or of another version.</source>
         <translation>{} photos portent un tag de calibration écarté : illisible, ou d’une autre version.</translation>
+    </message>
+    <message>
+      <source>Campaign {}: its landmarks cannot be read, its position fix is not applied.</source>
+      <translation>Campagne {} : ses repères sont illisibles, son recalage n'est pas appliqué.</translation>
     </message>
   </context>
   <context>

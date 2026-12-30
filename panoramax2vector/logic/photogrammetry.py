@@ -129,6 +129,8 @@ class Sighting:
     time: float | None = None
     #: whether its position came from a fixed RTK
     rtk: bool = False
+    #: height of its camera above the ground, None for the one of the object
+    camera_height: float | None = None
 
     @property
     def direction(self) -> tuple[float, float]:
@@ -290,9 +292,7 @@ def project(
     :return: (pano_x, pano_y), ``None`` when the lens cannot show the direction
     """
     if lens is None or is_panoramic(field_of_view):
-        pano_x = azimuth_to_pano_x(
-            azimuth, image_width, field_of_view, initial_heading
-        )
+        pano_x = azimuth_to_pano_x(azimuth, image_width, field_of_view, initial_heading)
         pano_y = elevation_to_pano_y(
             elevation, image_width, image_height, field_of_view, pano_x
         )

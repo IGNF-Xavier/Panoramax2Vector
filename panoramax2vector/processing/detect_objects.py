@@ -38,9 +38,12 @@ from panoramax2vector.logic.detected import (
     read_box,
 )
 from panoramax2vector.logic.field_types import DOUBLE, INTEGER, STRING
+from panoramax2vector.logic.lens import all_lenses
+from panoramax2vector.logic.lens_choice import chosen_lens
 from panoramax2vector.logic.photogrammetry import is_panoramic
 from panoramax2vector.model.picture import Picture
 from panoramax2vector.service.api_client import ApiClient
+from panoramax2vector.toolbelt import PlgOptionsManager
 
 #: Pictures asked for at once; a full answer means the area must be split.
 PAGE = 1000
@@ -126,9 +129,7 @@ def _neighbours(found, shots: dict) -> list:
         if not is_panoramic(field_of_view) and off > field_of_view / 2.0 - 8.0:
             continue
         crossing = abs((bearing - first.azimuth + 180.0) % 360.0 - 180.0)
-        ranked.append(
-            ((crossing < GOOD_ANGLE_DEG, moment > mine[1], distance), name)
-        )
+        ranked.append(((crossing < GOOD_ANGLE_DEG, moment > mine[1], distance), name))
     return [name for _rank, name in sorted(ranked)[:NEIGHBOURS]]
 
 
@@ -138,6 +139,18 @@ def _offset(origin, point) -> tuple[float, float]:
     return (
         (point.x() - origin.x()) * 111320 * math.cos(latitude),
         (point.y() - origin.y()) * 111132,
+    )
+
+
+def _lens_reader():
+    """The lens of each flat picture, as chosen in the panel."""
+    try:
+        choices = json.loads(PlgOptionsManager.get_plg_settings().lens_choices)
+    except (TypeError, ValueError):
+        choices = {}
+    lenses = all_lenses()
+    return lambda picture: chosen_lens(
+        picture, choices if isinstance(choices, dict) else {}, lenses
     )
 
 
@@ -237,9 +250,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
-            QgsProcessingParameterFeatureSink(
-                self.OUTPUT, self.tr("Proposed objects")
-            )
+            QgsProcessingParameterFeatureSink(self.OUTPUT, self.tr("Proposed objects"))
         )
         for name, label in (
             (self.PICTURES, self.tr("Pictures read")),
@@ -301,9 +312,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
             self.parameterAsString(parameters, self.INSTANCE, context).rstrip("/")
         )
         geopackage = self.parameterAsFile(parameters, self.CAMPAIGNS, context)
-        default_height = self.parameterAsDouble(
-            parameters, self.CAMERA_HEIGHT, context
-        )
+        default_height = self.parameterAsDouble(parameters, self.CAMERA_HEIGHT, context)
         confidence = self.parameterAsDouble(parameters, self.MIN_CONFIDENCE, context)
         min_views = self.parameterAsInt(parameters, self.MIN_VIEWS, context)
         written = self.parameterAsString(parameters, self.SKIPPED, context) or ""
@@ -313,7 +322,9 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
         features = self._pictures(client, area, feedback)
         feedback.pushInfo(self.tr("{} pictures read.").format(len(features)))
 
+        lens_of = _lens_reader()
         settings: dict = {}
+        unread_fixes: set = set()  # campaigns whose landmarks cannot be read
         tagged: set = set()  # campaigns whose pictures give the camera height
         shots: dict = {}
         detected = []
@@ -353,6 +364,15 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                 settings[code] = self._settings(
                     row or {}, default_height, None if tag is None else tag.meters
                 )
+                if position_fix.unreadable((row or {}).get("recalage_reperes")):
+                    if code not in unread_fixes:
+                        feedback.pushWarning(
+                            self.tr(
+                                "Campaign {}: its landmarks cannot be read, its "
+                                "position fix is not applied."
+                            ).format(code)
+                        )
+                    unread_fixes.add(code)
                 if tag is not None:
                     tagged.add(code)
             height, offset, landmarks, instance = settings[code]
@@ -369,6 +389,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                     moment,
                     code,
                     skipped,
+                    lens_of,
                 )
                 if detection.confidence >= confidence
             )
@@ -411,7 +432,9 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
             published = [value for value in published if value is not None]
             # the one of the positions, and the spread of the aims
             accuracy = math.hypot(max(published) if published else 4.0, one.residual)
-            first = min(sightings, key=lambda s: math.hypot(*_offset(s.origin, one.point)))
+            first = min(
+                sightings, key=lambda s: math.hypot(*_offset(s.origin, one.point))
+            )
             values = {
                 "tag": one.tag,
                 "code": one.code,

@@ -630,6 +630,9 @@ class PanoramaxMapTool(QgsMapToolPan):
 
         # keep the decoded picture around: the digitizing second view needs it
         self.current_pixmap = image_pixmap
+        settle = getattr(picture, "settle_field", None)
+        if settle is not None:
+            settle(image_pixmap.width(), image_pixmap.height())
         self.current_field_of_view = self.current_picture.get_field_of_view()
 
         self.log_picture_geometry(image_pixmap)

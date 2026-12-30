@@ -221,8 +221,7 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             ),
         ):
             parameter.setFlags(
-                parameter.flags()
-                | QgsProcessingParameterDefinition.Flag.FlagAdvanced
+                parameter.flags() | QgsProcessingParameterDefinition.Flag.FlagAdvanced
             )
             self.addParameter(parameter)
         self.addParameter(
@@ -266,10 +265,7 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(
                 self.tr("Give the capture GeoPackage, or the landmarks.")
             )
-        if (
-            given.strip() not in ("", "[]")
-            and not position_fix.loads(given)
-        ):
+        if given.strip() not in ("", "[]") and not position_fix.loads(given):
             raise QgsProcessingException(self.tr("These landmarks cannot be read."))
         fields = QgsFields(self._fields)
         if only_moved:
@@ -298,6 +294,14 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             if not wanted or code == wanted:
                 if code not in known:
                     known[code] = _landmarks(path, code, given)
+                    kept = (read_campaign(path, code) or {}) if not given else {}
+                    if position_fix.unreadable(kept.get("recalage_reperes")):
+                        feedback.pushWarning(
+                            self.tr(
+                                "Campaign {}: its landmarks cannot be read, its "
+                                "objects are left as they are."
+                            ).format(code)
+                        )
                 index = feature.fields().lookupField(aims.FIELD)
                 if index < 0 or feature[index] in (None, NULL, ""):
                     without += 1
@@ -331,6 +335,6 @@ def _landmarks(path: str, code: str, given: str) -> list | None:
     if given:
         return position_fix.loads(given)
     text = (read_campaign(path, code) or {}).get("recalage_reperes")
-    if text in (None, NULL, ""):
+    if text in (None, NULL, "") or position_fix.unreadable(text):
         return None
     return position_fix.loads(text)

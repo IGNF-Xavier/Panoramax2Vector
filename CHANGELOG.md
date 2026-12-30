@@ -25,9 +25,15 @@ Unreleased
 - Position fix of the tags applied to aims and to the objects proposed from annotations; landmarks set in the plugin replace it for the whole campaign.
 - A camera tag of a flat picture which cannot be used (`camera:distortion`, `camera:warp`) says why.
 - `contrat/`: reference cases of the interface with StreetCam2Panoramax (tags, lenses, directions, camera height, position fix).
+- Camera height noted with each aim (`hauteur_m` in `visees`): a second view showing another campaign uses its own.
+- Recomputation from the aims limited to one campaign; a warning says when the same height or turn goes to several.
 
 ### Fixed
 
+- Objects proposed from annotations are read with the lens chosen for the campaign, as a click is; a stretched picture gives some when its `camera:warp` is used.
+- A picture without `pers:interior_orientation` no longer fails to load; twice as wide as high, it is read as a 360° one.
+- The folder shared with StreetCam2Panoramax follows `XDG_CONFIG_HOME`; a stretched entry there no longer hides the other cameras of its file, and what is left aside goes to the log with its reason.
+- Landmarks which cannot be read are said and left as they are instead of being taken for none; aims of an unknown version are not rewritten.
 - A closed controller no longer answers the layer changes of its panel (access violation seen in the tests under QGIS 4.4).
 
 ## 1.7.1-exp - 2026-12-30

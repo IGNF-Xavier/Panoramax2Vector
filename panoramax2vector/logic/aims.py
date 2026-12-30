@@ -23,13 +23,17 @@ from qgis.core import (
 )
 
 from panoramax2vector.logic.photogrammetry import Sighting
-from panoramax2vector.logic.position_fix import parse_time
+from panoramax2vector.logic.position_fix import (
+    AIMS_VERSION,
+    check_version,
+    parse_time,
+)
 
 FIELD = "visees"
-VERSION = 1
+VERSION = AIMS_VERSION
 
 
-def _aim(sighting: Sighting) -> dict:
+def _aim(sighting: Sighting, camera_height: float) -> dict:
     aim = {
         "photo": sighting.picture_id,
         "lon": round(sighting.origin.x(), 7),
@@ -38,6 +42,9 @@ def _aim(sighting: Sighting) -> dict:
         "site": round(sighting.elevation, 3),
         "inclinaison_connue": sighting.tilt_known,
     }
+    # the second view may show another campaign, with its own camera height
+    own = sighting.camera_height
+    aim["hauteur_m"] = round(camera_height if own is None else own, 3)
     if sighting.position_accuracy is not None:
         aim["precision_m"] = sighting.position_accuracy
     if any(sighting.shift):
@@ -68,6 +75,9 @@ def _sighting(aim: dict) -> Sighting:
         ),
         time=parse_time(aim.get("heure")),
         rtk=bool(aim.get("rtk")),
+        camera_height=(
+            None if aim.get("hauteur_m") is None else float(aim["hauteur_m"])
+        ),
     )
 
 
@@ -86,9 +96,11 @@ def record(
     """
     points = []
     for vertex in vertices:
-        point = {"visees": [_aim(sighting) for sighting in vertex.sightings]}
+        point = {
+            "visees": [_aim(sighting, camera_height) for sighting in vertex.sightings]
+        }
         if vertex.top is not None:
-            point["sommet"] = _aim(vertex.top)
+            point["sommet"] = _aim(vertex.top, camera_height)
             point["sommet"]["dans_z"] = vertex.height_in_z
         points.append(point)
     content = {
@@ -117,6 +129,7 @@ def parse(text) -> dict:
     """
     try:
         content = json.loads(str(text))
+        check_version(content)
         points = []
         for point in content["points"]:
             top = point.get("sommet")

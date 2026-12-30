@@ -97,14 +97,35 @@ class PositionFixFlow:
             return []
         if code in self._fixes:
             return position_fix.loads(self._fixes[code])
+        return self._stored(code) or []
+
+    def _stored(self, code: str) -> list | None:
+        """Landmarks the GeoPackage keeps, None when they cannot be read."""
         path = geopackage_of(self.controller.panel.target_layer())
         if path is None:
             return []
         key = (str(path), code)
         if key not in self._read:
-            row = read_campaign(path, code) or {}
-            self._read[key] = position_fix.loads(row.get("recalage_reperes"))
+            text = (read_campaign(path, code) or {}).get("recalage_reperes")
+            self._read[key] = (
+                None if position_fix.unreadable(text) else position_fix.loads(text)
+            )
         return self._read[key]
+
+    def unreadable(self, context) -> bool:
+        """Whether landmarks are kept for a campaign which cannot be read."""
+        code = campaign_code(context)
+        return bool(code) and self._stored(code) is None
+
+    def _say_unreadable(self) -> None:
+        self.controller.panel.set_message(self._unreadable_message(), "error")
+
+    def _unreadable_message(self) -> str:
+        return self.tr(
+            "The landmarks of this campaign cannot be read in the GeoPackage: "
+            "they are left as they are. Correct or empty the field "
+            "recalage_reperes first."
+        )
 
     def position_of(self, picture) -> tuple[QgsPointXY, tuple]:
         """Shooting position used for a picture, and the shift it carries."""
@@ -123,7 +144,10 @@ class PositionFixFlow:
         """What the fix does to the picture on screen, for the position line."""
         if picture is None:
             return ""
-        landmarks = self.landmarks(context_from_picture(picture))
+        context = context_from_picture(picture)
+        landmarks = self.landmarks(context)
+        if not landmarks and self.unreadable(context):
+            return self._unreadable_message()
         if not landmarks:
             return self._describe_tags(picture)
         shift = position_fix.shift_at(
@@ -188,6 +212,9 @@ class PositionFixFlow:
                 self.tr("Finish or cancel the object in progress first."), "warning"
             )
             return
+        if self.unreadable(context):
+            self._say_unreadable()
+            return
         controller.close_form()
         if controller.panel.survey_open():
             controller.close_survey()
@@ -221,6 +248,9 @@ class PositionFixFlow:
         """
         context = context_from_picture(picture)
         if campaign_code(context) != campaign_code(self.context):
+            if self.unreadable(context):
+                self._say_unreadable()
+                return
             self.context = context  # browsed to another campaign: fix that one
             self.first = None
         session = self.controller.session
@@ -387,12 +417,9 @@ class PositionFixFlow:
             "\n".join(lines),
             movable=0 if self._moving else self.movable_count,
             removable=bool(landmarks),
-            calibrate=self.measured is None
-            and not self.controller.height_is_checked(),
+            calibrate=self.measured is None and not self.controller.height_is_checked(),
             references=[(layer.name(), layer.id()) for layer in self.references()]
-            + [
-                (self.tr("Add the public PCRS (where there is one)"), PUBLIC_PCRS)
-            ],
+            + [(self.tr("Add the public PCRS (where there is one)"), PUBLIC_PCRS)],
             reference=self._reference,
         )
 
@@ -408,9 +435,7 @@ class PositionFixFlow:
         stops, checked = int(results["STOPS"]), int(results["CHECKED"])
         if not checked:
             if stops >= 3:
-                return self.tr(
-                    "The landmarks are too far apart to check one another."
-                )
+                return self.tr("The landmarks are too far apart to check one another.")
             text = self.tr(
                 "With landmarks in three places, the extension can say how good "
                 "the fix is between them."
@@ -427,9 +452,7 @@ class PositionFixFlow:
             "at worst {1:.1f} m."
         ).format(results["MEDIAN"], results["MAX"])
         if stops > checked:
-            text += " " + self.tr("Too far to be checked: {0}.").format(
-                stops - checked
-            )
+            text += " " + self.tr("Too far to be checked: {0}.").format(stops - checked)
         return text
 
     # -- what the landmarks are pointed on -----------------------------------
@@ -610,8 +633,9 @@ class PositionFixFlow:
                 self._write(layer, list(output.getFeatures()), context)
             if not self._moving and self.active:
                 self.show(
-                    self.tr("{0} object(s) moved. Save your edits, or undo them.")
-                    .format(self._moved)
+                    self.tr(
+                        "{0} object(s) moved. Save your edits, or undo them."
+                    ).format(self._moved)
                 )
 
         self._moving = self._start_on_layers(moved)

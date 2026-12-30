@@ -60,8 +60,11 @@ __all__ = [
     "stops",
     "summary",
     "tag_shift",
+    "unreadable",
 ]
 
+#: version of the ``visees`` text read and written here
+AIMS_VERSION = 1
 #: shooting positions published as good as this need no fix, in meters
 PRECISE_M = 0.5
 #: fields of an object saying what a fix did to it
@@ -71,6 +74,16 @@ NOT_FIXED = "non recalé"
 FIXED = "recalé"
 PARTLY_FIXED = "recalé en partie"
 RTK = "RTK"
+
+
+def unreadable(text) -> bool:
+    """Whether landmarks are kept which cannot be read.
+
+    Their text is then left as it is: read as no landmark, it would take back the
+    fix of the objects, or be replaced by a new list.
+    """
+    written = "" if text is None else str(text).strip()
+    return written not in ("", "[]", "NULL") and not loads(written)
 
 
 def _lonlat(point) -> tuple[float, float]:
@@ -139,6 +152,16 @@ def shift_at(
     return shift_math.shift_at(landmarks, _lonlat(position), time)
 
 
+def check_version(content) -> None:
+    """Refuse aims written in a form unknown here, rather than rewrite them.
+
+    :raises ValueError: when the version is not the one read here
+    """
+    version = content.get("version") if isinstance(content, dict) else None
+    if version != AIMS_VERSION:
+        raise ValueError(f"unknown version of the aims: {version}")
+
+
 def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
     """The kept aims of an object, with the shooting positions fixed anew.
 
@@ -154,6 +177,7 @@ def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
     """
     try:
         content = json.loads(str(text))
+        check_version(content)
         moves = []
         for point in content["points"]:
             deltas = []

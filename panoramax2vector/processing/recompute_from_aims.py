@@ -22,6 +22,7 @@ from qgis.core import (
     QgsProcessingParameterFeatureSource,
     QgsProcessingParameterNumber,
     QgsProcessingParameterRasterLayer,
+    QgsProcessingParameterString,
     QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QCoreApplication
@@ -38,10 +39,12 @@ from panoramax2vector.service.altimetry import AltimetryClient
 
 #: Fields which take the height of an object.
 HEIGHT_FIELDS = ("hauteur", "hauteurObsPoseSol")
+CAMPAIGN_FIELD = "campagne"
 
 
 class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
     INPUT = "INPUT"
+    CAMPAIGN = "CAMPAIGN"
     CAMERA_HEIGHT = "CAMERA_HEIGHT"
     HEADING_SHIFT = "HEADING_SHIFT"
     ANGULAR_ACCURACY = "ANGULAR_ACCURACY"
@@ -69,8 +72,10 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
         return self.tr(
             "Computes the geometry and the height of captured objects again from "
             "the aims kept in their 'visees' field, after a change of camera "
-            "height, of heading correction or of terrain model. The input layer is "
-            "not changed. Objects without aims are copied as they are."
+            "height, of heading correction or of terrain model. A camera height and "
+            "a turn belong to one campaign: name it, the other objects are then "
+            "copied as they are. The input layer is not changed. Objects without "
+            "aims are copied as they are."
         )
 
     def flags(self):
@@ -82,6 +87,13 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
                 self.INPUT,
                 self.tr("Objects"),
                 [QgsProcessing.SourceType.TypeVectorAnyGeometry],
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterString(
+                self.CAMPAIGN,
+                self.tr("Campaign, empty: every object"),
+                optional=True,
             )
         )
         for name, label, default, optional in (
@@ -136,6 +148,12 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(
                 self.tr("The layer has no field '{}'.").format(aims.FIELD)
             )
+        wanted = self.parameterAsString(parameters, self.CAMPAIGN, context).strip()
+        campaigns = source.fields().lookupField(CAMPAIGN_FIELD)
+        if wanted and campaigns < 0:
+            raise QgsProcessingException(
+                self.tr("The layer has no field '{}'.").format(CAMPAIGN_FIELD)
+            )
         dem = self.parameterAsRasterLayer(parameters, self.DEM, context)
         client = (
             self.altimetry_class()
@@ -171,20 +189,31 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             context.transformContext(),
         )
         total, failures = source.featureCount() or 1, 0
+        changed: set = set()  # campaigns whose objects took the new settings
         for number, feature in enumerate(source.getFeatures()):
             if feedback.isCanceled():
                 break
             feedback.setProgress(100 * number / total)
             output = QgsFeature(feature)
             text = feature[aims.FIELD]
-            if text not in (None, NULL, ""):
+            code = "" if campaigns < 0 else str(feature[campaigns])
+            if text not in (None, NULL, "") and (not wanted or code == wanted):
                 try:
                     self._recompute(output, text, transform, settings)
+                    changed.add(code)
                 except ValueError as error:
                     failures += 1
                     feedback.reportError(f"{feature.id()}: {error}")
                     output = QgsFeature(feature)
             sink.addFeature(output, QgsFeatureSink.Flag.FastInsert)
+        overridden = settings["height"] is not None or settings["turn"]
+        if overridden and len(changed) > 1:
+            feedback.pushWarning(
+                self.tr(
+                    "The same camera height and turn were applied to {} campaigns: "
+                    "name one to leave the others as they are."
+                ).format(len(changed))
+            )
         if failures:
             feedback.pushWarning(
                 self.tr("{} object(s) could not be computed again.").format(failures)
@@ -201,6 +230,8 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             sightings = point["aims"]
             for sighting in sightings + ([point["top"]] if point["top"] else []):
                 sighting.azimuth = (sighting.azimuth + settings["turn"]) % 360.0
+                if settings["height"]:
+                    sighting.camera_height = settings["height"]
             located = locate(
                 sightings,
                 settings["angular"],
@@ -235,7 +266,9 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             )
 
         if content.get("forme") and len(points) == 3:
-            points = shapes.complete_ring(points, transform.destinationCrs(), content["forme"])
+            points = shapes.complete_ring(
+                points, transform.destinationCrs(), content["forme"]
+            )
         feature.setGeometry(aims.assemble(points, feature.geometry().wkbType()))
         values = {
             "precision_m": round(max(accuracies), 1),
@@ -246,7 +279,9 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
             values.update({name: round(measured[0], 2) for name in HEIGHT_FIELDS})
         content_text = text
         if settings["height"] or settings["turn"]:
-            content_text = _updated(str(text), camera, settings["turn"])
+            content_text = _updated(
+                str(text), camera, settings["turn"], bool(settings["height"])
+            )
         values[aims.FIELD] = content_text
         for name, value in values.items():
             index = feature.fields().lookupField(name)
@@ -254,7 +289,7 @@ class RecomputeFromAimsAlgorithm(QgsProcessingAlgorithm):
                 feature.setAttribute(index, value)
 
 
-def _updated(text: str, camera: float, turn: float) -> str:
+def _updated(text: str, camera: float, turn: float, new_height: bool) -> str:
     """The kept aims, with the settings they have just been computed with."""
     content = json.loads(text)
     content["hauteur_camera_m"] = round(camera, 3)
@@ -262,8 +297,12 @@ def _updated(text: str, camera: float, turn: float) -> str:
         content["correction_cap_deg"] = round(
             content.get("correction_cap_deg", 0.0) + turn, 2
         )
-        for point in content["points"]:
-            for aim in point["visees"] + [point.get("sommet")]:
-                if aim:
-                    aim["azimut"] = round((aim["azimut"] + turn) % 360.0, 3)
+    for point in content["points"]:
+        for aim in point["visees"] + [point.get("sommet")]:
+            if not aim:
+                continue
+            if turn:
+                aim["azimut"] = round((aim["azimut"] + turn) % 360.0, 3)
+            if new_height:
+                aim["hauteur_m"] = round(camera, 3)
     return json.dumps(content, ensure_ascii=False, separators=(",", ":"))

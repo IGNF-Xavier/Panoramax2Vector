@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from qgis.core import QgsPointXY
 
 from panoramax2vector.logic import position_fix
-from panoramax2vector.logic.lens import from_tag
+from panoramax2vector.logic.lens_choice import chosen_lens
 from panoramax2vector.logic.photogrammetry import (
     MIN_INTERSECTION_ANGLE_DEG,
     Sighting,
@@ -158,9 +158,7 @@ def pairs_of(annotation: dict) -> list:
     return [
         (str(item.get("key", "")), str(item.get("value", "")))
         for item in annotation.get("semantics") or []
-        if not str(item.get("key", "")).startswith(
-            ("detection_", "classification_")
-        )
+        if not str(item.get("key", "")).startswith(("detection_", "classification_"))
     ]
 
 
@@ -239,6 +237,7 @@ def detections(
     time: float | None = None,
     campaign: str = "",
     skipped=(),
+    lens_of=None,
 ) -> list:
     """Aims at the objects boxed in a picture.
 
@@ -250,6 +249,7 @@ def detections(
 
     :param picture: :class:`~panoramax2vector.model.picture.Picture`
     :param origin: shooting position to aim from, the published one by default
+    :param lens_of: the lens of a flat picture, the one it carries by default
     """
     sensor = picture.sensor or []
     field_of_view = picture.field_of_view
@@ -257,9 +257,11 @@ def detections(
         return []
     width, height = float(sensor[0]), float(sensor[1])
     flat = not is_panoramic(field_of_view)
-    if flat and picture.stretched:
-        return []
-    lens = from_tag(picture.lens_tag) if flat else None
+    lens = None
+    if flat:
+        lens = lens_of(picture) if lens_of else chosen_lens(picture, {}, [])
+        if picture.stretched and lens is None:
+            return []
     heading = float(picture.heading) + heading_offset
     tilt = normalize_tilt(picture.pitch, picture.roll)
 
@@ -603,7 +605,11 @@ def _singles(
             and sighting.picture_id not in one.pictures()
             and plane.distance(one.point, point)
             <= max(1.5, 0.25 * distance)
-            + (0 if detection.campaign in one.campaigns else rules_of(one.tag).campaigns)
+            + (
+                0
+                if detection.campaign in one.campaigns
+                else rules_of(one.tag).campaigns
+            )
         ]
         if reached and near:
             min(near, key=lambda one: plane.distance(one.point, point)).framed.append(

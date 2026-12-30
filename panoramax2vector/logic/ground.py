@@ -105,12 +105,12 @@ def ground_point(sighting, camera_height: float, terrain):
     """
     if sighting.elevation > -MIN_DEPRESSION_DEG:
         return None
+    if sighting.camera_height is not None:
+        camera_height = sighting.camera_height
     frame = LocalFrame(sighting.origin)
     east, north = sighting.direction
     steps = profile_distances()
-    profile, _ = terrain(
-        [frame.to_wgs84(step * east, step * north) for step in steps]
-    )
+    profile, _ = terrain([frame.to_wgs84(step * east, step * north) for step in steps])
     distance = ray_ground_distance(camera_height, sighting.elevation, steps, profile)
     if distance is None:
         flat = camera_height / math.tan(math.radians(-sighting.elevation))

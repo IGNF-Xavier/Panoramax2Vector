@@ -131,6 +131,7 @@ def locate(
 
     :param sightings: one or more aims at the same point
     :param camera_height: height of the camera above the ground, for one aim
+        which does not say its own
     :param position_accuracy: accuracy assumed for the shots which publish none
     :param terrain: callable returning (altitudes, source) for a list of points
     """
@@ -141,8 +142,13 @@ def locate(
             position_accuracy if value is None else value for value in published
         )
     if len(sightings) == 1:
+        own = sightings[0].camera_height
         return _on_ground(
-            sightings[0], angular_accuracy, position_accuracy, camera_height, terrain
+            sightings[0],
+            angular_accuracy,
+            position_accuracy,
+            camera_height if own is None else own,
+            terrain,
         )
     try:
         result = triangulate_many(

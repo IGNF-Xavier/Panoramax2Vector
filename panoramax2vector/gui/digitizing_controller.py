@@ -137,6 +137,7 @@ from panoramax2vector.logic.lens import (
     load_lenses,
     tag_problem,
 )
+from panoramax2vector.logic.lens_choice import chosen_lens, lens_ratio, lens_setting
 from panoramax2vector.logic.local_crs import is_suitable, local_crs
 from panoramax2vector.logic.locate import Located, locate
 from panoramax2vector.logic.model_layers import (
@@ -229,7 +230,7 @@ class DigitizingController(QObject):
         self.height_key = None
         self.altimetry = AltimetryClient()
         #: lens models of flat pictures, the plugin's and the user's
-        self.lenses = all_lenses()
+        self.lenses = self._read_lenses()
         self.suggested: list = []
         self._suggested_index = -1
         self._suggested_for = None
@@ -370,9 +371,7 @@ class DigitizingController(QObject):
         self.panel.survey.modelsRequested.connect(self.show_models)
         self.panel.tabChanged.connect(self.on_tab_changed)
         self.panel.models.surveyModel.connect(self.add_model)
-        self.panel.models.editing.connect(
-            lambda wide: self.viewer.widen_panel(wide)
-        )
+        self.panel.models.editing.connect(lambda wide: self.viewer.widen_panel(wide))
         #: the file picked on the page, and whether the page came by itself
         self._picked_file = None
         self._survey_auto = False
@@ -588,22 +587,8 @@ class DigitizingController(QObject):
         """
         self.show_campaign()
         current = context_from_picture(self.current_picture)
-        recorded = self.known_height(current)
         self.campaign = campaign_code(current)
-        metadata = getattr(self.current_picture, "camera_height", None)
-        tag = self.tag_height(self.current_picture, self.campaign)
-        inherited = self.height_library.latest_for_rig(current)
-        if recorded is not None:
-            origin, found, height = "recorded", recorded, recorded.offset
-        elif tag is not None:
-            origin = "tag" if tag.checked else "tag_unchecked"
-            found, height = tag, tag.meters
-        elif metadata is not None:
-            origin, found, height = "metadata", None, metadata
-        elif inherited is not None:
-            origin, found, height = "inherited", inherited, inherited.offset
-        else:
-            origin, found, height = "default", None, DEFAULT_CAMERA_HEIGHT_M
+        origin, found, height = self._campaign_height(self.current_picture)
         self.show_height_status(current, found, origin)
         # within a session, a value just adopted or typed is left alone
         if current.is_defined and (
@@ -613,6 +598,34 @@ class DigitizingController(QObject):
             self.height_key = current.key
             self.panel.set_camera_height(height)
             self.session.camera_height = self.panel.camera_height()
+
+    def _campaign_height(self, picture) -> tuple:
+        """(origin, record, height) of the camera of the campaign of a picture."""
+        context = context_from_picture(picture)
+        recorded = self.known_height(context)
+        if recorded is not None:
+            return "recorded", recorded, recorded.offset
+        tag = self.tag_height(picture, campaign_code(context))
+        if tag is not None:
+            return "tag" if tag.checked else "tag_unchecked", tag, tag.meters
+        metadata = getattr(picture, "camera_height", None)
+        if metadata is not None:
+            return "metadata", None, metadata
+        inherited = self.height_library.latest_for_rig(context)
+        if inherited is not None:
+            return "inherited", inherited, inherited.offset
+        return "default", None, DEFAULT_CAMERA_HEIGHT_M
+
+    def height_of(self, picture) -> tuple[float, str]:
+        """(camera height, where it comes from) of an aim taken in a picture.
+
+        The one of the panel for the campaign on screen; the second view may
+        show another campaign, which has its own.
+        """
+        if campaign_code(context_from_picture(picture)) == self.campaign:
+            return self.session.camera_height, self.height_source
+        origin, _record, height = self._campaign_height(picture)
+        return height, origin
 
     def tag_height(self, picture, campaign: str):
         """Camera height the tags give for a picture, else for its campaign."""
@@ -781,7 +794,9 @@ class DigitizingController(QObject):
         step = len(self.calibrating) % 3
         if self.panel.on_object():
             return (
-                self.tr("1/3: click the foot of the object, where it meets the ground."),
+                self.tr(
+                    "1/3: click the foot of the object, where it meets the ground."
+                ),
                 self.tr("2/3: click its top, in the same picture."),
                 self.tr("3/3: type its real height, then add the measure."),
             )[step]
@@ -1083,28 +1098,21 @@ class DigitizingController(QObject):
             picture.get_field_of_view() or 80
         )
 
-    @staticmethod
-    def _lens_ratio(picture) -> float:
-        sensor = picture.sensor or (0, 0)
-        return round(sensor[0] / sensor[1], 2) if sensor[1] else 0
-
-    def _lens_setting(self, picture) -> str:
-        """Under which name the lens of these pictures is remembered.
-
-        By campaign: the same camera may have been set to another mode on
-        another day.
-        """
-        key = f"{context_from_picture(picture).key}|{self._lens_ratio(picture)}"
-        # a model associated with pictures which have none does not override
-        # the one others carry
-        if getattr(picture, "stretched", False):
-            return f"{key}|warp"
-        return f"{key}|tag" if from_tag(getattr(picture, "lens_tag", "")) else key
+    def _read_lenses(self) -> list:
+        """The lens models known here; what is left aside goes to the log."""
+        problems: list = []
+        lenses = all_lenses(problems)
+        for problem in problems:
+            self.log(
+                message=f"Lens model left aside: {problem}",
+                log_level=Qgis.MessageLevel.Warning,
+            )
+        return lenses
 
     def _rig_setting(self, picture) -> str:
         """Under which name the last model of a camera is remembered."""
         rig = context_from_picture(picture).rig_key
-        return f"rig:{rig}|{self._lens_ratio(picture)}"
+        return f"rig:{rig}|{lens_ratio(picture)}"
 
     def _lens_choices(self) -> dict:
         try:
@@ -1114,26 +1122,14 @@ class DigitizingController(QObject):
         return choices if isinstance(choices, dict) else {}
 
     def lens_of(self, picture):
-        """Lens model of a picture.
+        """Lens model of a picture, None for a 360° one.
 
-        The one chosen by the operator for its campaign, else the one sent with
-        the picture. A model recognised from the camera is only proposed: nothing
-        is applied to pictures without a model until it is confirmed.
+        See :func:`~panoramax2vector.logic.lens_choice.chosen_lens`: proposed
+        objects are read with the same answer.
         """
         if not self._flat(picture):
             return None
-        choice = self._lens_choices().get(self._lens_setting(picture))
-        if getattr(picture, "stretched", False):
-            # no lens model can stand for the warp the picture carries
-            return (
-                None if choice == "" else from_warp_tag(getattr(picture, "warp_tag", ""))
-            )
-        own = from_tag(getattr(picture, "lens_tag", ""))
-        if choice is None or choice == LENS_TAG:
-            return own
-        if not choice:
-            return None  # no correction was asked for
-        return next((item for item in self.lenses if item.key == choice), own)
+        return chosen_lens(picture, self._lens_choices(), self.lenses)
 
     def lens_pending(self, picture) -> bool:
         """Whether a recognised model waits for the operator's answer."""
@@ -1147,7 +1143,7 @@ class DigitizingController(QObject):
             or from_tag(getattr(picture, "lens_tag", ""))
         ):
             return False
-        choice = self._lens_choices().get(self._lens_setting(picture))
+        choice = self._lens_choices().get(lens_setting(picture))
         if choice is None:
             return True
         # the chosen model has been removed since
@@ -1286,7 +1282,7 @@ class DigitizingController(QObject):
         if not self._flat(picture):
             return
         choices = self._lens_choices()
-        choices[self._lens_setting(picture)] = key
+        choices[lens_setting(picture)] = key
         if key != LENS_TAG:
             choices[self._rig_setting(picture)] = key
         PlgOptionsManager.set_value_from_key("lens_choices", json.dumps(choices))
@@ -1324,7 +1320,7 @@ class DigitizingController(QObject):
         except QgsProcessingException as error:
             self.panel.set_message(str(error), "warning")
             return False
-        self.lenses = all_lenses()
+        self.lenses = self._read_lenses()
         # of the cameras of the file, the one made for the picture asked about
         imported = load_lenses(results["OUTPUT"])
         picture = self._lens_asked or self.current_picture
@@ -1541,9 +1537,7 @@ class DigitizingController(QObject):
             widget.moveCenter(0, main.center.y() - widget.center.y())
         aim = self.found.aim_in(picture.get_id())
         if aim is not None:  # turned to the object, wherever the main view looks
-            self.second_view.pano_widget.center_on_direction(
-                aim.azimuth, aim.elevation
-            )
+            self.second_view.pano_widget.center_on_direction(aim.azimuth, aim.elevation)
         self.refresh_overlay()
         self.turn_to_work(self.second_view.pano_widget, picture)
 
@@ -1563,7 +1557,9 @@ class DigitizingController(QObject):
                 widget.center_on_direction(
                     *(
                         self.expected_aim(picture)
-                        or expected_direction(pending, self.fix.position_of(picture)[0], height)
+                        or expected_direction(
+                            pending, self.fix.position_of(picture)[0], height
+                        )
                     )
                 )
             elif own_aims:
@@ -1719,9 +1715,11 @@ class DigitizingController(QObject):
         self.session.start()
         # the instruction is above the pictures: repeat it only without any
         self.panel.set_message(
-            ""
-            if self.current_picture is not None
-            else self.tr("Click on the map to display a picture, then aim."),
+            (
+                ""
+                if self.current_picture is not None
+                else self.tr("Click on the map to display a picture, then aim.")
+            ),
             "info",
         )
 
@@ -1880,11 +1878,7 @@ class DigitizingController(QObject):
         """A kind the lists lack, then taken for the object at hand."""
         index = type_field(layer)
         value = add_value(layer, index, label)
-        kind = next(
-            kind
-            for kind in kinds_of([layer])
-            if kind.value == value
-        )
+        kind = next(kind for kind in kinds_of([layer]) if kind.value == value)
         if kind.fits(len(self.session.vertices)) and self.session.vertices:
             self.choose_kind(kind)
         else:
@@ -2094,7 +2088,9 @@ class DigitizingController(QObject):
             log_level=Qgis.MessageLevel.Info,
         )
         where, shift = self.fix.position_of(picture)
+        height, height_origin = self.height_of(picture)
         sighting = Sighting(
+            camera_height=height,
             picture_id=picture.get_id(),
             origin=where,
             shift=shift,
@@ -2118,8 +2114,8 @@ class DigitizingController(QObject):
             or self.picture_date(picture),
             "instance": str(getattr(picture, "instance_name", "") or ""),
             "license": str(getattr(picture, "license_name", "") or ""),
-            "height": round(self.session.camera_height, 2),
-            "origin": self.height_source,
+            "height": round(height, 2),
+            "origin": height_origin,
         }
         if not (
             self.session.is_active or self.fix.active or self.calibrating is not None
@@ -2579,7 +2575,9 @@ class DigitizingController(QObject):
         aims = max(len(vertex.sightings) for vertex in vertices)
         text = self.tr("single aim") if aims == 1 else self.tr("{} aims").format(aims)
         grounded = sum(1 for vertex in vertices if len(vertex.sightings) == 1)
-        together = {v.sightings[0].picture_id for v in vertices if len(v.sightings) == 1}
+        together = {
+            v.sightings[0].picture_id for v in vertices if len(v.sightings) == 1
+        }
         if self.session.shape and aims == 1 and len(together) == 1:
             text = self.tr("3 corners from one picture")
         elif grounded and aims > 1:
@@ -2617,7 +2615,7 @@ class DigitizingController(QObject):
             position_fix.STATE_FIELD: fixed,
             position_fix.METERS_FIELD: moved,
             "campagne": campaign_code(aimed["context"]) if aimed else "",
-            "hauteur_camera_m": round(self.session.camera_height, 2),
+            "hauteur_camera_m": round(self._object_height(), 2),
             "precision_m": round(self.precision(), 1),
             "methode": self.capture_method(),
             "date_photo": first.picture_date,
@@ -2626,6 +2624,11 @@ class DigitizingController(QObject):
             "objectif": self.lenses_applied(),
             "visees": record,
         }
+
+    def _object_height(self) -> float:
+        """Camera height noted with an object: the one of its first aim."""
+        own = self.session.vertices[0].sightings[0].camera_height
+        return self.session.camera_height if own is None else own
 
     def photos_used(self) -> list:
         """The pictures aimed at, each with when it was taken."""
@@ -2662,7 +2665,7 @@ class DigitizingController(QObject):
         aimed = self._aimed.get(vertices[0].sightings[0].picture_id) or {}
         return kept_aims.record(
             vertices,
-            self.session.camera_height,
+            self._object_height(),
             self.heading_offset,
             aimed.get("lens"),
             aimed.get("instance", ""),
@@ -2997,9 +3000,7 @@ class DigitizingController(QObject):
             return
         self.form.save()
         if not self._form_saved:  # a required value is missing
-            self.panel.show_form_error(
-                self.tr("Fill in the required values.")
-            )
+            self.panel.show_form_error(self.tr("Fill in the required values."))
             return
         feature = self._saved_feature
         if self.moved:  # the form kept the geometry it was opened with
@@ -3081,9 +3082,7 @@ class DigitizingController(QObject):
             row["HEIGHT_ORIGIN"] = row["MEASURES"] = row["SPREAD"] = None
         return {key: value for key, value in row.items() if value is not None}
 
-    def write_campaign(
-        self, layer, context: CalibrationContext, aimed: dict
-    ) -> None:
+    def write_campaign(self, layer, context: CalibrationContext, aimed: dict) -> None:
         """Keep the campaign beside the objects which refer to it."""
         path = geopackage_of(layer)
         code = campaign_code(context)
@@ -3251,9 +3250,7 @@ class DigitizingController(QObject):
         layers = self.vector_layers()
         for model in ordered(available_models(), self.survey_order()):
             present = {
-                table_of(layer)[1]
-                for layer in layers
-                if models_of(layer, [model])
+                table_of(layer)[1] for layer in layers if models_of(layer, [model])
             }
             missing = len(model.tables - present)
             if not missing:
@@ -3590,9 +3587,7 @@ class DigitizingController(QObject):
             self.panel.models.reload()
         self.panel.show_tab("models")
 
-    def create_model(
-        self, path: str, model_file: str = "", crs=None, skip=()
-    ) -> list:
+    def create_model(self, path: str, model_file: str = "", crs=None, skip=()) -> list:
         """Add the layers of a model to the project and select the first.
 
         :param skip: tables the project already has, from this file or another
@@ -3730,9 +3725,11 @@ class DigitizingController(QObject):
         self.panel.by_sight(
             (self.by_sight or not self.session.is_active)
             and bool(self.capture_kinds()),
-            self.chosen.label
-            if self.chosen is not None and self.chosen.vertices > 1
-            else "",
+            (
+                self.chosen.label
+                if self.chosen is not None and self.chosen.vertices > 1
+                else ""
+            ),
         )
         self.show_kinds()
         if self.undecided:
@@ -3760,8 +3757,7 @@ class DigitizingController(QObject):
         parts = [context.day, context.author, context.camera_model]
         self.panel.show_campaign(
             self.tr("Campaign: {0}").format(
-                " · ".join(str(part) for part in parts if part)
-                or self.tr("unknown")
+                " · ".join(str(part) for part in parts if part) or self.tr("unknown")
             )
         )
 
@@ -3864,9 +3860,7 @@ class DigitizingController(QObject):
         if self.session.state is SessionState.AWAIT_REFINE and not any(
             sighting.picture_id == picture_id for sighting in vertex.sightings
         ):
-            expected = self.direction_to(
-                picture, vertex.point, vertex.ground_elevation
-            )
+            expected = self.direction_to(picture, vertex.point, vertex.ground_elevation)
             markers.append((*expected, "expected", self.tr("expected here")))
             widget.set_aim_markers(markers)
         widget.set_epipolar_samples(samples)
@@ -3950,9 +3944,7 @@ class DigitizingController(QObject):
                 "object from the panel."
             ).format(len(self.session.vertices))
         if self.session.single_aim:
-            return self.tr(
-                "Aim at the foot of the object, where it meets the ground."
-            )
+            return self.tr("Aim at the foot of the object, where it meets the ground.")
         return self.tr("Aim at the object to capture (first sighting).")
 
     def current_hint(self, picture_id: str = "") -> str:
