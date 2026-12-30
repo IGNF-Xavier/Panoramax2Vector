@@ -104,7 +104,7 @@ test-unit:
 test-qgis:
   stage: 🤞 test
   image:
-    name: qgis/qgis:release-3_28
+    name: qgis/qgis:3.44
     pull_policy: if-not-present
   variables:
     DISPLAY: ":1"

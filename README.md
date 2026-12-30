@@ -18,7 +18,7 @@ Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panor
 2. Dans QGIS : **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**.
 3. Redémarrez QGIS si une version précédente était chargée.
 
-Fonctionne avec QGIS 3.28 ou plus récent, QGIS 4 compris. Rien d'autre à installer. Le panneau sous la carte a quatre onglets, **Saisie**, **Relevé**, **Modèles** et **Réglages** : aucune fenêtre ne s'ouvre par-dessus QGIS. **Réglages** dit ce qui est prêt (fond BD ORTHO, services, Traitement) et le complète. Des liens mènent d'un onglet à l'autre : depuis la saisie vers les réglages ou le relevé, et vers la saisie dès qu'une question sur les photos attend.
+Fonctionne avec QGIS 3.44 ou plus récent, QGIS 4 compris. Rien d'autre à installer. Le panneau sous la carte a quatre onglets, **Saisie**, **Relevé**, **Modèles** et **Réglages** : aucune fenêtre ne s'ouvre par-dessus QGIS. **Réglages** dit ce qui est prêt (fond BD ORTHO, services, Traitement) et le complète. Des liens mènent d'un onglet à l'autre : depuis la saisie vers les réglages ou le relevé, et vers la saisie dès qu'une question sur les photos attend.
 
 ## Consulter les images
 
@@ -228,7 +228,7 @@ Lancer les tests avec le Python de QGIS :
 Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
 ```powershell
-qgis-plugin-ci package 1.6.0-exp
+qgis-plugin-ci package 1.7.0-exp
 ```
 
 ## Ressources utilisées

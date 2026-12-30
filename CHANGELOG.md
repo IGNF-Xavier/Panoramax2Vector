@@ -15,6 +15,36 @@ Unreleased
 ### Removed
 
 -->
+## 1.7.0-exp - 2026-12-30
+
+### Added
+
+- **Panoramax annotations**: the objects boxed in the pictures of the area (signs detected by the instance, boxes of the contributor) are reviewed one by one in the capture tab; the boxes are drawn on the pictures. New algorithm **Propose objects from Panoramax annotations** (`panoramax:detect_objects`).
+- Surfaces of which only three corners can be aimed at are closed as a rectangle or a parallelogram, from one picture when it holds all three; surface layers record `surface_m2`. New algorithm **Close surfaces from three corners** (`panoramax:complete_surfaces`).
+- **Seen on this picture only**: after a first aim, the point is put on the ground without a second picture.
+- Height of an object asked after its foot, and skipped for types drawn flat.
+- Bike box in the street furniture model (1.2), sign code and plate fields.
+
+### Changed
+
+- QGIS 3.44 LTR or later is required, QGIS 4 included (3.28 before).
+- The buttons of the capture sit under the pictures, with the icons of QGIS; what to do now is said above them.
+- On a map which locates nothing (empty project, whole world), the layers are created at the first picture, in the coordinate system of the place.
+- Numbers in messages use the decimal separator of the locale.
+- Long lists of captured objects and found objects are much faster.
+
+### Fixed
+
+- Crash under QGIS 4 (PyQt6) when a panel was laid out.
+- Occasional crash of **Move objects by the position fix** when the layer was removed while the task ran.
+- Layers created in the wrong UTM zone from a world view.
+- Algorithms given unreadable input (GeoPackage, landmarks, geometries) now say what is wrong instead of failing with a Python error.
+- Clipped button (also when its label grows), overlapping distance labels and an empty coloured band under the pictures.
+- Suggested views of flat pictures: only those whose frame holds the expected spot are offered; a shot with the object behind the camera could be proposed.
+- A processing which fails in the background now writes its reason in the Panoramax log, where the messages send the user.
+- Height calibration: a single measure no longer shows "± 0.00 m"; decimals follow the language in the calibration and position fix panels and in the search messages.
+- The warning about aims which contradict each other was shown in English; the message about the unchecked camera height named a button which no longer exists under that name.
+
 ## 1.6.0-exp - 2026-12-29
 
 ### Added

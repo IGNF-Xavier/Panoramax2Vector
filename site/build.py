@@ -231,7 +231,7 @@ PAGES["installation.html"] = (
 <li>Dans QGIS : <strong>Extensions → Installer/Gérer les extensions → Installer depuis un ZIP</strong>.</li>
 <li>Redémarrez QGIS si une version précédente était chargée.</li>
 </ol>
-<p>QGIS 3.28 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : l'onglet
+<p>QGIS 3.44 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : l'onglet
 <a href="prise-en-main.html">Réglages</a> vérifie le reste à la demande.</p>
 <h2 id="demarrer">Démarrer</h2>
 <ol>
@@ -1339,7 +1339,7 @@ PAGES["developpement.html"] = (
 <p>Les messages sont en anglais dans le code ; <code>panoramax_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.6.0-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.7.0-exp</code></pre>
 <p>Retours et corrections : <a href="{REPO}/issues">tickets</a>. Code : <a href="{REPO}">dépôt</a>.</p>
 """.replace("{REPO}", REPO),
 )

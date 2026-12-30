@@ -7,7 +7,7 @@ Tests are written in 2 separate folders:
 
 ## Requirements
 
-- QGIS 3.28 ou plus récent, QGIS 4 compris
+- QGIS 3.44 ou plus récent, QGIS 4 compris
 
 ```bash
 python -m pip install -U -r requirements/testing.txt
