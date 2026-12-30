@@ -83,14 +83,22 @@ class TerrainAltitudeAlgorithm(QgsProcessingAlgorithm):
             context.transformContext(),
         )
         features = list(source.getFeatures())
-        points = [transform.transform(f.geometry().asPoint()) for f in features]
+        # an object without a place is kept, without an altitude
+        placed = [f for f in features if f.hasGeometry()]
+        points = [
+            transform.transform(f.geometry().centroid().asPoint()) for f in placed
+        ]
         try:
-            values, label = self.altimetry_class().elevations(points)
+            read, label = (
+                self.altimetry_class().elevations(points) if points else ([], "")
+            )
         except Exception as error:  # noqa: BLE001 - said to the user as it is
             raise QgsProcessingException(
                 self.tr("The IGN altimetry service does not answer: {}").format(error)
             ) from error
-        for feature, value in zip(features, values):
+        values = dict(zip((f.id() for f in placed), read))
+        for feature in features:
+            value = values.get(feature.id())
             output = QgsFeature(fields)
             output.setGeometry(feature.geometry())
             output.setAttributes(

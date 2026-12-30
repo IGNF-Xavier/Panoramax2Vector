@@ -4,12 +4,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import statistics
 from datetime import datetime, timezone
 
 from qgis.core import (
     NULL,
-    Qgis,
     QgsCoordinateReferenceSystem,
     QgsFeature,
     QgsFeatureSink,
@@ -23,6 +24,8 @@ from qgis.core import (
     QgsProcessingParameterFeatureSink,
     QgsProcessingParameterFile,
     QgsProcessingParameterString,
+    QgsVectorLayer,
+    QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
@@ -106,8 +109,14 @@ class CheckPositionFixAlgorithm(QgsProcessingAlgorithm):
                         "Give the landmarks, or the GeoPackage and the campaign."
                     )
                 )
+            if Path(path).is_file() and not QgsVectorLayer(path, "", "ogr").isValid():
+                raise QgsProcessingException(
+                    self.tr("This GeoPackage cannot be read: {}").format(path)
+                )
             text = (read_campaign(path, code) or {}).get("recalage_reperes")
         landmarks = position_fix.loads(None if text == NULL else text)
+        if not landmarks and str(text or "").strip() not in ("", "[]", "NULL"):
+            raise QgsProcessingException(self.tr("These landmarks cannot be read."))
 
         fields = QgsFields()
         for name, kind in (
@@ -123,7 +132,7 @@ class CheckPositionFixAlgorithm(QgsProcessingAlgorithm):
             self.OUTPUT,
             context,
             fields,
-            Qgis.WkbType.Point,
+            QgsWkbTypes.Type.Point,
             QgsCoordinateReferenceSystem("EPSG:4326"),
         )
         groups = position_fix.stops(landmarks)

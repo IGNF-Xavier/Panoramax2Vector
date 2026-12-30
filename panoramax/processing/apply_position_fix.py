@@ -179,9 +179,22 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             )
         )
 
-    def processAlgorithm(self, parameters, context, feedback):
+    def prepareAlgorithm(self, parameters, context, feedback) -> bool:
+        # Read in the interface thread: the layer may belong to the project, and
+        # be removed while the algorithm runs in the background.
         source = self.parameterAsSource(parameters, self.INPUT, context)
-        if source.fields().lookupField(CAMPAIGN_FIELD) < 0:
+        if source is None:
+            raise QgsProcessingException(
+                self.invalidSourceError(parameters, self.INPUT)
+            )
+        self._fields = QgsFields(source.fields())
+        self._wkb_type = source.wkbType()
+        self._crs = QgsCoordinateReferenceSystem(source.sourceCrs())
+        self._features = list(source.getFeatures())
+        return True
+
+    def processAlgorithm(self, parameters, context, feedback):
+        if self._fields.lookupField(CAMPAIGN_FIELD) < 0:
             raise QgsProcessingException(
                 self.tr("The layer has no field '{}'.").format(CAMPAIGN_FIELD)
             )
@@ -197,7 +210,12 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(
                 self.tr("Give the capture GeoPackage, or the landmarks.")
             )
-        fields = QgsFields(source.fields())
+        if (
+            given.strip() not in ("", "[]")
+            and not position_fix.loads(given)
+        ):
+            raise QgsProcessingException(self.tr("These landmarks cannot be read."))
+        fields = QgsFields(self._fields)
         if only_moved:
             fields.append(QgsField(SOURCE_ID, INTEGER))
         sink, destination = self.parameterAsSink(
@@ -205,17 +223,17 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             self.OUTPUT,
             context,
             fields,
-            source.wkbType(),
-            source.sourceCrs(),
+            self._wkb_type,
+            self._crs,
         )
         transform = QgsCoordinateTransform(
             QgsCoordinateReferenceSystem("EPSG:4326"),
-            source.sourceCrs(),
+            self._crs,
             context.transformContext(),
         )
         known, count, without = {}, 0, 0
-        total = max(source.featureCount(), 1)
-        for number, feature in enumerate(source.getFeatures()):
+        total = max(len(self._features), 1)
+        for number, feature in enumerate(self._features):
             if feedback.isCanceled():
                 break
             feedback.setProgress(100 * number / total)
