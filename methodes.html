@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Méthodes · Panoramax pour QGIS</title>
+<title>Méthodes · Panoramax2Vector</title>
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
 <input type="checkbox" id="menu" class="menu-toggle">
 <header class="topbar">
 <label for="menu" class="burger" aria-label="Menu">&#9776;</label>
-<a class="brand" href="index.html">Panoramax pour QGIS</a>
-<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+<a class="brand" href="index.html">Panoramax2Vector</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/Panoramax2Vector">GitHub</a>
 </header>
 <div class="shell">
 <nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li><li><a href="parcours.html">De la vidéo à la carte</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="recalage.html">8. Recaler la position</a></li><li><a href="annotations.html">9. Annotations des photos</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Tests</p><ul><li><a href="test-localisation.html">1. Gain de localisation</a></li><li><a href="essai-terrain.html">2. Hauteurs sur le terrain</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
@@ -232,9 +232,9 @@ ensuite.</p>
 <h2 id="traitements">Traitements Processing</h2>
 <p>La saisie lance ces mêmes algorithmes ; ils s'utilisent dans la boîte à outils, le modeleur ou en script.</p>
 <figure><a href="assets/img/traitement-visees.jpg"><img src="assets/img/traitement-visees.jpg" alt="Positionner des objets à partir de visées." loading="lazy"></a><figcaption>Positionner des objets à partir de visées.</figcaption></figure>
-<h3 id="create">panoramax:create_layers</h3>
+<h3 id="create">panoramax2vector:create_layers</h3>
 <table><thead><tr><th>Paramètre</th><th>Rôle</th></tr></thead><tbody><tr><td><code>MODEL</code></td><td>0 mobilier urbain, 1 PCRS 2.0</td></tr><tr><td><code>MODEL_FILE</code></td><td>Fichier JSON, qui remplace <code>MODEL</code></td></tr><tr><td><code>CRS</code></td><td>Système des couches</td></tr><tr><td><code>OUTPUT</code></td><td>GeoPackage, complété s'il existe</td></tr></tbody></table>
-<h3 id="locate">panoramax:locate_from_aims</h3>
+<h3 id="locate">panoramax2vector:locate_from_aims</h3>
 <p>Entrée : des points aux <em>positions de prise de vue</em>, un par visée.</p>
 <table><thead><tr><th>Champ d'entrée</th><th>Contenu</th></tr></thead><tbody><tr><td><code>object_id</code></td><td>Regroupe les visées d'un même point</td></tr><tr><td><code>picture_id</code></td><td>Photo de la visée (deux photos différentes pour une intersection)</td></tr><tr><td><code>azimuth</code></td><td>Degrés depuis le nord, sens horaire</td></tr><tr><td><code>elevation</code></td><td>Degrés, négatif vers le bas, inclinaison corrigée</td></tr><tr><td><code>tilt_known</code></td><td>Facultatif : la photo déclare son inclinaison</td></tr><tr><td><code>apex_elevation</code></td><td>Facultatif : visée au sommet, pour la hauteur</td></tr></tbody></table>
 <p>Paramètres : <code>CAMERA_HEIGHT</code>, <code>ANGULAR_ACCURACY</code>, <code>POSITION_ACCURACY</code>,
@@ -243,59 +243,59 @@ ensuite.</p>
 Un objet impossible à positionner n'a pas de géométrie et dit pourquoi dans <code>error</code>.</p>
 <pre><code>import processing
 
-resultat = processing.run("panoramax:locate_from_aims", {
+resultat = processing.run("panoramax2vector:locate_from_aims", {
     "INPUT": "visees.gpkg|layername=visees",
     "CAMERA_HEIGHT": 1.6,
     "USE_IGN": True,
     "OUTPUT": "objets.gpkg",
 })</code></pre>
-<h3 id="geocode">panoramax:geocode</h3>
+<h3 id="geocode">panoramax2vector:geocode</h3>
 <p>Ajoute <code>adresse</code>, <code>code_postal</code>, <code>code_insee</code> et <code>commune</code> à une couche
 quelconque. <code>OVERWRITE</code> remplace les valeurs déjà présentes.</p>
-<h3 id="recompute">panoramax:recompute_from_aims</h3>
+<h3 id="recompute">panoramax2vector:recompute_from_aims</h3>
 <p>Recalcule la géométrie et la hauteur des objets à partir de leur champ <code>visees</code>, après un étalonnage ou un
 calage du cap. La couche en entrée n'est pas modifiée.</p>
-<pre><code>processing.run("panoramax:recompute_from_aims", {
+<pre><code>processing.run("panoramax2vector:recompute_from_aims", {
     "INPUT": "saisie.gpkg|layername=mobilier",
     "CAMERA_HEIGHT": 1.72,      # absent : la hauteur gardée avec chaque objet
     "HEADING_SHIFT": 0.0,       # degrés ajoutés aux azimuts
     "USE_IGN": True,
     "OUTPUT": "TEMPORARY_OUTPUT",
 })</code></pre>
-<h3 id="import-lens">panoramax:import_lens</h3>
+<h3 id="import-lens">panoramax2vector:import_lens</h3>
 <p>Ajoute les caméras d'un <code>cameras.json</code> (<code>INPUT</code>) aux <a href='#objectif'>modèles d'objectif</a> du profil QGIS.</p>
-<h3 id="calibrate">panoramax:calibrate_camera_height</h3>
+<h3 id="calibrate">panoramax2vector:calibrate_camera_height</h3>
 <p>Entrée : des points avec <code>measure_id</code>, <code>azimuth</code> et <code>elevation</code>. Une largeur demande trois
 points par mesure (deux sur un bord, puis un sur l'autre) et le paramètre <code>WIDTH</code>. Un objet en demande deux
 (pied, puis sommet) avec une colonne <code>height</code> (hauteur réelle) et, facultativement, <code>ground</code> (Δz).
 Sorties <code>CAMERA_HEIGHT</code>, <code>SPREAD</code>, <code>MEASURES</code>.</p>
-<h3 id="register">panoramax:register_campaign</h3>
+<h3 id="register">panoramax2vector:register_campaign</h3>
 <p>Ajoute ou met à jour la ligne d'une campagne dans la table <code>campagnes_photos</code> d'un GeoPackage
 (<code>DATABASE</code>, <code>CAMPAIGN</code>, puis les valeurs à écrire).</p>
-<h3 id="fix">panoramax:apply_position_fix</h3>
+<h3 id="fix">panoramax2vector:apply_position_fix</h3>
 <p>Déplace les objets selon le recalage de leur campagne, à partir des champs <code>campagne</code> et
 <code>visees</code>. La couche en entrée n'est pas modifiée ; relancer le traitement sur son résultat ne change rien.</p>
-<pre><code>processing.run("panoramax:apply_position_fix", {
+<pre><code>processing.run("panoramax2vector:apply_position_fix", {
     "INPUT": "saisie.gpkg|layername=mobilier",
     "CAMPAIGNS": "saisie.gpkg",   # la table des campagnes et ses repères
     "OUTPUT": "TEMPORARY_OUTPUT",
 })</code></pre>
-<h3 id="check">panoramax:check_position_fix</h3>
+<h3 id="check">panoramax2vector:check_position_fix</h3>
 <p>Le contrôle croisé d'une campagne (<code>CAMPAIGNS</code> et <code>CAMPAIGN</code>) : un point par endroit mesuré, et
 les sorties <code>STOPS</code>, <code>CHECKED</code>, <code>MEDIAN</code>, <code>MAX</code>.</p>
-<h3 id="compare">panoramax:compare_positions</h3>
+<h3 id="compare">panoramax2vector:compare_positions</h3>
 <p>Compare des objets à des points de référence (un levé, des points pris sur le PCRS) : un trait par paire, l'écart
 médian, le plus grand, le décalage commun et la dispersion qui reste une fois celui-ci retiré. Les paires se font par
 un champ commun (<code>FIELD</code>) ou au plus près (<code>REACH</code>).</p>
-<h3 id="terrain">panoramax:terrain_altitude</h3>
+<h3 id="terrain">panoramax2vector:terrain_altitude</h3>
 <p>Ajoute à des points leur altitude IGN et le modèle qui l'a donnée.</p>
-<h3 id="detect">panoramax:detect_objects</h3>
+<h3 id="detect">panoramax2vector:detect_objects</h3>
 <p>Propose des objets à partir des cadres publiés avec les photos d'une emprise (<code>EXTENT</code>,
 <code>INSTANCE</code>). <code>CAMPAIGNS</code> désigne un GeoPackage de saisie, pour reprendre la hauteur de caméra,
 le cap et le recalage de chaque campagne. <code>MIN_VIEWS</code> et <code>MIN_CONFIDENCE</code> écartent les
 détections isolées ou incertaines. Un objet cadré sur une seule photo est placé par son pied, de façon approchée :
 ces positions sont des propositions à vérifier.</p>
-<h3 id="surfaces">panoramax:complete_surfaces</h3>
+<h3 id="surfaces">panoramax2vector:complete_surfaces</h3>
 <p>Ajoute le quatrième coin aux polygones qui n'en ont que trois, en rectangle (angles droits, premier côté
 conservé) ou en parallélogramme (<code>SHAPE</code>). Les autres polygones sont recopiés ; la couche d'entrée n'est pas
 modifiée.</p>
