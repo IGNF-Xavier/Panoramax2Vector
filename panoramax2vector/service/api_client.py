@@ -252,6 +252,7 @@ class ApiClient:
                 return
             pixmap = cached(picture.get_url()) if cached else None
             if pixmap is not None:
+                picture.settle_field(pixmap.width(), pixmap.height())
                 callback(picture, pixmap)
                 return
 
@@ -260,6 +261,7 @@ class ApiClient:
                 if image is None or not pixmap.loadFromData(QByteArray(image)):
                     callback(None, None)
                     return
+                picture.settle_field(pixmap.width(), pixmap.height())
                 callback(picture, pixmap)
 
             self._request(picture.get_url(), on_image)

@@ -114,13 +114,18 @@ def move_closed_surface(
     return result
 
 
-def fixed_feature(feature, landmarks: list, transform) -> QgsFeature | None:
-    """A feature moved by a fix, None when it keeps no aims or does not move."""
+def fixed_feature(
+    feature, landmarks: list, transform, campaign: str | None = None
+) -> QgsFeature | None:
+    """A feature moved by a fix, None when it keeps no aims or does not move.
+
+    :param campaign: only the aims made in it take the fix
+    """
     index = feature.fields().lookupField(aims.FIELD)
     text = feature[index] if index >= 0 else None
     if text in (None, NULL, ""):
         return None
-    content, moves = position_fix.refit(text, landmarks, _shot_times(feature))
+    content, moves = position_fix.refit(text, landmarks, _shot_times(feature), campaign)
     if all(abs(east) < 0.005 and abs(north) < 0.005 for east, north in moves):
         return None
     output = QgsFeature(feature)
@@ -133,6 +138,9 @@ def fixed_feature(feature, landmarks: list, transform) -> QgsFeature | None:
     else:
         output.setGeometry(move_geometry(geometry, moves, transform))
     output.setAttribute(index, content)
+    summary = feature.fields().lookupField(aims.SUMMARY_FIELD)
+    if summary >= 0:
+        output.setAttribute(summary, aims.per_camera(content) or None)
     for name, value in zip(
         (position_fix.STATE_FIELD, position_fix.METERS_FIELD),
         position_fix.status(content),
@@ -290,26 +298,22 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
                 break
             feedback.setProgress(100 * number / total)
             code = str(feature[CAMPAIGN_FIELD])
+            index = feature.fields().lookupField(aims.FIELD)
+            stored = feature[index] if index >= 0 else None
+            empty = stored in (None, NULL, "")
+            # each aim takes the fix of the campaign its picture belongs to
+            codes = [code] if empty else aims.campaigns(stored, code)
+            for one in [one for one in codes if not wanted or one == wanted]:
+                if one not in known:
+                    known[one] = self._read_fix(path, one, given, feedback)
             output = None
-            if not wanted or code == wanted:
-                if code not in known:
-                    known[code] = _landmarks(path, code, given)
-                    kept = (read_campaign(path, code) or {}) if not given else {}
-                    if position_fix.unreadable(kept.get("recalage_reperes")):
-                        feedback.pushWarning(
-                            self.tr(
-                                "Campaign {}: its landmarks cannot be read, its "
-                                "objects are left as they are."
-                            ).format(code)
-                        )
-                index = feature.fields().lookupField(aims.FIELD)
-                if index < 0 or feature[index] in (None, NULL, ""):
-                    without += 1
-                elif known[code] is not None:
-                    try:
-                        output = fixed_feature(feature, known[code], transform)
-                    except ValueError as error:
-                        feedback.reportError(f"{feature.id()}: {error}")
+            if empty:
+                without += not wanted or code == wanted
+            else:
+                try:
+                    output = _fix_each_campaign(feature, known, codes, transform)
+                except ValueError as error:
+                    feedback.reportError(f"{feature.id()}: {error}")
             if output is not None:
                 count += 1
                 if only_moved:
@@ -328,6 +332,38 @@ class ApplyPositionFixAlgorithm(QgsProcessingAlgorithm):
             self.MOVED: count,
             self.WITHOUT_AIMS: without,
         }
+
+    def _read_fix(self, path, code: str, given: str, feedback) -> list | None:
+        """Landmarks of a campaign, saying when the stored ones cannot be read."""
+        kept = (read_campaign(path, code) or {}) if not given else {}
+        if position_fix.unreadable(kept.get("recalage_reperes")):
+            feedback.pushWarning(
+                self.tr(
+                    "Campaign {}: its landmarks cannot be read, its objects are "
+                    "left as they are."
+                ).format(code)
+            )
+        return _landmarks(path, code, given)
+
+
+def _fix_each_campaign(
+    feature, known: dict, codes: list, transform
+) -> QgsFeature | None:
+    """A feature moved by the fix of each campaign it was aimed at in.
+
+    :param known: {campaign: landmarks, None when it has no fix}
+    :param codes: campaigns of the aims of the feature
+    :return: None when nothing moves
+    """
+    output = None
+    for code in codes:
+        if known.get(code) is None:
+            continue
+        before = feature if output is None else output
+        fixed = fixed_feature(before, known[code], transform, code)
+        if fixed is not None:
+            output = fixed
+    return output
 
 
 def _landmarks(path: str, code: str, given: str) -> list | None:

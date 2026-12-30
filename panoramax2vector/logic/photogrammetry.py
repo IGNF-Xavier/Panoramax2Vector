@@ -131,6 +131,13 @@ class Sighting:
     rtk: bool = False
     #: height of its camera above the ground, None for the one of the object
     camera_height: float | None = None
+    #: code of the campaign of its picture, and model of the camera
+    campaign: str = ""
+    camera: str = ""
+    #: heading correction its azimuth was read with, None for the object's one
+    heading_offset: float | None = None
+    #: lens model its picture was read with, empty for none
+    lens: str = ""
 
     @property
     def direction(self) -> tuple[float, float]:

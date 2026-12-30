@@ -162,7 +162,9 @@ def check_version(content) -> None:
         raise ValueError(f"unknown version of the aims: {version}")
 
 
-def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
+def refit(
+    text, landmarks: list, times: dict | None = None, campaign: str | None = None
+) -> tuple[str, list]:
     """The kept aims of an object, with the shooting positions fixed anew.
 
     Whatever fix the aims already carry is taken back first, so that applying the
@@ -171,6 +173,7 @@ def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
 
     :param text: content of the ``visees`` field
     :param times: {picture id: epoch seconds}, for aims which do not say when
+    :param campaign: the landmarks belong to it, the aims of the others stay
     :return: the new text, and for each vertex the (east, north) its position
         moves by
     :raises ValueError: when the text holds no usable aims
@@ -183,6 +186,10 @@ def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
             deltas = []
             top = point.get("sommet")
             for aim in point["visees"] + ([top] if top else []):
+                if campaign is not None and aim.get("campagne", campaign) != campaign:
+                    if aim is not top:
+                        deltas.append(NO_SHIFT)
+                    continue
                 old = tuple(aim.get("decalage") or NO_SHIFT)
                 published = moved(
                     QgsPointXY(aim["lon"], aim["lat"]), (-old[0], -old[1])

@@ -645,7 +645,12 @@ class PositionFixFlow:
         """Put the moved objects in their layer."""
         if not layer.isEditable() and not layer.startEditing():
             return
-        names = (aims.FIELD, position_fix.STATE_FIELD, position_fix.METERS_FIELD)
+        names = (
+            aims.FIELD,
+            aims.SUMMARY_FIELD,
+            position_fix.STATE_FIELD,
+            position_fix.METERS_FIELD,
+        )
         fields = layer.fields()
         layer.beginEditCommand(self.tr("Position fix of the campaign"))
         for feature in features:

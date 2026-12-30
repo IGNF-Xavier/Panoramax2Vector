@@ -459,6 +459,9 @@ class DlgDigitizing(QWidget):
         lens_row.addWidget(self.btn_import_lens)
         self.lbl_lens = QLabel(self.tr("Lens"))
         form.addRow(self.lbl_lens, self.lens_row)
+        self.lbl_lens_aside = QLabel()
+        self.lbl_lens_aside.setWordWrap(True)
+        form.addRow("", self.lbl_lens_aside)
         self.set_lenses(None)
 
         self.lbl_position = QLabel()
@@ -1246,16 +1249,23 @@ class DlgDigitizing(QWidget):
         self._arrange_questions()
 
     def set_lenses(
-        self, items: list | None, current: str = "", pending: bool = False
+        self,
+        items: list | None,
+        current: str = "",
+        pending: bool = False,
+        aside: str = "",
     ) -> None:
         """Offer lens models for the flat picture on screen.
 
         :param items: (key, name) of the models, None for a 360° picture
         :param current: key of the model in use, empty for none
+        :param aside: models not in the list and why, empty when there are none
         """
         flat = items is not None
         self.lbl_lens.setVisible(flat)
         self.lens_row.setVisible(flat)
+        self.lbl_lens_aside.setText(aside)
+        self.lbl_lens_aside.setVisible(flat and bool(aside))
         self.cbo_lens.clear()
         if not flat:
             return

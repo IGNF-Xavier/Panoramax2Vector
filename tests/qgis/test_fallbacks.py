@@ -11,14 +11,17 @@ from unittest import mock
 from qgis.core import (
     QgsEditFormConfig,
     QgsFeature,
+    QgsField,
     QgsGeometry,
     QgsPointXY,
     QgsProcessingContext,
+    QgsProcessingException,
     QgsProcessingFeedback,
     QgsProcessingUtils,
     QgsProject,
     QgsVectorLayer,
 )
+from qgis.PyQt.QtGui import QImage, QPixmap
 from qgis.testing import start_app
 
 from panoramax2vector.gui import position_fix_flow
@@ -26,6 +29,7 @@ from panoramax2vector.logic import aims, lens, position_fix
 from panoramax2vector.logic.calibration import context_from_picture
 from panoramax2vector.logic.campaigns import read_campaign, write_campaign
 from panoramax2vector.logic.detected import detections
+from panoramax2vector.logic.field_types import STRING
 from panoramax2vector.logic.lens_choice import chosen_lens, lens_setting
 from panoramax2vector.logic.locate import locate
 from panoramax2vector.logic.photogrammetry import (
@@ -39,6 +43,7 @@ from panoramax2vector.processing.recompute_from_aims import (
     RecomputeFromAimsAlgorithm,
 )
 from panoramax2vector.processing.runner import run_algorithm
+from panoramax2vector.service.api_client import ApiClient
 from panoramax2vector.toolbelt import PlgOptionsManager
 from tests.qgis import test_journey
 from tests.qgis.test_aims import Flat, aim, objects, recompute, vertex
@@ -276,10 +281,91 @@ class TestOneCampaignAtATime(unittest.TestCase):
         self.assertEqual(kept["hauteur_m"], 2.04)
         self.assertEqual(said, [])
 
-    def test_applying_to_several_campaigns_is_said(self) -> None:
-        _found, said = self.run_on()
-        self.assertEqual(len(said), 1)
-        self.assertIn("2", said[0])
+    def test_a_height_is_refused_without_the_campaign_it_belongs_to(self) -> None:
+        with self.assertRaises(QgsProcessingException) as refused:
+            self.run_on()
+        self.assertIn("first, second", str(refused.exception))
+
+    def test_without_height_nor_turn_every_object_is_computed(self) -> None:
+        found, said = self.run_on(CAMERA_HEIGHT=None)
+        self.assertEqual(len(found), 2)
+        self.assertEqual(said, [])
+
+
+class TestObjectOfSeveralCampaigns(unittest.TestCase):
+    def setUp(self) -> None:
+        real = RecomputeFromAimsAlgorithm.altimetry_class
+        RecomputeFromAimsAlgorithm.altimetry_class = Flat
+        self.addCleanup(setattr, RecomputeFromAimsAlgorithm, "altimetry_class", real)
+        frame = LocalFrame(QgsPointXY(2.4, 48.85))
+        self.aims = [
+            Sighting(
+                name,
+                frame.to_wgs84(east, 0.0),
+                azimuth,
+                -7.0,
+                campaign=code,
+                camera=camera,
+                camera_height=height,
+                heading_offset=offset,
+            )
+            for name, east, azimuth, code, camera, height, offset in (
+                ("a", 0.0, 45.0, "first", "Max", 1.7, 0.0),
+                ("b", 20.0, 315.0, "second", "HERO", 2.5, 1.5),
+            )
+        ]
+        self.text = aims.record([vertex(*self.aims)], 1.7)
+
+    def test_the_settings_of_each_camera_are_noted(self) -> None:
+        said = aims.per_camera(self.text)
+        for part in ("first (Max)", "second (HERO)", "1.70", "2.50", "+1.5"):
+            self.assertIn(part, said)
+        alone = aims.record([vertex(self.aims[0])], 1.7)
+        self.assertEqual(aims.per_camera(alone), "")
+        self.assertEqual(aims.per_camera("{oops"), "")
+
+    def test_a_height_only_changes_the_aims_of_its_campaign(self) -> None:
+        layer = objects(self.text)
+        layer.dataProvider().addAttributes([QgsField("campagne", STRING)])
+        layer.updateFields()
+        context, feedback = QgsProcessingContext(), Warnings()
+        results, ok = (
+            RecomputeFromAimsAlgorithm()
+            .create()
+            .run(
+                {
+                    "INPUT": layer,
+                    "OUTPUT": "TEMPORARY_OUTPUT",
+                    "CAMPAIGN": "second",
+                    "CAMERA_HEIGHT": 2.04,
+                    "HEADING_SHIFT": 1.0,
+                },
+                context,
+                feedback,
+                {},
+                False,
+            )
+        )
+        self.assertTrue(ok)
+        out = QgsProcessingUtils.mapLayerFromString(results["OUTPUT"], context)
+        feature = next(out.getFeatures())
+        kept = json.loads(feature["visees"])["points"][0]["visees"]
+        self.assertEqual([item["hauteur_m"] for item in kept], [1.7, 2.04])
+        self.assertEqual([item["azimut"] for item in kept], [45.0, 316.0])
+        self.assertEqual([item["correction_cap_deg"] for item in kept], [0.0, 2.5])
+        self.assertEqual(feature["hauteur_camera_m"], 1.7)
+        self.assertIn("2.04", feature["calcul_campagnes"])
+        (warned,) = feedback.said
+        self.assertIn("calcul_campagnes", warned)
+
+    def test_the_fix_of_a_campaign_moves_its_aims_only(self) -> None:
+        mark = position_fix.Landmark(2.4, 48.85, 2.0, 1.0)
+        fixed, moves = position_fix.refit(self.text, [mark], campaign="second")
+        kept = json.loads(fixed)["points"][0]["visees"]
+        self.assertNotIn("decalage", kept[0])
+        self.assertEqual(kept[1]["decalage"], [2.0, 1.0])
+        self.assertAlmostEqual(moves[0][0], 1.0, 3)  # the mean over both aims
+        self.assertIn("2.24", aims.per_camera(fixed))
 
 
 class TestHeightOfEachAim(unittest.TestCase):
@@ -310,7 +396,8 @@ class TestSecondViewpointOfAnotherCampaign(test_journey.TestJourney):
         self.controller.record_height(1.9, context_from_picture(here))
         self.controller.record_height(2.5, context_from_picture(there))
         layer = QgsVectorLayer(
-            "Point?crs=EPSG:2154&field=visees:string(0)&field=hauteur_camera_m:double",
+            "Point?crs=EPSG:2154&field=visees:string(0)&field=hauteur_camera_m:double"
+            "&field=campagne:string&field=calcul_campagnes:string(0)",
             "objects",
             "memory",
         )
@@ -318,7 +405,12 @@ class TestSecondViewpointOfAnotherCampaign(test_journey.TestJourney):
         config.setSuppress(QgsEditFormConfig.FeatureFormSuppress.SuppressOn)
         layer.setEditFormConfig(config)
         QgsProject.instance().addMapLayer(layer)
+        # each camera was mounted its own way
+        library = self.controller.calibration_library
+        library.record(context_from_picture(here, 0.0))
+        library.record(context_from_picture(there, 3.0))
         self.show(here)
+        self.assertEqual(self.controller.offset_of(there), 3.0)
         self.start(layer)
         self.controller.handle_aim(70.0, -16.0, here)
         self.controller.handle_aim(110.0, -16.0, there)  # in the second view
@@ -327,6 +419,12 @@ class TestSecondViewpointOfAnotherCampaign(test_journey.TestJourney):
         kept = json.loads(feature["visees"])["points"][0]["visees"]
         self.assertEqual([item["hauteur_m"] for item in kept], [1.9, 2.5])
         self.assertEqual(feature["hauteur_camera_m"], 1.9)
+        self.assertEqual([item["correction_cap_deg"] for item in kept], [0.0, 3.0])
+        codes = [item["campagne"] for item in kept]
+        self.assertNotEqual(*codes)
+        self.assertEqual(feature["campagne"], codes[0])
+        for part in (*codes, "1.90", "2.50", "+3.0"):
+            self.assertIn(part, feature["calcul_campagnes"])
 
     def test_unreadable_landmarks_stop_the_fix(self) -> None:
         flow = self.controller.fix
@@ -345,6 +443,34 @@ class TestSecondViewpointOfAnotherCampaign(test_journey.TestJourney):
             self.assertFalse(flow.active)
             self.assertIn("recalage_reperes", said.call_args.args[0])
             self.assertIn("recalage_reperes", flow.describe(picture("a", 48.0)))
+
+    def test_the_panel_names_the_lenses_not_offered(self) -> None:
+        controller, panel = self.controller, self.controller.panel
+        controller.lens_problems = [f"cameras.json: Wide: {lens.STRETCHED}"]
+        said = controller.lenses_left_aside()
+        self.assertIn("Wide", said)
+        self.assertNotIn(lens.STRETCHED, said)
+        panel.set_lenses([], aside=said)
+        self.assertFalse(panel.lbl_lens_aside.isHidden())
+        self.assertEqual(panel.lbl_lens_aside.text(), said)
+        panel.set_lenses(None, aside=said)
+        self.assertTrue(panel.lbl_lens_aside.isHidden())
+
+
+class TestShapeOfAPictureLoadedAside(unittest.TestCase):
+    def test_the_second_view_reads_a_panorama_too(self) -> None:
+        image = QImage(200, 100, QImage.Format.Format_RGB32)
+        image.fill(0)
+        client = ApiClient(base_url="http://127.0.0.1:9")
+        got = []
+        client._request = lambda url, done: done(b"{}")
+        client._request_picture(
+            "url",
+            lambda found: bare(),
+            lambda shot, pixmap: got.append(shot),
+            lambda url: QPixmap.fromImage(image),
+        )
+        self.assertEqual(got[0].get_field_of_view(), 360)
 
 
 if __name__ == "__main__":

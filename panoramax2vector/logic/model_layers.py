@@ -68,6 +68,7 @@ MEASURED_FIELDS = (
     ModelField("photos_sources", "string", "Photos sources"),
     ModelField("source", "string", "Source"),
     ModelField("campagne", "string", "Campagne photo"),
+    ModelField("calcul_campagnes", "string", "Calcul sur plusieurs campagnes"),
     ModelField("hauteur_camera_m", "number", "Hauteur de caméra (m)"),
     ModelField("objectif", "string", "Objectif"),
     ModelField("visees", "string", "Visées"),
@@ -85,6 +86,7 @@ ADDED_FIELDS = (
     "photos_sources",
     "recalage",
     "recalage_m",
+    "calcul_campagnes",
 )
 
 PALETTE = (
@@ -412,9 +414,7 @@ def photo_links(layer: QgsVectorLayer) -> None:
         )
     first = 'array_get(from_json("photos_sources"), 0)'
     actions.addAction(
-        _photo_action(
-            "Voir la photo 1 sur Panoramax", f"[% map_get({first}, 'url') %]"
-        )
+        _photo_action("Voir la photo 1 sur Panoramax", f"[% map_get({first}, 'url') %]")
     )
 
     if QgsAttributeEditorTextElement is None:
@@ -480,9 +480,7 @@ def _symbolise(layer: QgsVectorLayer, item: ModelLayer) -> None:
         return
     field = next(f for f in item.fields if f.name == item.symbology)
     categories = [
-        QgsRendererCategory(
-            code, _symbol(layer, PALETTE[number % len(PALETTE)]), label
-        )
+        QgsRendererCategory(code, _symbol(layer, PALETTE[number % len(PALETTE)]), label)
         for number, (label, code) in enumerate(field.values)
     ]
     layer.setRenderer(QgsCategorizedSymbolRenderer(item.symbology, categories))

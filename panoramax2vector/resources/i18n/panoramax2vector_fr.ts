@@ -376,6 +376,14 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>DigitizingController</name>
     <message>
+      <source>entry for stretched pictures, their correction is read from the picture</source>
+      <translation>entrée pour les images étirées, leur correction est lue dans la photo</translation>
+    </message>
+    <message>
+      <source>Not in this list: {0}</source>
+      <translation>Absent de cette liste : {0}</translation>
+    </message>
+    <message>
       <source>Now click the top of the object, in the picture of its foot.</source>
       <translation>Cliquez maintenant le sommet de l'objet, sur la photo de son pied.</translation>
     </message>
@@ -980,8 +988,8 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>{0} : visez le point suivant, puis « Terminer ».</translation>
     </message>
     <message>
-      <source>These aims come from two campaigns, whose GPS may differ by several metres: better aim twice in the same one.</source>
-      <translation>Ces visées viennent de deux campagnes, dont les GPS peuvent différer de plusieurs mètres : mieux vaut viser deux fois dans la même.</translation>
+      <source>These aims come from two campaigns: each is computed with the settings of its own camera, which is noted with the object. Their GPS may differ by several metres: better aim twice in the same one.</source>
+      <translation>Ces visées viennent de deux campagnes : chacune est calculée avec les réglages de sa propre caméra, ce qui est noté dans l'objet. Leurs GPS peuvent différer de plusieurs mètres : mieux vaut viser deux fois dans la même.</translation>
     </message>
     <message>
       <source>Ready: click on a street of the map to see its picture.</source>
@@ -2681,6 +2689,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>RecomputeFromAimsAlgorithm</name>
     <message>
+      <source>{} object(s) aimed at from several campaigns: each aim was computed with the settings of its own camera, noted in the 'calcul_campagnes' field.</source>
+      <translation>{} objet(s) visés depuis plusieurs campagnes : chaque visée a été calculée avec les réglages de sa propre caméra, notés dans le champ « calcul_campagnes ».</translation>
+    </message>
+    <message>
       <source>Objects</source>
       <translation>Objets</translation>
     </message>
@@ -2705,8 +2717,8 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Recalculer des objets à partir de leurs visées</translation>
     </message>
     <message>
-      <source>Computes the geometry and the height of captured objects again from the aims kept in their 'visees' field, after a change of camera height, of heading correction or of terrain model. A camera height and a turn belong to one campaign: name it, the other objects are then copied as they are. The input layer is not changed. Objects without aims are copied as they are.</source>
-      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des visées gardées dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap ou de modèle de terrain. Une hauteur de caméra et une rotation valent pour une campagne : nommez-la, les autres objets sont alors copiés tels quels. La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
+      <source>Computes the geometry and the height of captured objects again from the aims kept in their 'visees' field, after a change of camera height, of heading correction or of terrain model. A camera height and a turn belong to one campaign and only change the aims made in it: name it when the objects come from several. An object aimed at from several campaigns is computed with the settings of each camera, noted in its 'calcul_campagnes' field. The input layer is not changed. Objects without aims are copied as they are.</source>
+      <translation>Recalcule la géométrie et la hauteur des objets saisis à partir des visées gardées dans leur champ « visees », après un changement de hauteur de caméra, de correction de cap ou de modèle de terrain. Une hauteur de caméra et une rotation valent pour une campagne et ne changent que les visées faites dans celle-ci : nommez-la quand les objets en ont plusieurs. Un objet visé depuis plusieurs campagnes est calculé avec les réglages de chaque caméra, notés dans son champ « calcul_campagnes ». La couche en entrée n'est pas modifiée. Les objets sans visées sont recopiés tels quels.</translation>
     </message>
     <message>
       <source>Camera height (m), empty: as captured</source>
@@ -2729,12 +2741,12 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>{} objet(s) n'ont pas pu être recalculés.</translation>
     </message>
     <message>
-      <source>Campaign, empty: every object</source>
-      <translation>Campagne, vide : tous les objets</translation>
+      <source>Campaign the height and the turn belong to</source>
+      <translation>Campagne concernée par la hauteur et la rotation</translation>
     </message>
     <message>
-      <source>The same camera height and turn were applied to {} campaigns: name one to leave the others as they are.</source>
-      <translation>La même hauteur de caméra et la même rotation ont été appliquées à {} campagnes : nommez-en une pour laisser les autres telles quelles.</translation>
+      <source>These objects come from several campaigns ({}): name the one this camera height or turn belongs to.</source>
+      <translation>Ces objets viennent de plusieurs campagnes ({}) : nommez celle à laquelle appartient cette hauteur de caméra ou cette rotation.</translation>
     </message>
   </context>
   <context>
@@ -4035,6 +4047,29 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>Close surfaces from three corners</source>
       <translation>Fermer les surfaces à partir de trois coins</translation>
+    </message>
+  </context>
+  <context>
+    <name>PerCamera</name>
+    <message>
+      <source>height {:.2f} m</source>
+      <translation>hauteur {:.2f} m</translation>
+    </message>
+    <message>
+      <source>heading {:+.1f}°</source>
+      <translation>cap {:+.1f}°</translation>
+    </message>
+    <message>
+      <source>lens {}</source>
+      <translation>objectif {}</translation>
+    </message>
+    <message>
+      <source>position fix {:.2f} m</source>
+      <translation>recalage {:.2f} m</translation>
+    </message>
+    <message>
+      <source>no position fix</source>
+      <translation>sans recalage</translation>
     </message>
   </context>
 </TS>

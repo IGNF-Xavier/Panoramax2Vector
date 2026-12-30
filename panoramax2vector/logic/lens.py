@@ -36,6 +36,7 @@ from panoramax2vector.logic.lens_math import (
 __all__ = [
     "LENSES_DIR",
     "PROJECTIONS",
+    "STRETCHED",
     "TAG",
     "WARP_TAG",
     "Lens",
@@ -56,6 +57,9 @@ __all__ = [
 ]
 
 LENSES_DIR = Path(__file__).resolve().parent.parent / "resources" / "lenses"
+
+#: why an entry for stretched pictures is left aside
+STRETCHED = "a stretched picture entry, not read from a file"
 
 
 def read_lens_file(path: str | Path) -> tuple[list, list]:
@@ -81,7 +85,7 @@ def read_lens_file(path: str | Path) -> tuple[list, list]:
         if isinstance(entry, dict) and (
             "camera" in entry or entry.get("projection_type") == "warp"
         ):
-            aside.append(f"{key}: a stretched picture entry, not read from a file")
+            aside.append(f"{key}: {STRETCHED}")
             continue
         try:
             lenses.append(parse_lens(entry, key))

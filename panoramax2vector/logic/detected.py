@@ -290,6 +290,9 @@ def detections(
         if span <= 0:
             continue
         sighting = Sighting(
+            campaign=campaign,
+            camera=str(picture.camera_model or ""),
+            heading_offset=heading_offset,
             picture_id=picture.id,
             origin=QgsPointXY(picture.geom if origin is None else origin),
             azimuth=azimuth,

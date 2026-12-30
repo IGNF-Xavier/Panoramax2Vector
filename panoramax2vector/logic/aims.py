@@ -11,6 +11,7 @@ else. The text is JSON, one entry per vertex of the geometry.
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 
 from qgis.core import (
@@ -21,6 +22,7 @@ from qgis.core import (
     QgsPolygon,
     QgsWkbTypes,
 )
+from qgis.PyQt.QtCore import QCoreApplication
 
 from panoramax2vector.logic.photogrammetry import Sighting
 from panoramax2vector.logic.position_fix import (
@@ -30,10 +32,12 @@ from panoramax2vector.logic.position_fix import (
 )
 
 FIELD = "visees"
+#: what each camera was computed with, when the aims come from several campaigns
+SUMMARY_FIELD = "calcul_campagnes"
 VERSION = AIMS_VERSION
 
 
-def _aim(sighting: Sighting, camera_height: float) -> dict:
+def _aim(sighting: Sighting, camera_height: float, heading_offset: float) -> dict:
     aim = {
         "photo": sighting.picture_id,
         "lon": round(sighting.origin.x(), 7),
@@ -42,9 +46,18 @@ def _aim(sighting: Sighting, camera_height: float) -> dict:
         "site": round(sighting.elevation, 3),
         "inclinaison_connue": sighting.tilt_known,
     }
-    # the second view may show another campaign, with its own camera height
+    # the second view may show another campaign, with its own camera settings
     own = sighting.camera_height
     aim["hauteur_m"] = round(camera_height if own is None else own, 3)
+    own = sighting.heading_offset
+    aim["correction_cap_deg"] = round(heading_offset if own is None else own, 2)
+    for key, value in (
+        ("campagne", sighting.campaign),
+        ("appareil", sighting.camera),
+        ("objectif", sighting.lens),
+    ):
+        if value:
+            aim[key] = value
     if sighting.position_accuracy is not None:
         aim["precision_m"] = sighting.position_accuracy
     if any(sighting.shift):
@@ -78,6 +91,14 @@ def _sighting(aim: dict) -> Sighting:
         camera_height=(
             None if aim.get("hauteur_m") is None else float(aim["hauteur_m"])
         ),
+        campaign=str(aim.get("campagne") or ""),
+        camera=str(aim.get("appareil") or ""),
+        heading_offset=(
+            None
+            if aim.get("correction_cap_deg") is None
+            else float(aim["correction_cap_deg"])
+        ),
+        lens=str(aim.get("objectif") or ""),
     )
 
 
@@ -97,10 +118,13 @@ def record(
     points = []
     for vertex in vertices:
         point = {
-            "visees": [_aim(sighting, camera_height) for sighting in vertex.sightings]
+            "visees": [
+                _aim(sighting, camera_height, heading_offset)
+                for sighting in vertex.sightings
+            ]
         }
         if vertex.top is not None:
-            point["sommet"] = _aim(vertex.top, camera_height)
+            point["sommet"] = _aim(vertex.top, camera_height, heading_offset)
             point["sommet"]["dans_z"] = vertex.height_in_z
         points.append(point)
     content = {
@@ -147,6 +171,69 @@ def parse(text) -> dict:
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError(f"unusable aims: {error}") from error
     return content
+
+
+def _every_aim(text) -> list:
+    points = json.loads(str(text))["points"]
+    return [
+        aim
+        for point in points
+        for aim in point["visees"] + [point.get("sommet")]
+        if aim
+    ]
+
+
+def campaigns(text, default: str = "") -> list:
+    """Codes of the campaigns the aims of an object were made in, the first first.
+
+    :param default: the one of the object, for aims which do not say
+    """
+    try:
+        found = [str(aim.get("campagne") or default) for aim in _every_aim(text)]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return [default]
+    return list(dict.fromkeys(found)) or [default]
+
+
+def per_camera(text) -> str:
+    """The settings each camera was computed with, for an object aimed at from
+    several campaigns.
+
+    :param text: content of the ``visees`` field
+    :return: empty when the aims belong to one campaign, or cannot be read
+    """
+    try:
+        cameras: dict = {}
+        for aim in _every_aim(text):
+            if aim.get("campagne"):
+                cameras.setdefault(str(aim["campagne"]), aim)
+        if len(cameras) < 2:
+            return ""
+        return " ; ".join(_settings(code, aim) for code, aim in cameras.items())
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
+def _tr(message: str) -> str:
+    return QCoreApplication.translate("PerCamera", message)
+
+
+def _settings(code: str, aim: dict) -> str:
+    name = f"{code} ({aim['appareil']})" if aim.get("appareil") else code
+    said = [
+        _tr("height {:.2f} m").format(float(aim["hauteur_m"])),
+        _tr("heading {:+.1f}°").format(float(aim.get("correction_cap_deg") or 0.0)),
+    ]
+    if aim.get("objectif"):
+        said.append(_tr("lens {}").format(aim["objectif"]))
+    if aim.get("rtk"):
+        said.append("RTK")
+    elif aim.get("decalage"):
+        moved = math.hypot(*aim["decalage"])
+        said.append(_tr("position fix {:.2f} m").format(moved))
+    else:
+        said.append(_tr("no position fix"))
+    return f"{name} : {', '.join(said)}"
 
 
 def assemble(points: list, wkb_type) -> QgsGeometry:

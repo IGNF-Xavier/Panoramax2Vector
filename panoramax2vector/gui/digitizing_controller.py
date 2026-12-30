@@ -131,6 +131,7 @@ from panoramax2vector.logic.data_model import (
 from panoramax2vector.logic.lens import TAG as LENS_TAG
 from panoramax2vector.logic.lens import (
     WARP_TAG,
+    STRETCHED,
     all_lenses,
     from_tag,
     from_warp_tag,
@@ -472,10 +473,11 @@ class DigitizingController(QObject):
             # rotate the aims already taken so the rays on the map follow the
             # correction live: that is how the user calibrates it
             delta = offset - previous
-            if self.session.pending is not None:
-                self.session.pending.azimuth = (
-                    self.session.pending.azimuth + delta
-                ) % 360.0
+            pending = self.session.pending
+            shown = campaign_code(context_from_picture(self.current_picture))
+            if pending is not None and pending.campaign == shown:
+                pending.azimuth = (pending.azimuth + delta) % 360.0
+                pending.heading_offset = offset
             # the correction belongs to the rig that took the picture on screen
             context = context_from_picture(self.current_picture, offset)
             self.calibration_library.record(context)
@@ -483,8 +485,7 @@ class DigitizingController(QObject):
             PlgOptionsManager.set_value_from_key(
                 "heading_calibration", self.calibration_library.to_json()
             )
-        self.viewer.pano_widget.set_heading_offset(offset)
-        self.second_view.pano_widget.set_heading_offset(offset)
+        self._apply_heading()
         self.refresh_calibration_status()
         if offset != previous:
             self.refresh()
@@ -1008,8 +1009,29 @@ class DigitizingController(QObject):
             getattr(picture, "pitch", None), getattr(picture, "roll", None)
         )
 
+    def offset_of(self, picture) -> float:
+        """Heading correction of the camera of a picture.
+
+        The one of the panel for the campaign on screen; the second view may
+        show another campaign, which has its own.
+        """
+        context = context_from_picture(picture)
+        shown = context_from_picture(self.current_picture)
+        if picture is None or campaign_code(context) == campaign_code(shown):
+            return self.heading_offset
+        library = self.calibration_library
+        known = library.get(context) or library.latest_for_rig(context)
+        return known.offset if known else 0.0
+
+    def _apply_heading(self) -> None:
+        self.viewer.pano_widget.set_heading_offset(self.heading_offset)
+        self.second_view.pano_widget.set_heading_offset(
+            self.offset_of(self.second_view.picture)
+        )
+
     def apply_tilt(self) -> None:
-        """Give each view the camera of its picture: attitude and lens."""
+        """Give each view the camera of its picture: attitude, heading and lens."""
+        self._apply_heading()
         for widget, picture in (
             (self.viewer.pano_widget, self.current_picture),
             (self.second_view.pano_widget, self.second_view.picture),
@@ -1099,15 +1121,29 @@ class DigitizingController(QObject):
         )
 
     def _read_lenses(self) -> list:
-        """The lens models known here; what is left aside goes to the log."""
+        """The lens models known here; what is left aside is kept and logged."""
         problems: list = []
         lenses = all_lenses(problems)
+        self.lens_problems = problems
         for problem in problems:
             self.log(
                 message=f"Lens model left aside: {problem}",
                 log_level=Qgis.MessageLevel.Warning,
             )
         return lenses
+
+    def lenses_left_aside(self) -> str:
+        """Lens files or cameras not offered, with the reason, empty when none."""
+        if not self.lens_problems:
+            return ""
+        stretched = self.tr(
+            "entry for stretched pictures, their correction is read from the picture"
+        )
+        return self.tr("Not in this list: {0}").format(
+            " ; ".join(
+                problem.replace(STRETCHED, stretched) for problem in self.lens_problems
+            )
+        )
 
     def _rig_setting(self, picture) -> str:
         """Under which name the last model of a camera is remembered."""
@@ -1271,7 +1307,10 @@ class DigitizingController(QObject):
                 0, (LENS_TAG, self.tr("From the picture: {0}").format(own.name))
             )
         self.panel.set_lenses(
-            items, lens.key if lens else "", self.lens_pending(picture)
+            items,
+            lens.key if lens else "",
+            self.lens_pending(picture),
+            self.lenses_left_aside(),
         )
 
         self.ask_about_lens()
@@ -1591,8 +1630,7 @@ class DigitizingController(QObject):
         """Apply a correction without treating it as a new calibration."""
         self.heading_offset = offset
         self.panel.set_heading_offset(offset)
-        self.viewer.pano_widget.set_heading_offset(offset)
-        self.second_view.pano_widget.set_heading_offset(offset)
+        self._apply_heading()
         PlgOptionsManager.set_value_from_key("heading_offset", offset)
 
     def refresh_calibration_status(self) -> None:
@@ -2083,14 +2121,21 @@ class DigitizingController(QObject):
                 f"Aim in {picture.get_id()[:8]}: azimuth {azimuth:.1f} deg, "
                 f"elevation {elevation:.1f} deg, picture heading "
                 f"{getattr(picture, 'heading', None)}, "
-                f"correction {self.heading_offset:+.1f}"
+                f"correction {self.offset_of(picture):+.1f}"
             ),
             log_level=Qgis.MessageLevel.Info,
         )
         where, shift = self.fix.position_of(picture)
         height, height_origin = self.height_of(picture)
+        context = context_from_picture(picture)
+        offset = self.offset_of(picture)
+        lens = self.lens_label(picture)
         sighting = Sighting(
             camera_height=height,
+            campaign=campaign_code(context),
+            camera=context.camera_model,
+            heading_offset=offset,
+            lens=lens or "",
             picture_id=picture.get_id(),
             origin=where,
             shift=shift,
@@ -2104,8 +2149,8 @@ class DigitizingController(QObject):
             rtk=bool(getattr(picture, "rtk_fix", False)),
         )
         self._aimed[sighting.picture_id] = {
-            "context": context_from_picture(picture),
-            "lens": self.lens_label(picture),
+            "context": context,
+            "lens": lens,
             "shot": str(
                 getattr(picture, "date_local", None)
                 or getattr(picture, "date", "")
@@ -2297,20 +2342,25 @@ class DigitizingController(QObject):
                 self.turn_to_work(view, shown, own_aims=False)
 
     def check_campaigns(self, vertex) -> None:
-        """Warn when a point mixes campaigns: their GNSS do not agree."""
+        """Warn when an object mixes campaigns: their GNSS do not agree."""
         keys = {
             self._aimed[sighting.picture_id]["context"].key
-            for sighting in vertex.sightings
+            for one in [*self.session.vertices, vertex]
+            for sighting in one.sightings
             if sighting.picture_id in self._aimed
         }
         if len(keys) < 2:
             return
-        text = self.tr(
-            "These aims come from two campaigns, whose GPS may differ by several "
-            "metres: better aim twice in the same one."
-        )
+        text = self._mixed_warning()
         vertex.notes.append(text)
         self.panel.set_message(text, "warning")
+
+    def _mixed_warning(self) -> str:
+        return self.tr(
+            "These aims come from two campaigns: each is computed with the settings "
+            "of its own camera, which is noted with the object. Their GPS may differ "
+            "by several metres: better aim twice in the same one."
+        )
 
     def remind_height(self) -> None:
         """Once per campaign, when a single aim relies on an unchecked height."""
@@ -2614,7 +2664,9 @@ class DigitizingController(QObject):
         return {
             position_fix.STATE_FIELD: fixed,
             position_fix.METERS_FIELD: moved,
-            "campagne": campaign_code(aimed["context"]) if aimed else "",
+            "campagne": first.campaign
+            or (campaign_code(aimed["context"]) if aimed else ""),
+            kept_aims.SUMMARY_FIELD: kept_aims.per_camera(record) or None,
             "hauteur_camera_m": round(self._object_height(), 2),
             "precision_m": round(self.precision(), 1),
             "methode": self.capture_method(),
@@ -2663,10 +2715,11 @@ class DigitizingController(QObject):
         """The aims of the object in progress, as kept with it."""
         vertices = self.session.vertices
         aimed = self._aimed.get(vertices[0].sightings[0].picture_id) or {}
+        first = vertices[0].sightings[0].heading_offset
         return kept_aims.record(
             vertices,
             self._object_height(),
-            self.heading_offset,
+            self.heading_offset if first is None else first,
             aimed.get("lens"),
             aimed.get("instance", ""),
             annotation=self.found.annotation(),
@@ -2929,7 +2982,14 @@ class DigitizingController(QObject):
         fields = self.form_layer.fields()
         values = {
             name: measures[name]
-            for name in ("precision_m", "methode", "objectif", "recalage", "recalage_m")
+            for name in (
+                "precision_m",
+                "methode",
+                "objectif",
+                "recalage",
+                "recalage_m",
+                kept_aims.SUMMARY_FIELD,
+            )
             if fields.lookupField(name) >= 0
         }
         if fields.lookupField("precisionPlanimetrique") >= 0:
@@ -2979,6 +3039,11 @@ class DigitizingController(QObject):
             return  # the reason is on screen, the next click tries again
         for name in self.height_fields(self.form_layer):
             self.form.changeAttribute(name, round(height, 2))
+        summary = kept_aims.per_camera(self.aims_record())
+        if summary:  # the top may have been aimed at in another campaign
+            if self.form_layer.fields().lookupField(kept_aims.SUMMARY_FIELD) >= 0:
+                self.form.changeAttribute(kept_aims.SUMMARY_FIELD, summary)
+            self.panel.set_message(self._mixed_warning(), "warning")
         self.measuring_top = False
         self.set_aiming(False)
         self.refresh_overlay()
@@ -3006,8 +3071,10 @@ class DigitizingController(QObject):
         if self.moved:  # the form kept the geometry it was opened with
             layer.changeGeometry(feature.id(), self.build_geometry(layer))
         # checks and a top measured from the form came after it was filled
+        record = self.aims_record()
         for name, value in (
-            (kept_aims.FIELD, self.aims_record()),
+            (kept_aims.FIELD, record),
+            (kept_aims.SUMMARY_FIELD, kept_aims.per_camera(record) or None),
             ("objectif", self.lenses_applied()),
         ):
             index = layer.fields().lookupField(name)
