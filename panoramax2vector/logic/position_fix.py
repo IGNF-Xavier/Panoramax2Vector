@@ -1,36 +1,67 @@
 #! python3  # noqa: E265
 
-"""Position fix of a campaign: what its GNSS is off by, measured on landmarks.
+"""Position fix of a campaign, for the pictures and the objects of QGIS.
 
-A landmark is a mark of the ground seen in a picture and found again on a map or
-an orthophotograph. The gap between where it is and where the picture puts it
-moves the shooting positions around.
-
-A GNSS error drifts with time more than with place. A landmark only holds within
-``REACH_M`` and ``REACH_S`` of the picture it was measured from, and between two
-of them the shift goes from one to the other as the clock does: two passes in the
-same street keep each its own. Pictures without a time fall back on distance,
-the nearest landmarks weighing the most.
+The calculations are in ``shift_math.py``: this file hands them points and
+pictures, and rewrites the aims kept with the objects.
 """
 
 from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
-from datetime import datetime, timezone
 
 from qgis.core import QgsPointXY
 
-from panoramax2vector.logic.photogrammetry import LocalFrame
+from panoramax2vector.logic import shift_math
+from panoramax2vector.logic.shift_math import (
+    NO_SHIFT,
+    REACH_M,
+    REACH_S,
+    SAME_STOP_M,
+    SAME_STOP_S,
+    Landmark,
+    check,
+    dumps,
+    loads,
+    parse_time,
+    references,
+    stops,
+    summary,
+)
 
-#: how far from a landmark its shift still holds, in meters
-REACH_M = 200.0
-#: how long before or after its picture a landmark still holds, in seconds
-REACH_S = 600.0
-#: landmarks shot this close in time and place are one stop, checked together
-SAME_STOP_S = 10.0
-SAME_STOP_M = 30.0
+__all__ = [
+    "FIXED",
+    "METERS_FIELD",
+    "NOT_FIXED",
+    "NO_SHIFT",
+    "PARTLY_FIXED",
+    "PRECISE_M",
+    "REACH_M",
+    "REACH_S",
+    "RTK",
+    "SAME_STOP_M",
+    "SAME_STOP_S",
+    "STATE_FIELD",
+    "Landmark",
+    "check",
+    "dumps",
+    "loads",
+    "measure",
+    "moved",
+    "parse_time",
+    "picture_position",
+    "references",
+    "refit",
+    "shift_at",
+    "shift_for",
+    "shot_time",
+    "status",
+    "stops",
+    "summary",
+    "tag_shift",
+]
+
 #: shooting positions published as good as this need no fix, in meters
 PRECISE_M = 0.5
 #: fields of an object saying what a fix did to it
@@ -40,34 +71,10 @@ NOT_FIXED = "non recalé"
 FIXED = "recalé"
 PARTLY_FIXED = "recalé en partie"
 RTK = "RTK"
-NO_SHIFT = (0.0, 0.0)
 
 
-@dataclass(frozen=True)
-class Landmark:
-    """A measure: the shift to apply around a shooting position."""
-
-    lon: float  # shooting position, as published
-    lat: float
-    east: float  # shift, in meters
-    north: float
-    picture_id: str = ""
-    time: float | None = None  # when the picture was shot, epoch seconds
-    reference: str = ""  # name of the data the true position was pointed on
-
-
-def parse_time(text) -> float | None:
-    """Epoch seconds of an ISO date and time, None when it is not one."""
-    value = str(text or "").replace("Z", "+00:00")
-    if len(value) < 16 or "T" not in value and " " not in value:
-        return None
-    try:
-        taken = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    if taken.tzinfo is None:
-        taken = taken.replace(tzinfo=timezone.utc)
-    return taken.timestamp()
+def _lonlat(point) -> tuple[float, float]:
+    return point.x(), point.y()
 
 
 def shot_time(picture) -> float | None:
@@ -79,11 +86,36 @@ def shot_time(picture) -> float | None:
     return None
 
 
+def _tagged(picture) -> tuple | None:
+    """(east, north) read in the tags of a picture."""
+    shift = getattr(getattr(picture, "calibration", None), "shift", None)
+    return None if shift is None else (shift.east, shift.north)
+
+
+def tag_shift(picture) -> tuple[float, float]:
+    """(east, north) the tags of a picture ask for, none on an RTK position."""
+    return shift_math.tag_shift(_tagged(picture), getattr(picture, "rtk_fix", False))
+
+
+def picture_position(picture) -> QgsPointXY:
+    """The published shooting position."""
+    geom = getattr(picture, "geom", None)
+    return QgsPointXY(picture.get_geom() if geom is None else geom)
+
+
+def shift_for(picture, landmarks: list) -> tuple[float, float] | None:
+    """Shift of the shooting position of a picture, None when not fixed here."""
+    rtk = bool(getattr(picture, "rtk_fix", False))
+    # the position is only read when the landmarks need it
+    position = _lonlat(picture_position(picture)) if landmarks and not rtk else None
+    return shift_math.shift_for(
+        position, shot_time(picture), landmarks, _tagged(picture), rtk
+    )
+
+
 def moved(position: QgsPointXY, shift: tuple[float, float]) -> QgsPointXY:
     """A WGS84 position moved by meters to the east and to the north."""
-    if tuple(shift) == NO_SHIFT:
-        return QgsPointXY(position)
-    return QgsPointXY(LocalFrame(position).to_wgs84(*shift))
+    return QgsPointXY(*shift_math.moved(_lonlat(position), shift))
 
 
 def measure(
@@ -94,187 +126,25 @@ def measure(
     time: float | None = None,
     reference: str = "",
 ) -> Landmark:
-    """A landmark from where the picture put it and where it really is.
-
-    :param shot: published shooting position of the picture
-    :param computed: position computed from that published shooting position
-    :param true: position pointed on the map
-    :param time: when the picture was shot, epoch seconds
-    """
-    east, north = LocalFrame(computed).to_enu(true)
-    return Landmark(shot.x(), shot.y(), east, north, picture_id, time, reference)
-
-
-def references(landmarks: list) -> str:
-    """What the landmarks of a campaign were pointed on."""
-    return " ; ".join(dict.fromkeys(m.reference for m in landmarks if m.reference))
-
-
-def _distance(mark: Landmark, frame: LocalFrame) -> float:
-    return math.hypot(*frame.to_enu(QgsPointXY(mark.lon, mark.lat)))
-
-
-def _mean(marks: list) -> tuple[float, float]:
-    return (
-        sum(m.east for m in marks) / len(marks),
-        sum(m.north for m in marks) / len(marks),
+    """A landmark from where the picture put it and where it really is."""
+    return shift_math.measure(
+        _lonlat(shot), _lonlat(computed), _lonlat(true), picture_id, time, reference
     )
 
 
 def shift_at(
     landmarks: list, position: QgsPointXY, time: float | None = None
 ) -> tuple[float, float] | None:
-    """Shift to apply to a shooting position, None when no landmark reaches it.
-
-    :param time: when the picture was shot, epoch seconds
-    """
-    frame = LocalFrame(position)
-    if time is not None:
-        timed = [
-            m
-            for m in landmarks
-            if m.time is not None and abs(m.time - time) <= REACH_S
-        ]
-        if timed:
-            return _in_time(timed, frame, time)
-    total = east = north = 0.0
-    for mark in landmarks:
-        # a landmark of another moment says nothing of this one
-        if time is not None and mark.time is not None:
-            continue
-        distance = _distance(mark, frame)
-        if distance > REACH_M:
-            continue
-        weight = 1.0 / max(distance, 5.0) ** 2
-        total += weight
-        east += weight * mark.east
-        north += weight * mark.north
-    if not total:
-        return None
-    return east / total, north / total
-
-
-def _in_time(
-    landmarks: list, frame: LocalFrame, time: float
-) -> tuple[float, float] | None:
-    """From the landmarks before and after a moment, as the clock goes."""
-    before = [m for m in landmarks if m.time <= time]
-    after = [m for m in landmarks if m.time >= time]
-    ends = []
-    if before:
-        last = max(m.time for m in before)
-        ends.append([m for m in before if last - m.time <= SAME_STOP_S])
-    if after:
-        first = min(m.time for m in after)
-        ends.append([m for m in after if m.time - first <= SAME_STOP_S])
-    if all(_distance(m, frame) > REACH_M for end in ends for m in end):
-        return None
-    if len(ends) == 1:
-        return _mean(ends[0])
-    early, late = ends
-    start = sum(m.time for m in early) / len(early)
-    stop = sum(m.time for m in late) / len(late)
-    part = 0.0 if stop <= start else min(max((time - start) / (stop - start), 0), 1)
-    (e0, n0), (e1, n1) = _mean(early), _mean(late)
-    return e0 + (e1 - e0) * part, n0 + (n1 - n0) * part
-
-
-def stops(landmarks: list) -> list:
-    """Landmarks grouped by where and when they were measured from."""
-    groups: list = []
-    for mark in sorted(landmarks, key=lambda m: (m.time is None, m.time or 0.0)):
-        frame = LocalFrame(QgsPointXY(mark.lon, mark.lat))
-        for group in groups:
-            first = group[0]
-            together = (first.time is None) == (mark.time is None) and (
-                mark.time is None or abs(mark.time - first.time) <= SAME_STOP_S
-            )
-            if together and _distance(first, frame) <= SAME_STOP_M:
-                group.append(mark)
-                break
-        else:
-            groups.append([mark])
-    return groups
-
-
-def check(landmarks: list) -> tuple[list, int]:
-    """How well each stop is found again from the others.
-
-    Each in turn is left out and its shift predicted by the rest, which says
-    how good the fix is between the landmarks. It takes three stops.
-
-    :return: (gap in meters, stop) for those the others reach, and the number of
-        those they do not
-    """
-    groups = stops(landmarks)
-    if len(groups) < 3:
-        return [], 0
-    found, alone = [], 0
-    for index, group in enumerate(groups):
-        others = [m for i, g in enumerate(groups) if i != index for m in g]
-        where = QgsPointXY(group[0].lon, group[0].lat)
-        predicted = shift_at(others, where, group[0].time)
-        if predicted is None:
-            alone += 1
-            continue
-        east, north = _mean(group)
-        found.append((math.hypot(predicted[0] - east, predicted[1] - north), group[0]))
-    return found, alone
-
-
-def summary(landmarks: list) -> tuple[float, float, float]:
-    """(mean east, mean north, largest departure from the mean), in meters."""
-    if not landmarks:
-        return 0.0, 0.0, 0.0
-    east = sum(mark.east for mark in landmarks) / len(landmarks)
-    north = sum(mark.north for mark in landmarks) / len(landmarks)
-    spread = max(math.hypot(m.east - east, m.north - north) for m in landmarks)
-    return east, north, spread
-
-
-def dumps(landmarks: list) -> str:
-    """Landmarks as the text kept in the table of campaigns."""
-    return json.dumps(
-        [
-            [
-                round(m.lon, 7),
-                round(m.lat, 7),
-                round(m.east, 3),
-                round(m.north, 3),
-                m.picture_id,
-                None if m.time is None else round(m.time, 1),
-                m.reference,
-            ]
-            for m in landmarks
-        ],
-        separators=(",", ":"),
-    )
-
-
-def loads(text) -> list:
-    """Landmarks from their text, an empty list when it holds none."""
-    try:
-        return [
-            Landmark(
-                float(a),
-                float(b),
-                float(c),
-                float(d),
-                str(e),
-                None if not rest or rest[0] is None else float(rest[0]),
-                str(rest[1]) if len(rest) > 1 else "",
-            )
-            for a, b, c, d, e, *rest in json.loads(str(text))
-        ]
-    except (ValueError, TypeError):
-        return []
+    """Shift to apply to a shooting position, None when no landmark reaches it."""
+    return shift_math.shift_at(landmarks, _lonlat(position), time)
 
 
 def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
     """The kept aims of an object, with the shooting positions fixed anew.
 
     Whatever fix the aims already carry is taken back first, so that applying the
-    same landmarks twice changes nothing.
+    same landmarks twice changes nothing. Without any landmark, the aims go back
+    to the fix their picture carried in its tags, when it had one.
 
     :param text: content of the ``visees`` field
     :param times: {picture id: epoch seconds}, for aims which do not say when
@@ -296,7 +166,10 @@ def refit(text, landmarks: list, times: dict | None = None) -> tuple[str, list]:
                 time = parse_time(aim.get("heure"))
                 if time is None:
                     time = (times or {}).get(aim.get("photo"))
-                new = shift_at(landmarks, published, time) or NO_SHIFT
+                if landmarks:
+                    new = shift_at(landmarks, published, time) or NO_SHIFT
+                else:
+                    new = tuple(aim.get("decalage_tag") or NO_SHIFT)
                 where = moved(published, new)
                 aim["lon"], aim["lat"] = round(where.x(), 7), round(where.y(), 7)
                 if new == NO_SHIFT:

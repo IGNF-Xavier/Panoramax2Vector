@@ -24,7 +24,7 @@ from qgis.core import (
 from qgis.testing import start_app
 
 from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
-from panoramax2vector.logic import aims, position_fix, shapes
+from panoramax2vector.logic import aims, position_fix, shapes, shift_math
 from panoramax2vector.logic.calibration import context_from_picture
 from panoramax2vector.logic.campaigns import campaign_code, read_campaign, write_campaign
 from panoramax2vector.logic.photogrammetry import LocalFrame, Sighting
@@ -124,6 +124,24 @@ class TestPositionFix(unittest.TestCase):
 def mark_at(east: float, north: float, shift: float, time=None):
     where = LocalFrame(HERE).to_wgs84(east, north)
     return position_fix.Landmark(where.x(), where.y(), shift, 0.0, "", time)
+
+
+class TestDistances(unittest.TestCase):
+    """The distances computed without QGIS are those of QGIS."""
+
+    def test_like_qgis_to_the_millimeter(self) -> None:
+        for lon, lat in ((2.4272, 48.8478), (-61.2, 14.6), (55.5, -21.1), (0.0, 0.0)):
+            frame = LocalFrame(QgsPointXY(lon, lat))
+            for east, north in ((3.0, -2.0), (-150.0, 80.0), (0.0, 2000.0)):
+                with self.subTest(f"{lon} {lat} {east} {north}"):
+                    there = frame.to_wgs84(east, north)
+                    ours = shift_math.moved((lon, lat), (east, north))
+                    self.assertLess(
+                        frame.distance(there, QgsPointXY(*ours)), 0.001
+                    )
+                    back = shift_math.offset((lon, lat), (there.x(), there.y()))
+                    self.assertAlmostEqual(back[0], east, delta=0.001)
+                    self.assertAlmostEqual(back[1], north, delta=0.001)
 
 
 class TestInTime(unittest.TestCase):
