@@ -123,6 +123,8 @@ class Sighting:
     position_accuracy: float | None = None
     #: (east, north) in meters by which a position fix moved ``origin``
     shift: tuple = (0.0, 0.0)
+    #: the one the tags of the picture ask for, whether used or replaced
+    tag_shift: tuple = (0.0, 0.0)
     #: when the picture was shot, epoch seconds
     time: float | None = None
     #: whether its position came from a fixed RTK

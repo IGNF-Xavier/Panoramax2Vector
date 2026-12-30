@@ -3,6 +3,7 @@ from __future__ import annotations
 from qgis.core import Qgis, QgsApplication, QgsPointXY
 from qgis.PyQt.QtCore import QDateTime, QLocale, Qt
 
+from panoramax2vector.logic import calibration_tags
 from panoramax2vector.logic.lens import TAG, WARP_TAG
 from panoramax2vector.toolbelt.log_handler import PlgLogger
 
@@ -45,11 +46,7 @@ def _number(value) -> float | None:
 
 def _tag_value(properties: dict, key: str) -> str:
     """The camera sent with a picture, as JSON text, empty when there is none."""
-    for item in properties.get("semantics") or []:
-        # a key may say where the tag comes from: "source|key"
-        if str(item.get("key", "")).rsplit("|", 1)[-1] == key:
-            return str(item.get("value", ""))
-    return ""
+    return next(iter(calibration_tags.tag_values(properties, key)), "")
 
 
 class Picture:
@@ -129,9 +126,11 @@ class Picture:
             exif.get("Exif.GPSInfo.GPSProcessingMethod") or ""
         )
 
-        # camera attitude, only declared by some cameras
-        self.pitch = properties.get("pers:pitch")
-        self.roll = properties.get("pers:roll")
+        # tilt, camera height and position fix the picture carries
+        self.calibration = calibration_tags.read(properties)
+        attitude = self.calibration.attitude
+        self.pitch = None if attitude is None else attitude.pitch
+        self.roll = None if attitude is None else attitude.roll
 
         # attribute not always present:
         self.rank_in_sequence = properties.get("geovisio:rank_in_collection")

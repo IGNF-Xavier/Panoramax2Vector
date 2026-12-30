@@ -1051,6 +1051,46 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>Nothing receives objects yet: &lt;a href='survey'&gt;choose what you survey&lt;/a&gt;.</source>
       <translation>Rien ne reçoit encore les objets : &lt;a href='survey'&gt;choisissez ce que vous relevez&lt;/a&gt;.</translation>
     </message>
+    <message>
+        <source>Read from the tags of the pictures.</source>
+        <translation>Lue dans les tags des photos.</translation>
+    </message>
+    <message>
+        <source>Read from the tags of the pictures, which do not say it was measured: check it, or calibrate.</source>
+        <translation>Lue dans les tags des photos, qui ne disent pas qu’elle a été mesurée : vérifiez-la, ou étalonnez.</translation>
+    </message>
+    <message>
+        <source>Your value for this campaign, {0:.2f} m, is used. The tags of the pictures say {1:.2f} m.</source>
+        <translation>Votre valeur pour cette campagne, {0:.2f} m, est utilisée. Les tags des photos disent {1:.2f} m.</translation>
+    </message>
+    <message>
+        <source>Tag ignored: {0}</source>
+        <translation>Tag ignoré : {0}</translation>
+    </message>
+    <message>
+        <source>longer than 2048 characters</source>
+        <translation>plus de 2048 caractères</translation>
+    </message>
+    <message>
+        <source>unreadable</source>
+        <translation>illisible</translation>
+    </message>
+    <message>
+        <source>unknown version {0}</source>
+        <translation>version {0} inconnue</translation>
+    </message>
+    <message>
+        <source>&apos;{0}&apos; is missing</source>
+        <translation>« {0} » manque</translation>
+    </message>
+    <message>
+        <source>&apos;{0}&apos; is out of range</source>
+        <translation>« {0} » hors des bornes</translation>
+    </message>
+    <message>
+        <source>several different values</source>
+        <translation>plusieurs valeurs différentes</translation>
+    </message>
   </context>
   <context>
     <name>DlgDigitizing</name>
@@ -3086,6 +3126,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <source>The landmarks differ by up to {0:.1f} m.</source>
         <translation>Les repères diffèrent jusqu'à {0:.1f} m.</translation>
     </message>
+    <message>
+        <source>Fixed by {0:.1f} m, as the tags of the picture say.</source>
+        <translation>Recalée de {0:.1f} m, comme le disent les tags de la photo.</translation>
+    </message>
+    <message>
+        <source>Pointed on {0}, {1} landmark(s).</source>
+        <translation>Pointé sur {0}, {1} repère(s).</translation>
+    </message>
+    <message>
+        <source>These pictures already carry a position fix of {0:.1f} m. Landmarks set here replace it for the whole campaign.</source>
+        <translation>Ces photos portent déjà un recalage de {0:.1f} m. Des repères posés ici le remplacent pour toute la campagne.</translation>
+    </message>
 </context>
 <context>
     <name>FieldTable</name>
@@ -3877,6 +3929,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>{} pictures could not be read.</source>
       <translation>{} photos n'ont pas pu être lues.</translation>
+    </message>
+    <message>
+        <source>{} pictures have a calibration tag which was left aside: unreadable, or of another version.</source>
+        <translation>{} photos portent un tag de calibration écarté : illisible, ou d’une autre version.</translation>
     </message>
   </context>
   <context>

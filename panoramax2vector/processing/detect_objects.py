@@ -29,7 +29,7 @@ from qgis.PyQt.QtCore import QCoreApplication
 
 from panoramax2vector.logic import aims, position_fix
 from panoramax2vector.logic.calibration import context_from_picture
-from panoramax2vector.logic.campaigns import campaign_code, read_campaign
+from panoramax2vector.logic.campaigns import CHECKED, campaign_code, read_campaign
 from panoramax2vector.logic.detected import (
     SIGN_TAG,
     detections,
@@ -314,9 +314,10 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
         feedback.pushInfo(self.tr("{} pictures read.").format(len(features)))
 
         settings: dict = {}
+        tagged: set = set()  # campaigns whose pictures give the camera height
         shots: dict = {}
         detected = []
-        unread = ignored = uncoded = 0
+        unread = ignored = uncoded = left_aside = 0
         for feature in features.values():
             if feedback.isCanceled():
                 break
@@ -328,6 +329,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                 unread += 1
                 continue
             moment = position_fix.shot_time(picture)
+            left_aside += bool(picture.calibration.problems)
             if picture.heading is not None:
                 shots[picture.id] = (
                     feature.get("collection"),
@@ -345,16 +347,17 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                 elif tag == SIGN_TAG and not code:
                     uncoded += 1
             code = campaign_code(context_from_picture(picture))
-            if code not in settings:
+            tag = picture.calibration.height
+            if code not in settings or (tag is not None and code not in tagged):
                 row = read_campaign(geopackage, code) if geopackage else None
-                settings[code] = self._settings(row or {}, default_height)
+                settings[code] = self._settings(
+                    row or {}, default_height, None if tag is None else tag.meters
+                )
+                if tag is not None:
+                    tagged.add(code)
             height, offset, landmarks, instance = settings[code]
-            origin, shift = picture.geom, (0.0, 0.0)
-            if landmarks:
-                moved_by = position_fix.shift_at(landmarks, origin, moment)
-                if moved_by is not None:
-                    shift = moved_by
-                    origin = position_fix.moved(origin, shift)
+            shift = position_fix.shift_for(picture, landmarks) or (0.0, 0.0)
+            origin = position_fix.moved(picture.geom, shift)
             detected.extend(
                 detection
                 for detection in detections(
@@ -372,6 +375,13 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
         if unread:
             feedback.pushWarning(
                 self.tr("{} pictures could not be read.").format(unread)
+            )
+        if left_aside:
+            feedback.pushWarning(
+                self.tr(
+                    "{} pictures have a calibration tag which was left aside: "
+                    "unreadable, or of another version."
+                ).format(left_aside)
             )
         feedback.pushInfo(self.tr("{} boxes of objects.").format(len(detected)))
 
@@ -448,10 +458,19 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
         }
 
     @staticmethod
-    def _settings(row: dict, default_height: float) -> tuple:
-        """(camera height, heading correction, landmarks, instance) of a campaign."""
+    def _settings(
+        row: dict, default_height: float, tag_height: float | None = None
+    ) -> tuple:
+        """(camera height, heading correction, landmarks, instance) of a campaign.
+
+        A height somebody checked in the GeoPackage comes before the one of the
+        picture tags, which comes before an unchecked one.
+        """
+        height = row.get("hauteur_camera_m")
+        if tag_height is not None and row.get("hauteur_origine") not in CHECKED:
+            height = tag_height
         return (
-            float(row.get("hauteur_camera_m") or default_height),
+            float(height or default_height),
             float(row.get("correction_cap_deg") or 0.0),
             position_fix.loads(row.get("recalage_reperes") or ""),
             str(row.get("instance") or ""),

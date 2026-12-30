@@ -42,6 +42,8 @@ def _aim(sighting: Sighting) -> dict:
         aim["precision_m"] = sighting.position_accuracy
     if any(sighting.shift):
         aim["decalage"] = [round(value, 3) for value in sighting.shift]
+    if any(sighting.tag_shift):
+        aim["decalage_tag"] = [round(value, 3) for value in sighting.tag_shift]
     if sighting.time is not None:
         taken = datetime.fromtimestamp(sighting.time, timezone.utc)
         aim["heure"] = taken.isoformat()
@@ -61,6 +63,9 @@ def _sighting(aim: dict) -> Sighting:
             None if aim.get("precision_m") is None else float(aim["precision_m"])
         ),
         shift=tuple(float(value) for value in aim.get("decalage") or (0.0, 0.0)),
+        tag_shift=tuple(
+            float(value) for value in aim.get("decalage_tag") or (0.0, 0.0)
+        ),
         time=parse_time(aim.get("heure")),
         rtk=bool(aim.get("rtk")),
     )

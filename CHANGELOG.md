@@ -15,6 +15,17 @@ Unreleased
 ### Removed
 
 -->
+## 1.8.0-exp - unreleased
+
+### Added
+
+- Calibrations carried by the tags of the pictures, as StreetCam2Panoramax sends them: `camera:attitude`, `camera:height`, `position:shift` and `position:landmark` (several values per key). An unreadable tag, or one of another version, is left aside and the reason is shown.
+- Tilt read from, in this order, `camera:attitude`, `pers:pitch` / `pers:roll`, then the EXIF/XMP fields of the camera (never added up).
+- Camera height of a tag used after what was entered, calibrated or recorded in the GeoPackage here; when both differ, the gap is shown.
+- Position fix of the tags applied to aims and to the objects proposed from annotations; landmarks set in the plugin replace it for the whole campaign.
+- A camera tag of a flat picture which cannot be used (`camera:distortion`, `camera:warp`) says why.
+- `contrat/`: reference cases of the interface with StreetCam2Panoramax (tags, lenses, directions, camera height, position fix).
+
 ## 1.7.1-exp - 2026-12-30
 
 ### Changed

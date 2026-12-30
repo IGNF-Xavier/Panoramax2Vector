@@ -110,15 +110,10 @@ class PositionFixFlow:
         """Shooting position used for a picture, and the shift it carries."""
         published = QgsPointXY(picture.get_geom())
         # the steps measure against what is published
-        if self.active or getattr(picture, "rtk_fix", False):
+        if self.active:
             return published, position_fix.NO_SHIFT
-        landmarks = self.landmarks(context_from_picture(picture))
-        shift = (
-            position_fix.shift_at(
-                landmarks, published, position_fix.shot_time(picture)
-            )
-            if landmarks
-            else None
+        shift = position_fix.shift_for(
+            picture, self.landmarks(context_from_picture(picture))
         )
         if shift is None:
             return published, position_fix.NO_SHIFT
@@ -130,7 +125,7 @@ class PositionFixFlow:
             return ""
         landmarks = self.landmarks(context_from_picture(picture))
         if not landmarks:
-            return ""
+            return self._describe_tags(picture)
         shift = position_fix.shift_at(
             landmarks,
             QgsPointXY(picture.get_geom()),
@@ -143,6 +138,23 @@ class PositionFixFlow:
                 "Not fixed here: no landmark within {0:.0f} m and {1:.0f} min."
             ).format(position_fix.REACH_M, position_fix.REACH_S / 60)
         return self.tr("Fixed by {0:.1f} m.").format(math.hypot(*shift))
+
+    def _describe_tags(self, picture) -> str:
+        """What the fix carried by the tags of a picture does."""
+        calibration = getattr(picture, "calibration", None)
+        shift = getattr(calibration, "shift", None)
+        if shift is None:
+            return ""
+        if getattr(picture, "rtk_fix", False):
+            return self.tr("RTK position: left as published.")
+        text = self.tr("Fixed by {0:.1f} m, as the tags of the picture say.").format(
+            math.hypot(shift.east, shift.north)
+        )
+        if shift.reference:
+            text += " " + self.tr("Pointed on {0}, {1} landmark(s).").format(
+                shift.reference, len(calibration.landmarks)
+            )
+        return text
 
     def campaign_fields(self, context) -> dict:
         """Parameters of the campaign record, once a fix has been touched here."""
@@ -329,6 +341,13 @@ class PositionFixFlow:
         if picture is not None and getattr(picture, "rtk_fix", False):
             lines.append(
                 self.tr("These positions are RTK fixed: there is nothing to fix.")
+            )
+        if not landmarks and any(position_fix.tag_shift(picture)):
+            lines.append(
+                self.tr(
+                    "These pictures already carry a position fix of {0:.1f} m. "
+                    "Landmarks set here replace it for the whole campaign."
+                ).format(math.hypot(*position_fix.tag_shift(picture)))
             )
         if self.measured is None and not self.controller.height_is_checked():
             lines.append(

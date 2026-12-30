@@ -59,6 +59,8 @@ ORIGINS = {
     "calibrated": CALIBRATED,
     "recorded": ENTERED,
     "metadata": "métadonnées",
+    "tag": "tag des photos",
+    "tag_unchecked": "tag des photos non vérifié",
     "inherited": "reprise non vérifiée",
     "default": "par défaut non vérifiée",
 }

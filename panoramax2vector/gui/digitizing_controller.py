@@ -61,7 +61,7 @@ from panoramax2vector.gui.style import localised
 from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
 from panoramax2vector.gui.wdg_survey import ModelRow
 from panoramax2vector.logic import aims as kept_aims
-from panoramax2vector.logic import position_fix, shapes
+from panoramax2vector.logic import calibration_tags, position_fix, shapes
 from panoramax2vector.logic.catalogue import kinds_of, table_name, type_field
 from panoramax2vector.logic.capture_layers import (
     OWN_COLOUR,
@@ -129,7 +129,14 @@ from panoramax2vector.logic.data_model import (
     precision_category,
 )
 from panoramax2vector.logic.lens import TAG as LENS_TAG
-from panoramax2vector.logic.lens import all_lenses, from_tag, from_warp_tag, load_lenses
+from panoramax2vector.logic.lens import (
+    WARP_TAG,
+    all_lenses,
+    from_tag,
+    from_warp_tag,
+    load_lenses,
+    tag_problem,
+)
 from panoramax2vector.logic.local_crs import is_suitable, local_crs
 from panoramax2vector.logic.locate import Located, locate
 from panoramax2vector.logic.model_layers import (
@@ -242,6 +249,10 @@ class DigitizingController(QObject):
         #: beside each height: None for a stripe, the height of the object if one
         self.measures_references: list = []
         self.height_source = "default"
+        #: camera height the tags of the pictures gave, by campaign
+        self._tag_heights: dict = {}
+        #: tags left aside already written in the log
+        self._reported: set = set()
         #: campaign of the picture on screen, and what was asked or said of each
         self.campaign = ""
         self._postponed: set = set()
@@ -584,9 +595,13 @@ class DigitizingController(QObject):
         recorded = self.known_height(current)
         self.campaign = campaign_code(current)
         metadata = getattr(self.current_picture, "camera_height", None)
+        tag = self.tag_height(self.current_picture, self.campaign)
         inherited = self.height_library.latest_for_rig(current)
         if recorded is not None:
             origin, found, height = "recorded", recorded, recorded.offset
+        elif tag is not None:
+            origin = "tag" if tag.checked else "tag_unchecked"
+            found, height = tag, tag.meters
         elif metadata is not None:
             origin, found, height = "metadata", None, metadata
         elif inherited is not None:
@@ -596,11 +611,21 @@ class DigitizingController(QObject):
         self.show_height_status(current, found, origin)
         # within a session, a value just adopted or typed is left alone
         if current.is_defined and (
-            current.key != self.height_key or origin in ("recorded", "metadata")
+            current.key != self.height_key
+            or origin in ("recorded", "tag", "tag_unchecked", "metadata")
         ):
             self.height_key = current.key
             self.panel.set_camera_height(height)
             self.session.camera_height = self.panel.camera_height()
+
+    def tag_height(self, picture, campaign: str):
+        """Camera height the tags give for a picture, else for its campaign."""
+        height = getattr(getattr(picture, "calibration", None), "height", None)
+        if not campaign:
+            return height
+        if height is not None:
+            self._tag_heights[campaign] = height
+        return self._tag_heights.get(campaign)
 
     def restore_calibrated_height(self) -> None:
         """Drop the typed height and go back to the measured one."""
@@ -610,7 +635,7 @@ class DigitizingController(QObject):
 
     def ask_about_campaign(self) -> None:
         """Ask to calibrate when the pictures on screen have no checked height."""
-        unchecked = self.height_source in ("default", "inherited")
+        unchecked = self.height_source in ("default", "inherited", "tag_unchecked")
         if (
             not unchecked
             or not self.campaign
@@ -634,7 +659,7 @@ class DigitizingController(QObject):
 
     def height_is_checked(self) -> bool:
         """Whether the camera height comes from somewhere it can be trusted."""
-        return self.height_source in ("calibrated", "recorded", "metadata")
+        return self.height_source in ("calibrated", "recorded", "tag", "metadata")
 
     def show_height_status(self, current, found, origin: str) -> None:
         self.height_source = origin
@@ -669,6 +694,18 @@ class DigitizingController(QObject):
             )
         elif origin == "recorded":
             self.panel.set_height_status(self.tr("Entered for this campaign."), "info")
+        elif origin == "tag":
+            self.panel.set_height_status(
+                self.tr("Read from the tags of the pictures."), "info"
+            )
+        elif origin == "tag_unchecked":
+            self.panel.set_height_status(
+                self.tr(
+                    "Read from the tags of the pictures, which do not say it was "
+                    "measured: check it, or calibrate."
+                ),
+                "warning",
+            )
         elif origin == "metadata":
             self.panel.set_height_status(
                 self.tr("Read from the picture metadata."), "info"
@@ -689,6 +726,21 @@ class DigitizingController(QObject):
                 ),
                 "warning",
             )
+        if origin == "recorded":
+            self._say_height_gap(found)
+
+    def _say_height_gap(self, found) -> None:
+        """A local height is kept, but the pictures announcing another one say so."""
+        tag = self.tag_height(self.current_picture, self.campaign)
+        if tag is None or abs(tag.meters - found.offset) < 0.01:
+            return
+        self.panel.set_height_status(
+            self.tr(
+                "Your value for this campaign, {0:.2f} m, is used. The tags of the "
+                "pictures say {1:.2f} m."
+            ).format(found.offset, tag.meters),
+            "warning",
+        )
 
     # -- camera height calibration ----------------------------------------
 
@@ -954,6 +1006,49 @@ class DigitizingController(QObject):
             widget.set_tilt(*self.tilt_of(picture))
             widget.set_lens(self.lens_of(picture))
 
+    def ignored_tags(self, picture) -> str:
+        """Tags of a picture left aside, with the reason, empty when there is none."""
+        if picture is None:
+            return ""
+        calibration = getattr(picture, "calibration", None)
+        found = [
+            (problem.key, self._tag_reason(problem))
+            for problem in getattr(calibration, "problems", ())
+        ]
+        if self._flat(picture):
+            for key, value in (
+                (LENS_TAG, getattr(picture, "lens_tag", "")),
+                (WARP_TAG, getattr(picture, "warp_tag", "")),
+            ):
+                reason = tag_problem(value, key == WARP_TAG)
+                if reason:
+                    found.append((key, reason))
+        for key, reason in found:
+            said = (campaign_code(context_from_picture(picture)), key, reason)
+            if said not in self._reported:
+                self._reported.add(said)
+                self.log(
+                    message=f"Tag {key} of picture {picture.get_id()} ignored: "
+                    f"{reason}",
+                    log_level=Qgis.MessageLevel.Warning,
+                )
+        if not found:
+            return ""
+        return self.tr("Tag ignored: {0}").format(
+            " ; ".join(f"{key} ({reason})" for key, reason in dict.fromkeys(found))
+        )
+
+    def _tag_reason(self, problem) -> str:
+        """Why a calibration tag was left aside, in words."""
+        return {
+            calibration_tags.TOO_LONG: self.tr("longer than 2048 characters"),
+            calibration_tags.UNREADABLE: self.tr("unreadable"),
+            calibration_tags.UNKNOWN_VERSION: self.tr("unknown version {0}"),
+            calibration_tags.MISSING: self.tr("'{0}' is missing"),
+            calibration_tags.OUT_OF_RANGE: self.tr("'{0}' is out of range"),
+            calibration_tags.CONFLICT: self.tr("several different values"),
+        }[problem.reason].format(problem.detail)
+
     def show_position_accuracy(self) -> None:
         """Say how well the shot on screen is positioned."""
         picture = self.current_picture
@@ -969,7 +1064,11 @@ class DigitizingController(QObject):
         else:
             text = self.tr("± {0:.1f} m, published with the picture").format(value)
         fixed = self.fix.describe(picture)
-        self.panel.set_position_status(". ".join(part for part in (text, fixed) if part))
+        self.panel.set_position_status(
+            ". ".join(
+                part for part in (text, fixed, self.ignored_tags(picture)) if part
+            )
+        )
         offered = (
             picture is not None
             and bool(campaign_code(context_from_picture(picture)))
@@ -2003,6 +2102,7 @@ class DigitizingController(QObject):
             picture_id=picture.get_id(),
             origin=where,
             shift=shift,
+            tag_shift=position_fix.tag_shift(picture),
             azimuth=azimuth,
             elevation=elevation,
             picture_date=self.picture_date(picture),

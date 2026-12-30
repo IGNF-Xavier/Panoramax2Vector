@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 
 from qgis.core import QgsPointXY
 
+from panoramax2vector.logic import position_fix
 from panoramax2vector.logic.lens import from_tag
 from panoramax2vector.logic.photogrammetry import (
     MIN_INTERSECTION_ANGLE_DEG,
@@ -295,6 +296,7 @@ def detections(
             tilt_known=picture.has_tilt(),
             position_accuracy=picture.position_accuracy,
             shift=shift,
+            tag_shift=position_fix.tag_shift(picture),
             time=time,
             rtk=picture.rtk_fix,
         )
