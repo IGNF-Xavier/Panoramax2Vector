@@ -21,7 +21,8 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from panoramax2vector.gui.style import SECONDARY, dress
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.style import localised
 from panoramax2vector.logic import route
 
 #: state of a picture -> colour of the route, on the map and in the legend
@@ -37,20 +38,14 @@ ROWS = 5
 
 
 def _heading(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setStyleSheet("font-weight: bold; margin-top: 6px;")
-    label.setWordWrap(True)
-    return label
-
-
-def _wrapped(text: str = "") -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
+    label = ui.Label(text)
+    ui.heading(label)
     return label
 
 
 def _list() -> QListWidget:
     found = QListWidget()
+    found.setFont(ui.font(extra=ui.TEXT))
     found.setWordWrap(True)
     found.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     found.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -79,14 +74,17 @@ class RoutePanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         layout.addWidget(_heading(self.tr("Route of this sequence")))
-        self.lbl_route = _wrapped()
+        self.lbl_route = ui.Label()
         layout.addWidget(self.lbl_route)
         self.btn_retry = QPushButton(self.tr("Try again"))
+        ui.secondary(self.btn_retry, "refresh")
         self.btn_retry.clicked.connect(lambda _=False: self.retryRequested.emit())
         layout.addWidget(self.btn_retry)
-        self.lbl_legend = _wrapped(
+        self.lbl_legend = ui.Label(
             " &nbsp; ".join(
-                f"<span style='color:{COLOURS[state]}; font-weight:bold'>■</span> {name}"
+                f"<span style='color:{COLOURS[state]}; font-weight:bold'>■</span>"
+                + "&nbsp;"
+                + name.replace(" ", "&nbsp;")  # a square never leaves its name
                 for state, name in (
                     (route.FRAMED, self.tr("between two landmarks")),
                     (route.EXTENDED, self.tr("from one side only")),
@@ -104,9 +102,9 @@ class RoutePanel(QWidget):
         self.list_marks.currentItemChanged.connect(lambda *_: self._arrange())
         box.addWidget(self.list_marks)
         row = QHBoxLayout()
-        self.btn_repoint = QPushButton(self.tr("Point again"))
-        self.btn_toggle = QPushButton()
-        self.btn_delete = QPushButton(self.tr("Delete"))
+        self.btn_repoint = ui.tile(self.tr("Point again"), "pin", "secondary")
+        self.btn_toggle = ui.tile(self.tr("Disable"), "cross", "secondary")
+        self.btn_delete = ui.tile(self.tr("Delete"), "trash", "danger")
         for button, signal in (
             (self.btn_repoint, self.repointRequested),
             (self.btn_toggle, self.toggleRequested),
@@ -128,7 +126,7 @@ class RoutePanel(QWidget):
         self.list_milestones.currentItemChanged.connect(lambda *_: self._arrange())
         box.addWidget(self.list_milestones)
         self.btn_go = QPushButton()
-        dress(self.btn_go, SECONDARY, "mActionZoomToSelected")
+        ui.main(self.btn_go, "target")
         self.btn_go.clicked.connect(lambda _=False: self._go())
         box.addWidget(self.btn_go)
         layout.addWidget(self.milestones_box)
@@ -137,10 +135,11 @@ class RoutePanel(QWidget):
         box = QVBoxLayout(self.objects_box)
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(_heading(self.tr("Objects already captured")))
-        self.lbl_objects = _wrapped()
+        self.lbl_objects = ui.Label()
         box.addWidget(self.lbl_objects)
         self.btn_preview = QPushButton(self.tr("Preview the recompute"))
         self.btn_preview.setCheckable(True)
+        ui.secondary(self.btn_preview, "eye")
         self.btn_preview.toggled.connect(self.previewToggled)
         box.addWidget(self.btn_preview)
         layout.addWidget(self.objects_box)
@@ -154,7 +153,7 @@ class RoutePanel(QWidget):
     # -- what the flow writes ----------------------------------------------
 
     def show_route(self, text: str, failed: bool = False) -> None:
-        self.lbl_route.setText(text)
+        self.lbl_route.setText(localised(text))
         self.btn_retry.setVisible(failed)
 
     def show_marks(self, rows: list) -> None:
@@ -164,7 +163,7 @@ class RoutePanel(QWidget):
         self.list_marks.clear()
         self._active = {}
         for name, text, suspect, active in rows:
-            item = QListWidgetItem(text)
+            item = QListWidgetItem(localised(text))
             item.setData(Qt.ItemDataRole.UserRole, name)
             if suspect:
                 item.setForeground(QColor(SUSPECT_COLOUR))
@@ -187,7 +186,7 @@ class RoutePanel(QWidget):
         self.list_milestones.blockSignals(True)
         self.list_milestones.clear()
         for number, text in rows:
-            item = QListWidgetItem(text)
+            item = QListWidgetItem(localised(text))
             item.setData(Qt.ItemDataRole.UserRole, number)
             self.list_milestones.addItem(item)
             if number == chosen:
@@ -200,7 +199,7 @@ class RoutePanel(QWidget):
         self._arrange()
 
     def show_objects(self, text: str, preview: bool) -> None:
-        self.lbl_objects.setText(text)
+        self.lbl_objects.setText(localised(text))
         self.btn_preview.setVisible(preview)
         if not preview:
             self.btn_preview.setChecked(False)

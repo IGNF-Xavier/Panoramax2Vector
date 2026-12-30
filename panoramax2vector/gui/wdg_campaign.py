@@ -14,6 +14,7 @@ from qgis.PyQt.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -26,7 +27,9 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from panoramax2vector.gui.style import PRIMARY, SECONDARY, Message, dress
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
+from panoramax2vector.gui.style import Message
 from panoramax2vector.logic.lens_entry import fields_of
 from panoramax2vector.logic.lens_math import PROJECTIONS
 from panoramax2vector.logic.tilt import MAX_TILT_DEG
@@ -38,33 +41,38 @@ PARTS = (KNOWN, CAMERA, FIX)
 ITEMS = ("lens", "tilt", "height", "position")
 #: fields of stretched pictures offered, "" for pictures which are not
 STRETCHES = ("", "superview", "hyperview")
-#: level of a line -> colour of its badge
-COLOURS = {"ok": "#1c6b3c", "warn": "#9a4d00", "missing": "#a3261d"}
+#: level of a line -> (background, ink, edge) of its step box: done in green,
+#: to be checked in blue, still to come in white
+STEPS = {
+    "ok": (ui.GREEN, ui.WHITE, ui.GREEN),
+    "warn": (ui.BLUE, ui.WHITE, ui.BLUE),
+    "missing": (ui.WHITE, ui.NIGHT, ui.GREY),
+}
 
 
 def _heading(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setStyleSheet("font-weight: bold; margin-top: 6px;")
-    label.setWordWrap(True)
-    return label
-
-
-def _wrapped(text: str = "") -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
+    label = ui.Label(text)
+    ui.heading(label)
     return label
 
 
 def _muted(text: str = "") -> QLabel:
-    label = _wrapped(text)
-    label.setStyleSheet("color: #55626d;")
+    label = ui.Label(text)
+    label.setStyleSheet("color: %s;" % ui.MUTED)
     return label
+
+
+def _button(text: str, look, name: str) -> QPushButton:
+    button = QPushButton(text)
+    look(button, name)
+    return button
 
 
 class CampaignPage(QWidget):
     """What is known of a campaign, and the camera of its pictures."""
 
     captureRequested = pyqtSignal()
+    keepRequested = pyqtSignal()
     fixRequested = pyqtSignal()
     fixStartRequested = pyqtSignal()
     partChanged = pyqtSignal(str)  # see PARTS
@@ -79,8 +87,8 @@ class CampaignPage(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
-        self.lbl_campaign = _wrapped()
-        self.lbl_campaign.setStyleSheet("font-weight: bold;")
+        self.lbl_campaign = ui.Label()
+        ui.heading(self.lbl_campaign)
         layout.addWidget(self.lbl_campaign)
         self.lbl_none = _muted(
             self.tr("Open a picture to see what is known of its campaign.")
@@ -96,6 +104,7 @@ class CampaignPage(QWidget):
             lambda index: self.partChanged.emit(PARTS[index])
         )
         layout.addStretch(1)
+        ui.fit_tabs(self.parts)
         self.show_campaign("")
 
     # -- what is known -----------------------------------------------------
@@ -104,28 +113,47 @@ class CampaignPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 6, 0, 0)
+        layout.addWidget(HelpBox("known"))
         layout.addWidget(_heading(self.tr("What is known, and from where")))
+        card = QFrame()
+        card.setObjectName("card")
+        card.setStyleSheet(
+            "#card {background: white; border: 1px solid %s; border-radius: 6px;}"
+            % ui.HOVER
+        )
+        rows = QVBoxLayout(card)
+        rows.setSpacing(8)
+        layout.addWidget(card)
         titles = {
             "lens": self.tr("Lens"),
             "tilt": self.tr("Pitch and roll"),
             "height": self.tr("Camera height"),
             "position": self.tr("Shot position"),
         }
-        #: key -> (title and detail, badge)
+        #: key -> (title and detail, badge, title)
         self.lines: dict = {}
-        for key in ITEMS:
+        #: key -> (step box, its number)
+        self.step_boxes: dict = {}
+        for number, key in enumerate(ITEMS, start=1):
             row = QHBoxLayout()
-            text = _wrapped()
+            box = QLabel(str(number))
+            box.setFont(ui.font(bold=True, extra=0.0))
+            box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            side = box.fontMetrics().height() + 8
+            box.setFixedSize(side, side)
+            text = ui.Label()
             text.setTextFormat(Qt.TextFormat.RichText)
             badge = QPushButton()
-            badge.setFlat(True)
+            ui.secondary(badge)
             badge.setCursor(Qt.CursorShape.PointingHandCursor)
             badge.setToolTip(self.tr("Complete or change"))
             badge.clicked.connect(lambda _=False, key=key: self._complete(key))
+            row.addWidget(box, 0, Qt.AlignmentFlag.AlignTop)
             row.addWidget(text, 1)
             row.addWidget(badge)
-            layout.addLayout(row)
+            rows.addLayout(row)
             self.lines[key] = (text, badge, titles[key])
+            self.step_boxes[key] = (box, number)
         self.lbl_published = _muted(
             self.tr(
                 "Pictures published with their calibration by StreetCam2Panoramax "
@@ -133,20 +161,34 @@ class CampaignPage(QWidget):
             )
         )
         layout.addWidget(self.lbl_published)
-        self.btn_complete = QPushButton(self.tr("Complete the camera and height"))
-        dress(self.btn_complete, PRIMARY, "mActionMeasure")
+        tiles = QHBoxLayout()
+        self.btn_complete = ui.tile(self.tr("Camera and height"), "camera")
+        self.btn_complete.setToolTip(self.tr("Complete the camera and height"))
         self.btn_complete.clicked.connect(lambda _=False: self.show_part(CAMERA))
-        layout.addWidget(self.btn_complete)
+        tiles.addWidget(self.btn_complete)
+        self.btn_capture = ui.tile(self.tr("Start capturing"), "plus", "secondary")
+        self.btn_capture.clicked.connect(lambda _=False: self.captureRequested.emit())
+        tiles.addWidget(self.btn_capture)
+        layout.addLayout(tiles)
         #: the position status and its button, put here by the panel
         self.position_layout = QVBoxLayout()
         layout.addLayout(self.position_layout)
         layout.addWidget(_heading(self.tr("Kept with your data")))
         self.lbl_kept = _muted()
         layout.addWidget(self.lbl_kept)
-        self.btn_capture = QPushButton(self.tr("Start capturing"))
-        dress(self.btn_capture, SECONDARY, "symbologyAdd")
-        self.btn_capture.clicked.connect(lambda _=False: self.captureRequested.emit())
-        layout.addWidget(self.btn_capture)
+        self.btn_keep = _button(
+            self.tr("Keep them with this layer"), ui.secondary, "plus"
+        )
+        self.btn_keep.setToolTip(
+            self.tr(
+                "Adds to the layer the field 'campagne' and those of a capture, and "
+                "to its GeoPackage the table of campaigns. Data already in the layer "
+                "keeps an empty field."
+            )
+        )
+        self.btn_keep.setVisible(False)
+        self.btn_keep.clicked.connect(lambda _=False: self.keepRequested.emit())
+        layout.addWidget(self.btn_keep)
         layout.addStretch(1)
         return page
 
@@ -162,6 +204,7 @@ class CampaignPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 6, 0, 0)
+        layout.addWidget(HelpBox("fix"))
         #: shown while the steps are not running
         self.fix_idle = QWidget()
         idle = QVBoxLayout(self.fix_idle)
@@ -174,8 +217,7 @@ class CampaignPage(QWidget):
                 )
             )
         )
-        button = QPushButton(self.tr("Set landmarks"))
-        dress(button, PRIMARY, "mIconGps")
+        button = _button(self.tr("Set landmarks"), ui.main, "target")
         button.clicked.connect(lambda _=False: self.fixStartRequested.emit())
         idle.addWidget(button)
         layout.addWidget(self.fix_idle)
@@ -191,6 +233,7 @@ class CampaignPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 6, 0, 0)
+        layout.addWidget(HelpBox("camera"))
         layout.addWidget(_heading(self.tr("Lens")))
         self.stretch_row = QWidget()
         row = QHBoxLayout(self.stretch_row)
@@ -202,6 +245,7 @@ class CampaignPage(QWidget):
         ):  # fmt: skip
             button = QPushButton(name)
             button.setCheckable(True)
+            ui.secondary(button)
             button.clicked.connect(
                 lambda _=False, field=field: self.stretchPicked.emit(field)
             )
@@ -212,6 +256,7 @@ class CampaignPage(QWidget):
         layout.addWidget(self.lbl_stretch)
         #: the lens list, put here by the panel
         self.lens_form = QFormLayout()
+        self.lens_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         layout.addLayout(self.lens_form)
         layout.addWidget(self._entry_box())
 
@@ -247,13 +292,15 @@ class CampaignPage(QWidget):
                 "click the bottom then the top of each."
             )
         )
-        dress(self.btn_measure, SECONDARY, "mActionMeasureAngle")
+        ui.secondary(self.btn_measure, "ruler")
         self.btn_measure.toggled.connect(self.measureToggled)
         tilt.addWidget(self.btn_measure)
         self.lbl_measure = Message("info")
         self.lbl_measure.setVisible(False)
         tilt.addWidget(self.lbl_measure)
-        self.btn_reset_tilt = QPushButton(self.tr("Back to the picture's values"))
+        self.btn_reset_tilt = _button(
+            self.tr("Back to the picture's values"), ui.secondary, "undo"
+        )
         self.btn_reset_tilt.clicked.connect(lambda _=False: self.tiltReset.emit())
         self.btn_reset_tilt.setVisible(False)
         tilt.addWidget(self.btn_reset_tilt)
@@ -262,6 +309,7 @@ class CampaignPage(QWidget):
         layout.addWidget(_heading(self.tr("Camera height")))
         #: the height and its calibration, put here by the panel
         self.height_form = QFormLayout()
+        self.height_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         layout.addLayout(self.height_form)
         layout.addStretch(1)
         return page
@@ -305,7 +353,9 @@ class CampaignPage(QWidget):
         ):
             label, field = QLabel(labels.get(name, name)), QLineEdit()
             self.values[name] = (label, field)
-        self.btn_known = QPushButton(self.tr("Start from a known model"))
+        self.btn_known = _button(
+            self.tr("Start from a known model"), ui.secondary, "list"
+        )
         self.menu_known = QMenu(self.btn_known)
         self.menu_known.aboutToShow.connect(
             lambda: self.knownMenuRequested.emit(self.menu_known)
@@ -313,7 +363,7 @@ class CampaignPage(QWidget):
         self.btn_known.setMenu(self.menu_known)
         layout.addWidget(self.btn_known)
         self.btn_use_typed = QPushButton(self.tr("Use these values"))
-        dress(self.btn_use_typed, SECONDARY, "mIconSuccess")
+        ui.main(self.btn_use_typed, "check")
         self.btn_use_typed.clicked.connect(lambda _=False: self.lensTyped.emit())
         layout.addWidget(self.btn_use_typed)
         self.lbl_entry_error = Message("error")
@@ -367,13 +417,18 @@ class CampaignPage(QWidget):
     ) -> None:
         """One line of what is known."""
         text, button, title = self.lines[key]
-        text.setText(f"<b>{title}</b><br><span style='color:#55626d'>{detail}</span>")
+        text.setText(
+            f"<b style='color:{ui.NIGHT}'>{title}</b><br>"
+            f"<span style='color:{ui.MUTED}'>{detail}</span>"
+        )
         text.setToolTip(tooltip)
-        button.setText(badge)
-        colour = COLOURS[level]
-        button.setStyleSheet(
-            f"QPushButton {{color: {colour}; border: 1px solid {colour};"
-            " border-radius: 9px; padding: 1px 8px; font-weight: bold;}"
+        button.setText(badge + " →")
+        box, number = self.step_boxes[key]
+        back, ink, edge = STEPS[level]
+        box.setText("✓" if level == "ok" else str(number))
+        box.setStyleSheet(
+            f"background: {back}; color: {ink}; border: 1px solid {edge}; "
+            "border-radius: 4px;"
         )
 
     def set_tilt(self, pitch: float, roll: float) -> None:

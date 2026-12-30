@@ -14,10 +14,11 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.gui.model_dots import dot_icon
 
 MUTED_STYLE = "QLabel {color: #757575;}"
-TITLE_STYLE = "font-weight: bold;"
 
 
 @dataclass(frozen=True)
@@ -50,35 +51,28 @@ class SurveyPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         title = QLabel(self.tr("What I survey"))
-        title.setStyleSheet("font-weight: bold; font-size: 14px;")
+        ui.heading(title)
         layout.addWidget(title)
-        self.lbl_intro = QLabel(
-            self.tr(
-                "Tick what you want to capture, then click on a street of the map, "
-                "aim at an object and say what it is."
-            )
-        )
-        self.lbl_intro.setWordWrap(True)
-        layout.addWidget(self.lbl_intro)
+        layout.addWidget(HelpBox("survey"))
 
         self.lbl_others = QLabel(self.tr("Layers of the project"))
-        self.lbl_others.setStyleSheet(TITLE_STYLE)
+        ui.heading(self.lbl_others)
         layout.addWidget(self.lbl_others)
         self.others_layout = QVBoxLayout()
         layout.addLayout(self.others_layout)
 
         heading = QLabel(self.tr("Models"))
-        heading.setStyleSheet(TITLE_STYLE)
+        ui.heading(heading)
         layout.addWidget(heading)
         self.models_layout = QVBoxLayout()
         layout.addLayout(self.models_layout)
-        self.lbl_priority = QLabel(
+        self.lbl_priority = ui.Label(
             self.tr("An object known to two models is filed in the upper one.")
         )
         self.lbl_priority.setStyleSheet(MUTED_STYLE)
-        self.lbl_priority.setWordWrap(True)
         layout.addWidget(self.lbl_priority)
         self.btn_models = QPushButton(self.tr("Import or edit models..."))
+        ui.secondary(self.btn_models, "list")
         self.btn_models.setFlat(True)
         self.btn_models.clicked.connect(lambda _=False: self.modelsRequested.emit())
         row = QHBoxLayout()
@@ -99,32 +93,32 @@ class SurveyPage(QWidget):
         self.chk_ortho.setVisible(False)
         layout.addWidget(self.chk_ortho)
 
-        self.lbl_file = QLabel()
-        self.lbl_file.setWordWrap(True)
+        self.lbl_file = ui.Label()
         layout.addWidget(self.lbl_file)
-        row = QHBoxLayout()
+        row = QVBoxLayout()  # side by side they would widen a narrow panel
         self.btn_file = QPushButton(self.tr("Change the file..."))
+        ui.secondary(self.btn_file, "edit")
         self.btn_file.setFlat(True)
         self.btn_file.clicked.connect(lambda _=False: self.fileRequested.emit())
         self.btn_open = QPushButton(self.tr("Open existing layers..."))
+        ui.secondary(self.btn_open, "import")
         self.btn_open.setFlat(True)
         self.btn_open.clicked.connect(lambda _=False: self.openRequested.emit())
         row.addWidget(self.btn_file)
         row.addWidget(self.btn_open)
-        row.addStretch(1)
         layout.addLayout(row)
 
-        self.lbl_error = QLabel()
-        self.lbl_error.setWordWrap(True)
+        self.lbl_error = ui.Label()
         self.lbl_error.setStyleSheet("QLabel {color: #b71c1c;}")
         self.lbl_error.setVisible(False)
         layout.addWidget(self.lbl_error)
         row = QHBoxLayout()
         self.btn_start = QPushButton(self.tr("Start"))
-        self.btn_start.setStyleSheet(primary_style)
+        ui.main(self.btn_start, "check")
         self.btn_start.setMinimumHeight(30)
         self.btn_start.clicked.connect(lambda _=False: self._start())
         self.btn_cancel = QPushButton(self.tr("Cancel"))
+        ui.secondary(self.btn_cancel, "cross")
         self.btn_cancel.clicked.connect(lambda _=False: self.cancelled.emit())
         row.addWidget(self.btn_start, 2)
         row.addWidget(self.btn_cancel, 1)
@@ -152,7 +146,6 @@ class SurveyPage(QWidget):
         self._models = list(models)
         self._ticked = set(ticked)
         self._others = {layer_id: bool(on) for layer_id, _name, on in others}
-        self.lbl_intro.setVisible(first_time)
         self.lbl_others.setVisible(bool(others))
         self._clear(self.others_layout)
         self.other_boxes = {}
@@ -188,10 +181,11 @@ class SurveyPage(QWidget):
             box.toggled.connect(lambda on, key=model.key: self._toggle(key, on))
             self.model_boxes[model.key] = box
             row.addWidget(box)
-            state = QLabel(model.state)
+            state = ui.Label(model.state)
             state.setStyleSheet(MUTED_STYLE)
             row.addWidget(state, 1)
             up = QPushButton("\u25b2")
+            ui.secondary(up)
             up.setFlat(True)
             up.setFixedWidth(28)
             up.setToolTip(self.tr("Higher priority"))

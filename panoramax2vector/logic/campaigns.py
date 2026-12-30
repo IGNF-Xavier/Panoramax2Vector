@@ -6,7 +6,8 @@ That is the unit a camera height or a heading correction holds for. Each object
 captured records the campaign of its picture, and the GeoPackage keeps one row
 per campaign with what was known about it, the camera height included. A second
 table keeps, for each picture aimed at, the tilt and the position fix applied to
-it.
+it. The captured data are joined to the row of their campaign, so that each
+carries what was known of it.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from qgis.core import (
     QgsProviderRegistry,
     QgsVectorFileWriter,
     QgsVectorLayer,
+    QgsVectorLayerJoinInfo,
     QgsWkbTypes,
 )
 
@@ -83,6 +85,24 @@ SHOT_COLUMNS = (
     ("mise_a_jour", STRING),
 )
 
+#: Columns of its campaign each captured feature is given, under this prefix.
+LINK_PREFIX = "campagne_"
+LINKED = (
+    "date_prise_de_vue",
+    "auteur",
+    "appareil",
+    "instance",
+    "licence",
+    "objectif",
+    "hauteur_camera_m",
+    "hauteur_origine",
+    "hauteur_reference",
+    "recalage_mesures",
+    "recalage_reference",
+    "decalage_est_m",
+    "decalage_nord_m",
+)
+
 #: How a height is described in the table.
 CALIBRATED, ENTERED = "étalonnée", "saisie"
 ORIGINS = {
@@ -129,6 +149,32 @@ def has_table(path: str | Path, name: str = TABLE) -> bool:
     return Path(path).exists() and any(
         item.name() == name for item in metadata.querySublayers(str(path))
     )
+
+
+def link_campaigns(layer: QgsVectorLayer, table: QgsVectorLayer) -> bool:
+    """Join the data captured to the table of campaigns, on 'campagne'.
+
+    Nothing is copied: the columns are read from the table, and leave with the
+    data when the layer is exported. The project keeps the join.
+
+    :param layer: layer with a 'campagne' field
+    :param table: table of campaigns of its GeoPackage, loaded in the project
+    :return: whether a join was added
+    """
+    if layer.fields().lookupField("campagne") < 0:
+        return False
+    if any(join.joinLayerId() == table.id() for join in layer.vectorJoins()):
+        return False
+    join = QgsVectorLayerJoinInfo()
+    join.setJoinLayer(table)
+    join.setJoinFieldName("campagne")
+    join.setTargetFieldName("campagne")
+    join.setJoinFieldNamesSubset(
+        [name for name in LINKED if table.fields().lookupField(name) >= 0]
+    )
+    join.setPrefix(LINK_PREFIX)
+    join.setUsingMemoryCache(False)  # the table changes as the campaign is filled
+    return layer.addJoin(join)
 
 
 def _find(table: QgsVectorLayer, code: str):

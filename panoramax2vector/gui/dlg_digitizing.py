@@ -37,6 +37,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.__about__ import __uri_homepage__
 from panoramax2vector.gui.model_dots import dot_icon
 from panoramax2vector.gui.style import (
     PRIMARY,
@@ -44,12 +45,13 @@ from panoramax2vector.gui.style import (
     SECONDARY,
     Message,
     dress,
-    icon,
     mode_look,
     localised,
 )
 from panoramax2vector.gui.wdg_actions import ActionBar
-from panoramax2vector.gui.wdg_campaign import FIX, KNOWN, CampaignPage
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
+from panoramax2vector.gui.wdg_campaign import FIX, KNOWN, PARTS, CampaignPage
 from panoramax2vector.gui.wdg_kinds import KindChooser
 from panoramax2vector.gui.wdg_models import ModelsPage
 from panoramax2vector.gui.wdg_objects import ObjectsPage
@@ -65,6 +67,19 @@ WGS84 = "EPSG:4326"
 
 #: The tabs of the panel, in order.
 TABS = ("capture", "campaign", "survey", "models", "settings")
+#: screen -> its page in the guide
+GUIDE = {
+    "capture": "deux-visees.html",
+    "annotations": "annotations.html",
+    "form": "fiche.html",
+    "height": "camera.html",
+    "known": "parcourir.html",
+    "camera": "camera.html",
+    "fix": "recalage.html",
+    "survey": "modeles.html",
+    "models": "modeles.html",
+    "settings": "installation.html",
+}
 
 BANNER_STYLE_INFO = (
     "QLabel {background-color: #f5f6f8; color: #37404a; border-left: 3px solid "
@@ -78,27 +93,6 @@ BANNER_STYLE_WARNING = (
     "QLabel {background-color: #fff4e5; color: #7a3d00; border-left: 3px solid "
     "#f08c00; border-radius: 3px; padding: 6px;}"
 )
-
-
-class Paragraph(QLabel):
-    """A wrapped text kept whole: a scrolling page does not ask for its height."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWordWrap(True)
-
-    def setText(self, text: str) -> None:  # noqa: N802 - Qt name
-        super().setText(text)
-        self._fit()
-
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt name
-        super().resizeEvent(event)
-        self._fit()
-
-    def _fit(self) -> None:
-        # a minimum already set would be given back as the height wanted
-        self.setMinimumHeight(0)
-        self.setMinimumHeight(max(self.heightForWidth(self.width()), 0))
 
 
 class DlgDigitizing(QWidget):
@@ -196,7 +190,6 @@ class DlgDigitizing(QWidget):
         layout = QVBoxLayout(self.capture_box)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
-
         # -- what is being done: surveying anything, or checking annotations
         modes = QHBoxLayout()
         modes.setSpacing(4)
@@ -218,12 +211,15 @@ class DlgDigitizing(QWidget):
             modes.addWidget(button, 1)
         self.btn_mode_new.setChecked(True)
         layout.addLayout(modes)
+        self.help_capture = HelpBox("capture")
+        layout.addWidget(self.help_capture)
 
         # -- what the object aimed at is, chosen among everything
         self.chooser = KindChooser()
         self.chooser.setVisible(False)
         layout.addWidget(self.chooser)
         self.btn_rechoose = QPushButton()
+        ui.secondary(self.btn_rechoose, "refresh")
         self.btn_rechoose.setVisible(False)
         self.btn_rechoose.clicked.connect(lambda _=False: self.rechooseRequested.emit())
         layout.addWidget(self.btn_rechoose)
@@ -255,7 +251,7 @@ class DlgDigitizing(QWidget):
         answers.addWidget(self.btn_campaign_calibrate)
         dress(self.btn_campaign_calibrate, PRIMARY, "mActionMeasure")
         dress(self.btn_campaign_fix, SECONDARY, "mIconGps")
-        dress(self.btn_campaign_later, QUIET)
+        dress(self.btn_campaign_later, SECONDARY)
         question.addLayout(answers)
         self.campaign_box.setVisible(False)
         band.addWidget(self.campaign_box)
@@ -269,22 +265,23 @@ class DlgDigitizing(QWidget):
         )
         self.lens_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         question = QVBoxLayout(self.lens_box)
-        self.lbl_lens_question = QLabel()
-        self.lbl_lens_question.setWordWrap(True)
+        self.lbl_lens_question = ui.Label()
         self.lbl_lens_question.setStyleSheet("QLabel {color: #6d3200;}")
         question.addWidget(self.lbl_lens_question)
         answers = QHBoxLayout()
         self._proposed_lens = ""
         self.btn_lens_use = QPushButton(self.tr("Use this model"))
+        ui.main(self.btn_lens_use, "check")
         self.btn_lens_use.clicked.connect(
             lambda _=False: self.lensConfirmed.emit(self._proposed_lens)
         )
         self.btn_lens_import = QPushButton(self.tr("Import..."))
-        self.btn_lens_import.setIcon(icon("mActionSharingImport"))
+        ui.secondary(self.btn_lens_import, "import")
         self.btn_lens_import.clicked.connect(
             lambda _=False: self.lensImportRequested.emit()
         )
         self.btn_lens_none = QPushButton(self.tr("No correction"))
+        ui.secondary(self.btn_lens_none, "cross")
         self.btn_lens_none.clicked.connect(lambda _=False: self.lensConfirmed.emit(""))
         answers.addWidget(self.btn_lens_use, 1)
         answers.addWidget(self.btn_lens_import)
@@ -335,11 +332,11 @@ class DlgDigitizing(QWidget):
         self.survey_row = QWidget()
         survey = QHBoxLayout(self.survey_row)
         survey.setContentsMargins(0, 0, 0, 0)
-        self.lbl_survey = QLabel()
+        self.lbl_survey = ui.Label()
         self.lbl_survey.setTextFormat(Qt.TextFormat.RichText)
-        self.lbl_survey.setWordWrap(True)
         survey.addWidget(self.lbl_survey, 1)
         self.btn_change_survey = QPushButton(self.tr("Change..."))
+        ui.secondary(self.btn_change_survey, "edit")
         self.btn_change_survey.setFlat(True)
         self.btn_change_survey.clicked.connect(
             lambda _=False: self.surveyRequested.emit()
@@ -354,8 +351,7 @@ class DlgDigitizing(QWidget):
 
         form.addRow(self.tr("Target layer"), self.cbo_layer)
 
-        self.lbl_layer_info = QLabel()
-        self.lbl_layer_info.setWordWrap(True)
+        self.lbl_layer_info = ui.Label()
         form.addRow("", self.lbl_layer_info)
 
         layout.addLayout(form)
@@ -379,9 +375,8 @@ class DlgDigitizing(QWidget):
         self.context_box.setVisible(False)
         context = QVBoxLayout(self.context_box)
         context.setContentsMargins(0, 0, 0, 0)
-        self.lbl_context = QLabel()
-        self.lbl_context.setWordWrap(True)
-        self.lbl_context.setStyleSheet("font-weight: bold;")
+        self.lbl_context = ui.Label()
+        ui.heading(self.lbl_context)
         context.addWidget(self.lbl_context)
         self.btn_known = QPushButton()
         self.btn_known.setFlat(True)
@@ -412,7 +407,7 @@ class DlgDigitizing(QWidget):
             )
         )
         self.btn_calibrate = QPushButton(self.tr("Calibrate..."))
-        self.btn_calibrate.setIcon(icon("mActionMeasure"))
+        ui.secondary(self.btn_calibrate, "ruler")
         self.btn_calibrate.setToolTip(
             self.tr(
                 "Deduce the camera height from the width of crossing stripes, "
@@ -422,8 +417,7 @@ class DlgDigitizing(QWidget):
         height_row.addWidget(self.spin_camera_height, 1)
         height_row.addWidget(self.btn_calibrate)
         form.addRow(self.tr("Camera height"), height_row)
-        self.lbl_height = QLabel()
-        self.lbl_height.setWordWrap(True)
+        self.lbl_height = ui.Label()
         form.addRow("", self.lbl_height)
         self.btn_use_height = QPushButton(self.tr("Take it from the last vertex"))
         self.btn_use_height.setToolTip(
@@ -432,10 +426,12 @@ class DlgDigitizing(QWidget):
                 "aims. Only if both aims were on the object foot."
             )
         )
+        ui.secondary(self.btn_use_height, "check")
         self.btn_use_height.setVisible(False)
         form.addRow("", self.btn_use_height)
 
         self.btn_restore_height = QPushButton()
+        ui.secondary(self.btn_restore_height, "undo")
         self.btn_restore_height.setVisible(False)
         self.btn_restore_height.clicked.connect(self.restoreHeightRequested)
         form.addRow("", self.btn_restore_height)
@@ -460,6 +456,7 @@ class DlgDigitizing(QWidget):
         self.cbo_lens.activated.connect(self._on_lens_activated)
         lens_row.addWidget(self.cbo_lens, 1)
         self.btn_import_lens = QPushButton(self.tr("Import..."))
+        ui.secondary(self.btn_import_lens, "import")
         self.btn_import_lens.setToolTip(
             self.tr("Add the lens model of your camera, a JSON file.")
         )
@@ -467,16 +464,14 @@ class DlgDigitizing(QWidget):
         lens_row.addWidget(self.btn_import_lens)
         self.lbl_lens = QLabel(self.tr("Lens"))
         form.addRow(self.lbl_lens, self.lens_row)
-        self.lbl_lens_aside = QLabel()
-        self.lbl_lens_aside.setWordWrap(True)
+        self.lbl_lens_aside = ui.Label()
         form.addRow("", self.lbl_lens_aside)
         self.set_lenses(None)
 
-        self.lbl_position = QLabel()
-        self.lbl_position.setWordWrap(True)
+        self.lbl_position = ui.Label()
         self.campaign.position_layout.addWidget(self.lbl_position)
         self.btn_fix = QPushButton(self.tr("Fix the position (optional)..."))
-        self.btn_fix.setIcon(icon("mIconGps"))
+        ui.secondary(self.btn_fix, "target")
         self.btn_fix.setToolTip(
             self.tr(
                 "Aim at a mark of the ground and point where it really is on the "
@@ -493,6 +488,7 @@ class DlgDigitizing(QWidget):
         self.grp_options.setCollapsed(False)
         form = QFormLayout(self.grp_options)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
 
         self.chk_single = QCheckBox(self.tr("Single aim (object foot on the ground)"))
         self.chk_single.setToolTip(
@@ -633,8 +629,7 @@ class DlgDigitizing(QWidget):
         )
         form.addRow(self.tr("Heading correction"), self.spin_heading)
 
-        self.lbl_calibration = QLabel()
-        self.lbl_calibration.setWordWrap(True)
+        self.lbl_calibration = ui.Label()
         form.addRow("", self.lbl_calibration)
 
         advanced_layout = form
@@ -700,6 +695,7 @@ class DlgDigitizing(QWidget):
         self.points.refineRequested.connect(self.pointRefineRequested)
         self.points.setVisible(False)
         self.btn_coordinates = QPushButton(self.tr("Coordinates and accuracy"))
+        ui.secondary(self.btn_coordinates, "pin")
         self.btn_coordinates.setCheckable(True)
         self.btn_coordinates.setFlat(True)
         self.btn_coordinates.toggled.connect(
@@ -818,13 +814,12 @@ class DlgDigitizing(QWidget):
         for button in self.found.reason_buttons:
             self.action_bar.add(button, "why")
 
-        self.lbl_keys = QLabel(
+        self.lbl_keys = ui.Label(
             self.tr(
                 "In a picture: wheel to zoom, \u2190 \u2192 to move along, Esc "
                 "cancels the aim, Enter finishes, Backspace deletes a vertex."
             )
         )
-        self.lbl_keys.setWordWrap(True)
         self.lbl_keys.setStyleSheet("QLabel {color: #757575;}")
         layout.addWidget(self.lbl_keys)
         layout.addStretch(1)
@@ -841,7 +836,7 @@ class DlgDigitizing(QWidget):
         form_layout = QVBoxLayout(self.form_box)
         form_layout.setContentsMargins(6, 6, 6, 6)
         self.lbl_form = QLabel()
-        self.lbl_form.setStyleSheet("QLabel {font-weight: bold;}")
+        ui.heading(self.lbl_form)
         form_layout.addWidget(self.lbl_form)
         self.lbl_form_error = Message("error")
         self.lbl_form_error.setVisible(False)
@@ -875,11 +870,11 @@ class DlgDigitizing(QWidget):
         dress(self.btn_check, SECONDARY, "cursors/mCrossHair")
         for button in (self.btn_uncheck, self.btn_top, self.btn_check):
             self.action_bar.add(button, "form")
-        self.lbl_aims = QLabel()
-        self.lbl_aims.setWordWrap(True)
+        self.lbl_aims = ui.Label()
         form_layout.addWidget(self.lbl_aims)
         self.form_holder = QVBoxLayout()
         form_layout.addLayout(self.form_holder, 1)
+        form_layout.insertWidget(0, HelpBox("form"))
         self._form = None
 
         # -- camera height calibration, in place of the controls while it runs
@@ -887,8 +882,8 @@ class DlgDigitizing(QWidget):
         self.calibration_box.setVisible(False)
         box = QVBoxLayout(self.calibration_box)
         box.setContentsMargins(6, 6, 6, 6)
-        self.lbl_steps = QLabel()
-        self.lbl_steps.setWordWrap(True)
+        box.addWidget(HelpBox("height"))
+        self.lbl_steps = ui.Label()
         self.lbl_steps.setStyleSheet(BANNER_STYLE_WARNING)
         self.lbl_steps.setVisible(False)  # said under the pictures
         box.addWidget(self.lbl_steps)
@@ -919,11 +914,11 @@ class DlgDigitizing(QWidget):
         self.spin_object_height.setSuffix(" m")
         object_row.addWidget(self.spin_object_height, 1)
         self.btn_add_object = QPushButton(self.tr("Add the measure"))
+        ui.main(self.btn_add_object, "plus")
         object_row.addWidget(self.btn_add_object)
         self.object_box.setVisible(False)
         box.addWidget(self.object_box)
-        self.lbl_advice = QLabel()
-        self.lbl_advice.setWordWrap(True)
+        self.lbl_advice = ui.Label()
         self.lbl_advice.setStyleSheet("QLabel {color: #757575;}")
         box.addWidget(self.lbl_advice)
         self._show_reference()
@@ -932,13 +927,13 @@ class DlgDigitizing(QWidget):
             lambda _: self.referenceChanged.emit()
         )
         self.btn_add_object.clicked.connect(self.objectMeasureRequested)
-        self.lbl_measures = QLabel()
-        self.lbl_measures.setWordWrap(True)
+        self.lbl_measures = ui.Label()
         box.addWidget(self.lbl_measures)
         row = QHBoxLayout()
         self.btn_apply_height = QPushButton(self.tr("Use this height"))
         dress(self.btn_apply_height, PRIMARY, "mIconSuccess")
         self.btn_stop_calibration = QPushButton(self.tr("Cancel"))
+        ui.secondary(self.btn_stop_calibration, "cross")
         row.addWidget(self.btn_apply_height, 2)
         row.addWidget(self.btn_stop_calibration, 1)
         box.addLayout(row)
@@ -949,13 +944,11 @@ class DlgDigitizing(QWidget):
         self.fix_box = QWidget()
         self.fix_box.setVisible(False)
         box = QVBoxLayout(self.fix_box)
-        box.setContentsMargins(6, 6, 6, 6)
-        title = QLabel(self.tr("Fix the position of this campaign"))
-        title.setStyleSheet("font-weight: bold; font-size: 14px;")
-        title.setWordWrap(True)
+        box.setContentsMargins(0, 6, 0, 0)  # the page has its own at the sides
+        title = ui.Label(self.tr("Fix the position of this campaign"))
+        ui.heading(title)
         box.addWidget(title)
-        self.lbl_fix_step = QLabel()
-        self.lbl_fix_step.setWordWrap(True)
+        self.lbl_fix_step = ui.Label()
         self.lbl_fix_step.setStyleSheet(BANNER_STYLE_INFO)
         box.addWidget(self.lbl_fix_step)
         row = QHBoxLayout()
@@ -975,25 +968,28 @@ class DlgDigitizing(QWidget):
         )
         row.addWidget(self.cbo_fix_reference, 1)
         box.addLayout(row)
-        self.lbl_fix_result = Paragraph()
+        self.lbl_fix_result = ui.Label()
         box.addWidget(self.lbl_fix_result)
         self.route = RoutePanel()
         box.addWidget(self.route)
         self.btn_fix_calibrate = QPushButton(self.tr("Calibrate the camera height"))
+        ui.secondary(self.btn_fix_calibrate, "ruler")
         self.btn_fix_calibrate.clicked.connect(
             lambda _=False: self.calibrateRequested.emit()
         )
         box.addWidget(self.btn_fix_calibrate)
         self.btn_fix_apply = QPushButton()
+        ui.main(self.btn_fix_apply, "check")
         self.btn_fix_apply.clicked.connect(
             lambda _=False: self.fixApplyRequested.emit()
         )
         box.addWidget(self.btn_fix_apply)
         row = QHBoxLayout()
         self.btn_fix_done = QPushButton(self.tr("Done"))
-        dress(self.btn_fix_done, PRIMARY, "mIconSuccess")
+        ui.secondary(self.btn_fix_done, "check")
         self.btn_fix_done.clicked.connect(lambda _=False: self.fixClosed.emit())
         self.btn_fix_remove = QPushButton(self.tr("Remove the fix"))
+        ui.danger(self.btn_fix_remove, "trash")
         self.btn_fix_remove.clicked.connect(
             lambda _=False: self.fixRemoveRequested.emit()
         )
@@ -1125,6 +1121,8 @@ class DlgDigitizing(QWidget):
                 else self.tr("Finish or cancel the object in progress first.")
             )
         self.found.setVisible(mode == "found")
+        # the other mode has its own, and so has the question of the kind
+        self.help_capture.setVisible(mode == "new" and self.chooser.isHidden())
         self.action_bar.set_mode(mode)
         self._arrange_layers()
         self.show_buttons()
@@ -1151,6 +1149,7 @@ class DlgDigitizing(QWidget):
         elif not self.chooser.isHidden():
             self.chooser.reset()
         self.chooser.setVisible(bool(count))
+        self.help_capture.setVisible(not count and self.mode == "new")
         # the list needs the room: the campaign comes back with the capture
         self.context_box.setVisible(not count and bool(self.lbl_context.text()))
         if count:
@@ -1229,6 +1228,20 @@ class DlgDigitizing(QWidget):
         self.tabs.setCurrentIndex(TABS.index(name))
         self.tabs.blockSignals(False)
         self.tabShown.emit()
+
+    def guide_page(self) -> str:
+        """Address of the page of the guide for the screen shown."""
+        screen = TABS[self.tabs.currentIndex()]
+        if screen == "campaign":
+            screen = PARTS[self.campaign.parts.currentIndex()]
+        elif screen == "capture":
+            if not self.calibration_box.isHidden():
+                screen = "height"
+            elif not self.form_box.isHidden():
+                screen = "form"
+            elif self.mode == "found":
+                screen = "annotations"
+        return __uri_homepage__ + GUIDE[screen]
 
     def go_to(self, name: str) -> None:
         """Follow a link to another tab, as if the user had picked it."""

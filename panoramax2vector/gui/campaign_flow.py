@@ -71,6 +71,7 @@ class CampaignFlow(QObject):
 
         page = self.page
         page.captureRequested.connect(lambda: controller.panel.go_to("capture"))
+        page.keepRequested.connect(self.keep)
         page.fixRequested.connect(controller.panel.fixRequested)
         page.fixStartRequested.connect(controller.panel.fixRequested)
         page.partChanged.connect(self._on_part)
@@ -634,17 +635,33 @@ class CampaignFlow(QObject):
     def _show_kept(self) -> None:
         layer = self.c.panel.target_layer()
         path = geopackage_of(layer)
-        if path is not None and layer.fields().lookupField("campagne") >= 0:
+        linked = path is not None and layer.fields().lookupField("campagne") >= 0
+        if linked:
             text = self.tr(
-                "These values are kept in the campaign data, with your vector data "
-                "({0})."
+                "These campaign attributes go into the table 'campagnes_photos' of "
+                "{0}. The data captured find them by their field 'campagne'."
             ).format(path.name)
+        elif path is not None:
+            text = self.tr(
+                "These campaign attributes are kept on this computer only: the "
+                "layer '{0}' has no field 'campagne'."
+            ).format(layer.name())
         else:
             text = self.tr(
-                "These values are kept on this computer only: the objects are not "
-                "going to a GeoPackage made for campaigns."
+                "These campaign attributes are kept on this computer only. Choose in "
+                "the Capture tab a layer of a GeoPackage: they will go into one of "
+                "its tables."
             )
         self.page.lbl_kept.setText(text)
+        self.page.btn_keep.setVisible(path is not None and not linked)
+
+    def keep(self) -> None:
+        """Have the campaign of the picture go with the capture layer."""
+        picture = self.c.current_picture
+        if picture is None:
+            return
+        self.c.keep_with(self.c.panel.target_layer(), context_from_picture(picture))
+        self.refresh()
 
     def _show_tilt(self, picture) -> None:
         self.page.set_tilt(*self.tilt_of(picture))

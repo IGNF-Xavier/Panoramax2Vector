@@ -6,14 +6,12 @@ from __future__ import annotations
 
 from qgis.core import QgsApplication, QgsTask
 from qgis.PyQt.QtCore import QCoreApplication, Qt, pyqtSignal
-from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QDockWidget,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QPushButton,
     QTableWidget,
@@ -22,6 +20,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
 from panoramax2vector.model.instance import Instance
 from panoramax2vector.service.instance_registry import InstanceRegistry
 
@@ -51,14 +50,13 @@ class InstancesPane(QWidget):
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
 
-        intro = QLabel(
+        intro = ui.Label(
             self.tr(
                 "Panoramax is a federation of independent servers. Pick the "
                 "meta catalogue to search across all of them, or a specific "
                 "instance to work only with its pictures."
             )
         )
-        intro.setWordWrap(True)
         layout.addWidget(intro)
 
         search_row = QHBoxLayout()
@@ -70,9 +68,7 @@ class InstancesPane(QWidget):
         search_row.addWidget(self.lne_filter)
 
         self.btn_refresh = QPushButton(self.tr("Refresh"))
-        self.btn_refresh.setIcon(
-            QIcon(QgsApplication.iconPath("mActionRefresh.svg"))
-        )
+        ui.secondary(self.btn_refresh, "refresh")
         self.btn_refresh.setToolTip(
             self.tr("Download the current list from the Panoramax federation.")
         )
@@ -106,8 +102,7 @@ class InstancesPane(QWidget):
         )
         layout.addWidget(self.tbl_instances, 1)
 
-        self.lbl_status = QLabel()
-        self.lbl_status.setWordWrap(True)
+        self.lbl_status = ui.Label()
         layout.addWidget(self.lbl_status)
 
         # the address is typed here, in the dock itself
@@ -118,22 +113,22 @@ class InstancesPane(QWidget):
         )
         add_row.addWidget(self.lne_address, 1)
         self.btn_add = QPushButton(self.tr("Add"))
-        self.btn_add.setIcon(QIcon(QgsApplication.iconPath("mActionAdd.svg")))
+        ui.secondary(self.btn_add, "plus")
         self.btn_add.setToolTip(
             self.tr("Register a Panoramax server that is not federated.")
         )
         add_row.addWidget(self.btn_add)
         self.btn_remove = QPushButton(self.tr("Forget"))
-        self.btn_remove.setIcon(
-            QIcon(QgsApplication.iconPath("mActionRemove.svg"))
-        )
+        ui.danger(self.btn_remove, "trash")
         self.btn_remove.setEnabled(False)
         add_row.addWidget(self.btn_remove)
         layout.addLayout(add_row)
 
         row = QHBoxLayout()
         self.btn_use = QPushButton(self.tr("Use this instance"))
+        ui.main(self.btn_use, "check")
         self.btn_close = QPushButton(self.tr("Close"))
+        ui.secondary(self.btn_close, "cross")
         row.addWidget(self.btn_use, 2)
         row.addWidget(self.btn_close, 1)
         layout.addLayout(row)

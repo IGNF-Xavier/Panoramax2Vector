@@ -11,7 +11,6 @@ from qgis.PyQt.QtCore import QCoreApplication, QDir, Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QFileDialog,
     QGridLayout,
-    QLabel,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -20,6 +19,8 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.gui.wdg_model_editor import ModelEditor
 from panoramax2vector.logic.data_model import (
     BUNDLED_MODELS,
@@ -54,24 +55,23 @@ class ModelsPage(QWidget):
         self.stack.addWidget(page)
         outer = QVBoxLayout(page)
         outer.setContentsMargins(6, 6, 6, 6)
-        intro = QLabel(
-            self.tr(
-                "A model says which layers to create, with their fields and lists. "
-                "The bundled ones cannot be changed: duplicate one to adapt it."
-            )
-        )
-        intro.setWordWrap(True)
-        outer.addWidget(intro)
+        outer.addWidget(HelpBox("models"))
 
         self.lst = QListWidget()
         outer.addWidget(self.lst, 1)
         grid = QGridLayout()
         self.btn_create = QPushButton(self.tr("Survey with this model"))
+        ui.main(self.btn_create, "check")
         self.btn_copy = QPushButton(self.tr("Duplicate and edit..."))
+        ui.secondary(self.btn_copy, "plus")
         self.btn_edit = QPushButton(self.tr("Edit..."))
+        ui.secondary(self.btn_edit, "edit")
         self.btn_import = QPushButton(self.tr("Import a file..."))
+        ui.secondary(self.btn_import, "import")
         self.btn_export = QPushButton(self.tr("Export..."))
+        ui.secondary(self.btn_export, "export")
         self.btn_delete = QPushButton(self.tr("Delete"))
+        ui.danger(self.btn_delete, "trash")
         grid.addWidget(self.btn_create, 0, 0, 1, 2)
         for number, button in enumerate(
             (
@@ -84,8 +84,7 @@ class ModelsPage(QWidget):
         ):
             grid.addWidget(button, 1 + number // 2, number % 2)
         outer.addLayout(grid)
-        self.lbl_message = QLabel()
-        self.lbl_message.setWordWrap(True)
+        self.lbl_message = ui.Label()
         self.lbl_message.setStyleSheet("QLabel {color: #b71c1c;}")
         self.lbl_message.setVisible(False)
         outer.addWidget(self.lbl_message)

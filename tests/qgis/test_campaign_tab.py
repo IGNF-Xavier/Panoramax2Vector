@@ -8,9 +8,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from qgis.core import (
+    QgsCoordinateTransformContext,
+    QgsProject,
+    QgsVectorFileWriter,
+    QgsVectorLayer,
+)
+from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
+from qgis.PyQt.QtWidgets import QAbstractButton
+
 from panoramax2vector.logic import lens, measured_tilt
 from panoramax2vector.logic.aimed_pixel import AimedPixel
-from panoramax2vector.logic.campaigns import read_shots
+from panoramax2vector.logic.campaigns import read_campaign, read_shots
 from panoramax2vector.logic.detected import detections
 from panoramax2vector.logic.lens_choice import chosen_lens, lens_setting
 from panoramax2vector.logic.lens_entry import (
@@ -207,7 +216,8 @@ class TestCampaignTab(test_campaign_tables.TestPanel):
             self.click(shown, point)
 
     def badge(self, key: str) -> str:
-        return self.page.lines[key][1].text()
+        # the arrow says the line opens what completes it
+        return self.page.lines[key][1].text().removesuffix(" →")
 
     def test_what_is_missing_is_said(self) -> None:
         self.assertEqual(self.badge("tilt"), "unknown")
@@ -350,6 +360,9 @@ class TestCampaignLens(test_journey.TestJourney):
         self.controller.show_lens()
         self.flow.refresh()
 
+    def badge(self, key: str) -> str:
+        return self.page.lines[key][1].text().removesuffix(" →")
+
     def type_lens(self, size=(1920, 1080)) -> None:
         self.page.fill_lens(
             {
@@ -364,17 +377,17 @@ class TestCampaignLens(test_journey.TestJourney):
         self.page.btn_use_typed.click()
 
     def test_a_typed_lens_is_imported_and_used(self) -> None:
-        self.assertEqual(self.page.lines["lens"][1].text(), "unknown")
+        self.assertEqual(self.badge("lens"), "unknown")
         self.type_lens()
         used = self.controller.lens_of(self.flat)
         self.assertIsNotNone(used)
         self.assertEqual(used.focal[0], 0.55)
-        self.assertEqual(self.page.lines["lens"][1].text(), "local")
+        self.assertEqual(self.badge("lens"), "local")
 
     def test_a_stretched_picture_waits_for_its_warp(self) -> None:
         self.page.stretchPicked.emit("superview")
         self.assertIsNone(self.controller.lens_of(self.flat))
-        self.assertEqual(self.page.lines["lens"][1].text(), "unknown")
+        self.assertEqual(self.badge("lens"), "unknown")
         self.assertIn("warp.json", self.page.lbl_stretch.text())
         self.page.btn_measure.setChecked(True)
         self.assertFalse(self.flow.measuring)
@@ -393,3 +406,89 @@ class TestCampaignLens(test_journey.TestJourney):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@only_own
+class TestCampaignLink(test_campaign_tables.TestPanel):
+    """The attributes of a campaign go with the data captured."""
+
+    def joined(self, layer) -> dict:
+        feature = next(layer.getFeatures())
+        return {
+            field.name(): feature[field.name()]
+            for field in layer.fields()
+            if field.name().startswith("campagne")
+        }
+
+    def test_each_captured_feature_carries_its_campaign(self) -> None:
+        self.start(self.layer)
+        self.controller.handle_aim(70.0, -16.0, self.one)
+        self.controller.handle_aim(110.0, -16.0, self.two)
+        self.wait()
+        values = self.joined(self.layer)
+        self.assertEqual(values["campagne"], self.code)
+        record = read_campaign(self.path, self.code)
+        self.assertEqual(values["campagne_appareil"], record["appareil"])
+        self.assertEqual(values["campagne_hauteur_camera_m"], 1.35)
+        # one join, however many features are captured
+        self.controller.show_campaigns(self.path)
+        self.assertEqual(len(self.layer.vectorJoins()), 1)
+        photos = json.loads(next(self.layer.getFeatures())["photos_sources"])
+        self.assertEqual({one["campagne"] for one in photos}, {self.code})
+
+    def test_a_layer_of_the_user_is_given_the_campaign_on_request(self) -> None:
+        options = QgsVectorFileWriter.SaveVectorOptions()
+        options.layerName = "mine"
+        path = str(Path(self.folder.name) / "mine.gpkg")
+        QgsVectorFileWriter.writeAsVectorFormatV3(
+            self.memory_layer("Point"),
+            path,
+            QgsCoordinateTransformContext(),
+            options,
+        )
+        mine = QgsVectorLayer(f"{path}|layername=mine", "mine", "ogr")
+        QgsProject.instance().addMapLayer(mine)
+        self.panel.cbo_layer.setLayer(mine)
+        page, flow = self.panel.campaign, self.controller.campaign_flow
+        self.panel.go_to("campaign")
+        flow.refresh()
+        self.assertFalse(page.btn_keep.isHidden())
+        self.assertIn("mine", page.lbl_kept.text())
+        self.assertIsNone(read_campaign(path, self.code))  # nothing without asking
+
+        page.btn_keep.click()
+        self.assertTrue(page.btn_keep.isHidden())
+        self.assertGreaterEqual(mine.fields().lookupField("campagne"), 0)
+        self.assertEqual(read_campaign(path, self.code)["campagne"], self.code)
+        self.assertEqual(len(mine.vectorJoins()), 1)
+
+
+@only_own
+class TestCampaignLook(test_campaign_tables.TestPanel):
+    def test_no_button_of_the_campaign_tab_is_narrower_than_its_label(self) -> None:
+        viewer = self.controller.viewer
+        viewer.wide = True
+        viewer.main_splitter.setOrientation(Qt.Orientation.Horizontal)
+        viewer._place_head()
+        column = viewer.panel_column
+        column.setParent(None)
+        self.panel.go_to("campaign")
+        viewer._mirror_tabs()
+        self.panel.cbo_layer.setLayer(self.layer)
+        self.controller.campaign_flow.refresh()
+        for widget in (viewer.tab_bar, viewer.digitizing_scroll, column):
+            widget.setVisible(True)
+        page = self.panel.campaign
+        for width in (340, 420):
+            for part in ("known", "camera", "fix"):
+                page.set_part(part)
+                column.setFixedSize(width, 900)
+                for _ in range(5):
+                    QCoreApplication.processEvents()
+                    QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+                for button in page.findChildren(QAbstractButton):
+                    if button.isVisibleTo(page) and button.text():
+                        with self.subTest(width=width, button=button.text()):
+                            self.assertGreaterEqual(
+                                button.width(), button.sizeHint().width()
+                            )

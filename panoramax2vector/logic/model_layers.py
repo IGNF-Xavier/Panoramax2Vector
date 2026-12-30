@@ -370,7 +370,8 @@ def _symbol(layer: QgsVectorLayer, colour: str) -> QgsSymbol:
 #: first link opens the picture in the plugin, the last one on the web.
 PHOTO_TABLE = """[% CASE WHEN coalesce("photos_sources", '') = '' THEN '' ELSE
 '<table cellspacing="8"><tr><th align="left">Voir dans QGIS</th>'
-|| '<th align="left">Prise de vue</th><th align="left">Sur le web</th></tr>'
+|| '<th align="left">Prise de vue</th><th align="left">Campagne</th>'
+|| '<th align="left">Sur le web</th></tr>'
 || array_to_string(array_foreach(
      generate_series(1, array_length(from_json("photos_sources"))),
      with_variable('photo', array_get(from_json("photos_sources"), @element - 1),
@@ -383,6 +384,7 @@ PHOTO_TABLE = """[% CASE WHEN coalesce("photos_sources", '') = '' THEN '' ELSE
               substr(@quand, 9, 2) || '/' || substr(@quand, 6, 2) || '/'
               || substr(@quand, 1, 4) || ' ' || substr(@quand, 12, 8)
             ELSE @quand END
+         || '</td><td>' || coalesce(map_get(@photo, 'campagne'), '')
          || '</td><td><a href="' || map_get(@photo, 'url')
          || '">Panoramax</a></td></tr>'))), '')
 || '</table>' END %]"""

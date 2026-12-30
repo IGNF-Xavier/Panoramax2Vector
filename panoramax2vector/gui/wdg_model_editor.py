@@ -29,6 +29,8 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.gui.model_dots import dot_icon
 from panoramax2vector.logic.data_model import (
     FIELD_TYPES,
@@ -49,6 +51,14 @@ OWN_VALUES = "\u2026"
 def slug(text: str) -> str:
     """A name a database accepts, from a title."""
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "layer"
+
+
+def _look(button: QPushButton, removes: bool) -> None:
+    """Red for what takes away, the plus for what adds."""
+    if removes:
+        ui.danger(button, "trash")
+    else:
+        ui.secondary(button, "plus")
 
 
 class FieldTable(QWidget):
@@ -72,7 +82,9 @@ class FieldTable(QWidget):
         layout.addWidget(self.table)
         row = QHBoxLayout()
         add = QPushButton(tr("Add a field"))
+        ui.secondary(add, "plus")
         remove = QPushButton(tr("Remove the field"))
+        ui.danger(remove, "trash")
         add.clicked.connect(self.add)
         remove.clicked.connect(self.remove)
         row.addWidget(add)
@@ -182,8 +194,9 @@ class ModelEditor(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 6, 6, 6)
         title = QLabel(self.tr("Edit a data model"))
-        title.setStyleSheet("font-weight: bold; font-size: 14px;")
+        ui.heading(title)
         outer.addWidget(title)
+        outer.addWidget(HelpBox("editor"))
         head = QFormLayout()
         self.txt_name = QLineEdit(self.content.get("name", ""))
         head.addRow(self.tr("Model name"), self.txt_name)
@@ -191,6 +204,7 @@ class ModelEditor(QWidget):
 
         tabs = QTabWidget()
         outer.addWidget(tabs, 1)
+        ui.fit_tabs(tabs)
 
         # -- layers
         page = QWidget()
@@ -206,6 +220,7 @@ class ModelEditor(QWidget):
         ):
             button = QPushButton(label)
             button.clicked.connect(slot)
+            _look(button, slot == self.remove_layer)
             row.addWidget(button)
         row.addStretch(1)
         body.addLayout(row)
@@ -253,6 +268,7 @@ class ModelEditor(QWidget):
         ):
             button = QPushButton(label)
             button.clicked.connect(lambda _=False, slot=slot: slot())
+            _look(button, slot == self.remove_list)
             row.addWidget(button)
         row.addStretch(1)
         body.addLayout(row)
@@ -271,6 +287,7 @@ class ModelEditor(QWidget):
         ):
             button = QPushButton(label)
             button.clicked.connect(slot)
+            _look(button, slot == self.remove_value)
             row.addWidget(button)
         row.addStretch(1)
         body.addLayout(row)
@@ -282,23 +299,23 @@ class ModelEditor(QWidget):
         tabs.addTab(self.common, self.tr("Fields of every layer"))
         tabs.currentChanged.connect(lambda _: self._reload_lists_in_fields())
 
-        note = QLabel(
+        note = ui.Label(
             self.tr(
                 "Layers already created keep what they have: creating them again "
                 "adds what is new and removes nothing."
             )
         )
-        note.setWordWrap(True)
         outer.addWidget(note)
-        self.lbl_error = QLabel()
-        self.lbl_error.setWordWrap(True)
+        self.lbl_error = ui.Label()
         self.lbl_error.setStyleSheet("QLabel {color: #b71c1c;}")
         self.lbl_error.setVisible(False)
         outer.addWidget(self.lbl_error)
         row = QHBoxLayout()
         self.btn_save = QPushButton(self.tr("Save the model"))
+        ui.main(self.btn_save, "check")
         self.btn_save.clicked.connect(lambda _=False: self.save())
         self.btn_cancel = QPushButton(self.tr("Cancel"))
+        ui.secondary(self.btn_cancel, "cross")
         self.btn_cancel.clicked.connect(lambda _=False: self.done.emit(False))
         row.addWidget(self.btn_save, 2)
         row.addWidget(self.btn_cancel, 1)

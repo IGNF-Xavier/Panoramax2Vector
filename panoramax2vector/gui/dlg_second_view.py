@@ -24,7 +24,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from panoramax2vector.gui.style import SECONDARY
+from panoramax2vector.gui import ui
 from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
 
 HINT_STYLE = (
@@ -56,8 +56,7 @@ class DlgSecondView(QWidget):
         layout.addWidget(self.pano_widget, 1)
 
         # said over the picture, which keeps the height of the other one
-        self.hint = QLabel()
-        self.hint.setWordWrap(True)
+        self.hint = ui.Label()
         self.hint.setStyleSheet(HINT_STYLE)
         self.hint.setVisible(False)
         self.hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -75,11 +74,10 @@ class DlgSecondView(QWidget):
         layout.addWidget(self.under)
         #: given by the viewer: the button which lets go of the picture
         self.unpin_holder = QWidget()
-        self.header = QLabel()
+        self.header = ui.Label()
         self.header.setSizePolicy(
             QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
         )
-        self.header.setWordWrap(True)
         self.header.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
@@ -89,14 +87,14 @@ class DlgSecondView(QWidget):
         row = QHBoxLayout(self.object_row)
         row.setContentsMargins(0, 0, 0, 0)
         self.btn_object_previous = QToolButton()
-        self.btn_object_previous.setStyleSheet(SECONDARY)
+        ui.secondary(self.btn_object_previous, "left")
         self.btn_object_previous.setText("\u2039")
         self.btn_object_previous.setToolTip(self.tr("Previous photo of this object"))
         self.btn_object_previous.clicked.connect(lambda: self.stepped.emit(-1))
         self.lbl_object = QLabel()
         self.lbl_object.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.btn_object_next = QToolButton()
-        self.btn_object_next.setStyleSheet(SECONDARY)
+        ui.secondary(self.btn_object_next, "right")
         self.btn_object_next.setText("\u203a")
         self.btn_object_next.setToolTip(self.tr("Next photo of this object"))
         self.btn_object_next.clicked.connect(lambda: self.stepped.emit(1))

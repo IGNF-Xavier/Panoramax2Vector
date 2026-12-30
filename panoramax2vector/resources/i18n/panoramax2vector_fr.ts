@@ -87,6 +87,14 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>Pictures taken here:</source>
       <translation>Prises de vue ici :</translation>
     </message>
+    <message>
+      <source>Help</source>
+      <translation>Aide</translation>
+    </message>
+    <message>
+      <source>Opens the page of the guide for the screen shown</source>
+      <translation>Ouvre la page du guide qui correspond à l’écran affiché</translation>
+    </message>
   </context>
 <context>
     <name>GuiCommonUtils</name>
@@ -1107,6 +1115,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <source>several different values</source>
         <translation>plusieurs valeurs différentes</translation>
     </message>
+    <message>
+      <source>The height, lens and position fix of this campaign stay on this computer: the capture layer is not in a GeoPackage with a &apos;campagne&apos; field.</source>
+      <translation>La hauteur, l’objectif et le recalage de cette campagne restent sur cet ordinateur : la couche de saisie n’est pas dans un GeoPackage avec un attribut « campagne ».</translation>
+    </message>
+    <message>
+      <source>Save the edits of the layer first, then try again.</source>
+      <translation>Enregistrez d’abord les modifications de la couche, puis recommencez.</translation>
+    </message>
+    <message>
+      <source>The layer does not accept new fields.</source>
+      <translation>La couche n’accepte pas de nouveaux attributs.</translation>
+    </message>
   </context>
   <context>
     <name>DlgDigitizing</name>
@@ -1148,7 +1168,7 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     </message>
     <message>
       <source>Also at every point of lines and surfaces</source>
-      <translation>Aussi à chaque point des lignes et des surfaces</translation>
+      <translation>Aussi à chaque point (lignes, surfaces)</translation>
     </message>
     <message>
       <source>Once a point object is located on the ground, one click on its top gives its height. It can be left out each time.</source>
@@ -2370,6 +2390,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>&lt;b&gt;Camera height and lens&lt;/b&gt; are asked for each campaign, on the &lt;a href='capture'&gt;capture tab&lt;/a&gt;, when its pictures come on screen. The height can be calibrated on a pedestrian crossing or a measured object.</source>
       <translation>&lt;b&gt;La hauteur de caméra et l'objectif&lt;/b&gt; sont demandés pour chaque campagne, dans l'&lt;a href='capture'&gt;onglet Saisie&lt;/a&gt;, quand ses photos s'affichent. La hauteur s'étalonne sur un passage piéton ou un objet mesuré.</translation>
     </message>
+    <message>
+      <source>Accuracy follows the GNSS of the pictures, often 3 to 5 m.</source>
+      <translation>La précision suit le GNSS des photos, souvent 3 à 5 m.</translation>
+    </message>
   </context>
   <context>
     <name>ModelsPage</name>
@@ -3206,6 +3230,74 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>The landmarks of this campaign cannot be read in the GeoPackage: they are left as they are. Correct or empty the field recalage_reperes first.</source>
       <translation>Les repères de cette campagne sont illisibles dans le GeoPackage : ils sont laissés tels quels. Corrigez ou videz d'abord le champ recalage_reperes.</translation>
     </message>
+    <message>
+      <source>Reading the pictures of the sequence...</source>
+      <translation>Lecture des photos de la séquence...</translation>
+    </message>
+    <message>
+      <source>{0:.0f} m, {1} picture(s): {2:.0f} % between two landmarks, {3:.0f} % from one side only, {4:.0f} % not fixed.</source>
+      <translation>{0:.0f} m, {1} photo(s) : {2:.0f} % entre deux repères, {3:.0f} % d’un seul côté, {4:.0f} % non recalé.</translation>
+    </message>
+    <message>
+      <source>Aim again at the mark of {0}.</source>
+      <translation>Visez de nouveau la marque de {0}.</translation>
+    </message>
+    <message>
+      <source>Pointing {0} again: aim at its mark, then click on the map. Point again once more to give up.</source>
+      <translation>Repointage de {0} : visez sa marque, puis cliquez sur la carte. Cliquez de nouveau sur « Repointer » pour abandonner.</translation>
+    </message>
+    <message>
+      <source>The pictures of this sequence could not be had.</source>
+      <translation>Les photos de cette séquence n’ont pas pu être lues.</translation>
+    </message>
+    <message>
+      <source>disabled</source>
+      <translation>désactivé</translation>
+    </message>
+    <message>
+      <source>{0} object(s) of the campaign can be computed again from their aims.</source>
+      <translation>{0} objet(s) de la campagne peuvent être recalculés depuis leurs visées.</translation>
+    </message>
+    <message>
+      <source>{0} object(s) can go back where their pictures put them.</source>
+      <translation>{0} objet(s) peuvent revenir où leurs photos les plaçaient.</translation>
+    </message>
+    <message>
+      <source>RTK: {0:.0f} %.</source>
+      <translation>RTK : {0:.0f} %.</translation>
+    </message>
+    <message>
+      <source>{0}, milestone {1}</source>
+      <translation>{0}, jalon {1}</translation>
+    </message>
+    <message>
+      <source>suspect, to be checked</source>
+      <translation>suspect, à vérifier</translation>
+    </message>
+    <message>
+      <source>used</source>
+      <translation>actif</translation>
+    </message>
+    <message>
+      <source>{0} geometry(ies) retouched by hand will be left as they are.</source>
+      <translation>{0} géométrie(s) retouchée(s) à la main seront laissées telles quelles.</translation>
+    </message>
+    <message>
+      <source>{0}, another sequence</source>
+      <translation>{0}, autre séquence</translation>
+    </message>
+    <message>
+      <source>{0:.1f} m from what the others say</source>
+      <translation>écart aux voisins {0:.1f} m</translation>
+    </message>
+    <message>
+      <source>Milestone {0}, at {1:.0f} m, after a turn: advised</source>
+      <translation>Jalon {0}, à {1:.0f} m, après un virage : conseillé</translation>
+    </message>
+    <message>
+      <source>Milestone {0}, at {1:.0f} m</source>
+      <translation>Jalon {0}, à {1:.0f} m</translation>
+    </message>
 </context>
 <context>
     <name>FieldTable</name>
@@ -3307,6 +3399,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>Campaign {}: its landmarks cannot be read, its objects are left as they are.</source>
       <translation>Campagne {} : ses repères sont illisibles, ses objets sont laissés tels quels.</translation>
+    </message>
+    <message>
+      <source>Moves captured objects by the position fix measured on landmarks for their campaign, kept in the table of campaigns of a capture GeoPackage. Uses the &apos;campagne&apos; and &apos;visees&apos; fields. The input layer is not changed; running it again on its result changes nothing. A geometry retouched by hand since its aims is left as it is. It can be run long after the capture; the fields &apos;recalage&apos; and &apos;recalage_m&apos; then say what was done.</source>
+      <translation>Déplace les objets saisis selon le recalage mesuré sur les repères de leur campagne, conservé dans la table des campagnes d’un GeoPackage de saisie. Utilise les champs « campagne » et « visees ». La couche d’entrée n’est pas modifiée ; relancer sur le résultat ne change rien. Une géométrie retouchée à la main depuis ses visées est laissée telle quelle. Peut se lancer longtemps après la saisie ; les champs « recalage » et « recalage_m » disent alors ce qui a été fait.</translation>
+    </message>
+    <message>
+      <source>Objects retouched by hand, left as they are</source>
+      <translation>Objets retouchés à la main, laissés tels quels</translation>
+    </message>
+    <message>
+      <source>{} object(s) retouched by hand, left as they are.</source>
+      <translation>{} objet(s) retouché(s) à la main, laissé(s) tel(s) quel(s).</translation>
     </message>
 </context>
 <context>
@@ -4326,6 +4430,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>{0} landmark(s)</source>
       <translation>{0} repère(s)</translation>
     </message>
+    <message>
+      <source>These campaign attributes are kept on this computer only. Choose in the Capture tab a layer of a GeoPackage: they will go into one of its tables.</source>
+      <translation>Ces attributs de campagne ne sont gardés que sur cet ordinateur. Choisissez dans l’onglet « Saisie » une couche d’un GeoPackage : ils iront dans une de ses tables.</translation>
+    </message>
+    <message>
+      <source>These campaign attributes go into the table &apos;campagnes_photos&apos; of {0}. The data captured find them by their field &apos;campagne&apos;.</source>
+      <translation>Ces attributs de campagne vont dans la table « campagnes_photos » de {0}. Les données saisies les retrouvent par leur attribut « campagne ».</translation>
+    </message>
+    <message>
+      <source>These campaign attributes are kept on this computer only: the layer &apos;{0}&apos; has no field &apos;campagne&apos;.</source>
+      <translation>Ces attributs de campagne ne sont gardés que sur cet ordinateur : la couche « {0} » n’a pas d’attribut « campagne ».</translation>
+    </message>
   </context>
   <context>
     <name>CampaignPage</name>
@@ -4452,6 +4568,224 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>Roll</source>
       <translation>Roulis</translation>
+    </message>
+    <message>
+      <source>Position fix</source>
+      <translation>Recalage</translation>
+    </message>
+    <message>
+      <source>Set landmarks</source>
+      <translation>Poser des repères</translation>
+    </message>
+    <message>
+      <source>Landmarks set here replace the fix the tags of the pictures carry, for the whole campaign.</source>
+      <translation>Les repères posés ici remplacent le recalage des tags des photos, pour toute la campagne.</translation>
+    </message>
+    <message>
+      <source>Keep them with this layer</source>
+      <translation>Les enregistrer avec cette couche</translation>
+    </message>
+    <message>
+      <source>Adds to the layer the field &apos;campagne&apos; and those of a capture, and to its GeoPackage the table of campaigns. Data already in the layer keeps an empty field.</source>
+      <translation>Ajoute à la couche l’attribut « campagne » et ceux de la saisie, et à son GeoPackage la table des campagnes. Les données déjà dans la couche gardent un attribut vide.</translation>
+    </message>
+  </context>
+  <context>
+    <name>HelpBox</name>
+    <message>
+      <source>Hide the steps</source>
+      <translation>Masquer les étapes</translation>
+    </message>
+    <message>
+      <source>Show the steps</source>
+      <translation>Afficher les étapes</translation>
+    </message>
+    <message>
+      <source>Open a picture: what is known of its campaign is listed below.</source>
+      <translation>Ouvrez une photo : ce que l’on sait de sa campagne est listé ci-dessous.</translation>
+    </message>
+    <message>
+      <source>Green is done, blue is to be checked, white is missing.</source>
+      <translation>Vert : acquis. Bleu : à vérifier. Blanc : manquant.</translation>
+    </message>
+    <message>
+      <source>Complete what is missing, or start capturing right away.</source>
+      <translation>Complétez ce qui manque, ou commencez la saisie tout de suite.</translation>
+    </message>
+    <message>
+      <source>Check the lens: change it if it is not that of the camera.</source>
+      <translation>Vérifiez l’objectif : changez-le si ce n’est pas celui de l’appareil.</translation>
+    </message>
+    <message>
+      <source>Level the picture: measure two verticals, or type pitch and roll.</source>
+      <translation>Redressez la photo : mesurez deux verticales, ou saisissez tangage et roulis.</translation>
+    </message>
+    <message>
+      <source>Give the camera height, or calibrate it on a crossing.</source>
+      <translation>Donnez la hauteur de caméra, ou calibrez-la sur un passage piéton.</translation>
+    </message>
+    <message>
+      <source>Aim at a mark of the ground in the picture, then click the same one on the map.</source>
+      <translation>Visez une marque au sol dans la photo, puis cliquez la même sur la carte.</translation>
+    </message>
+    <message>
+      <source>Go from milestone to milestone: one landmark every 175 m or so.</source>
+      <translation>Avancez de jalon en jalon : un repère tous les 175 m environ.</translation>
+    </message>
+    <message>
+      <source>Preview, then move the objects already captured: you can undo it.</source>
+      <translation>Prévisualisez, puis déplacez les objets déjà saisis : cela s’annule.</translation>
+    </message>
+    <message>
+      <source>How to?</source>
+      <translation>Comment faire ?</translation>
+    </message>
+    <message>
+      <source>Click a street of the map: the latest picture there opens.</source>
+      <translation>Cliquez sur une rue de la carte : la photo la plus récente s’ouvre.</translation>
+    </message>
+    <message>
+      <source>Aim at the object in two pictures.</source>
+      <translation>Visez l’objet sur deux photos.</translation>
+    </message>
+    <message>
+      <source>Say what it is, check its form, save.</source>
+      <translation>Dites ce que c’est, vérifiez la fiche, enregistrez.</translation>
+    </message>
+    <message>
+      <source>Load the annotations of the area shown on the map.</source>
+      <translation>Chargez les annotations de la zone affichée sur la carte.</translation>
+    </message>
+    <message>
+      <source>Check each one: keep it, skip it or set it aside.</source>
+      <translation>Vérifiez-les une à une : validez, passez ou écartez.</translation>
+    </message>
+    <message>
+      <source>Check what was filled in for you, complete the rest.</source>
+      <translation>Vérifiez ce qui est prérempli, complétez le reste.</translation>
+    </message>
+    <message>
+      <source>Save the object, or go back to the capture.</source>
+      <translation>Enregistrez, ou revenez à la saisie.</translation>
+    </message>
+    <message>
+      <source>Click two points on one edge of a crossing stripe.</source>
+      <translation>Cliquez deux points sur un bord d’une bande de passage piéton.</translation>
+    </message>
+    <message>
+      <source>Then one point on the other edge of the same stripe.</source>
+      <translation>Puis un point sur l’autre bord de la même bande.</translation>
+    </message>
+    <message>
+      <source>Measure two or three stripes, then use the height.</source>
+      <translation>Mesurez deux ou trois bandes, puis retenez la hauteur.</translation>
+    </message>
+    <message>
+      <source>Choose what it is in the list, or search it.</source>
+      <translation>Choisissez dans la liste, ou cherchez.</translation>
+    </message>
+    <message>
+      <source>Missing? Add it: it is there the next time.</source>
+      <translation>Il manque ? Ajoutez-le : il y sera la fois suivante.</translation>
+    </message>
+    <message>
+      <source>Tick what you want to capture.</source>
+      <translation>Cochez ce que vous voulez relever.</translation>
+    </message>
+    <message>
+      <source>Click a street of the map.</source>
+      <translation>Cliquez sur une rue de la carte.</translation>
+    </message>
+    <message>
+      <source>Aim at an object and say what it is.</source>
+      <translation>Visez un objet et dites ce que c’est.</translation>
+    </message>
+    <message>
+      <source>A model says which layers to create, fields and lists.</source>
+      <translation>Un modèle décrit les couches à créer, leurs attributs et leurs listes.</translation>
+    </message>
+    <message>
+      <source>Survey with a bundled one, or duplicate it to adapt it.</source>
+      <translation>Relevez avec un modèle fourni, ou dupliquez-le pour l’adapter.</translation>
+    </message>
+    <message>
+      <source>Name the layers, then their fields and lists.</source>
+      <translation>Nommez les couches, puis leurs attributs et leurs listes.</translation>
+    </message>
+    <message>
+      <source>Save: the model joins yours.</source>
+      <translation>Enregistrez : le modèle rejoint les vôtres.</translation>
+    </message>
+    <message>
+      <source>Choose the Panoramax instance your pictures are on.</source>
+      <translation>Choisissez l’instance Panoramax où sont vos photos.</translation>
+    </message>
+    <message>
+      <source>Each line below says what is ready and what is missing.</source>
+      <translation>Chaque ligne ci-dessous dit ce qui est prêt et ce qui manque.</translation>
+    </message>
+    <message>
+      <source>Then click a street of the map to start.</source>
+      <translation>Puis cliquez sur une rue de la carte pour commencer.</translation>
+    </message>
+  </context>
+  <context>
+    <name>RoutePanel</name>
+    <message>
+      <source>Try again</source>
+      <translation>Réessayer</translation>
+    </message>
+    <message>
+      <source>Point again</source>
+      <translation>Repointer</translation>
+    </message>
+    <message>
+      <source>Disable</source>
+      <translation>Désactiver</translation>
+    </message>
+    <message>
+      <source>Delete</source>
+      <translation>Supprimer</translation>
+    </message>
+    <message>
+      <source>Preview the recompute</source>
+      <translation>Prévisualiser le recalcul</translation>
+    </message>
+    <message>
+      <source>Route of this sequence</source>
+      <translation>Parcours de cette séquence</translation>
+    </message>
+    <message>
+      <source>Landmarks</source>
+      <translation>Repères</translation>
+    </message>
+    <message>
+      <source>Milestones without a landmark</source>
+      <translation>Jalons sans repère</translation>
+    </message>
+    <message>
+      <source>Objects already captured</source>
+      <translation>Objets déjà saisis</translation>
+    </message>
+    <message>
+      <source>Enable</source>
+      <translation>Réactiver</translation>
+    </message>
+    <message>
+      <source>Go to milestone {0}</source>
+      <translation>Aller au jalon {0}</translation>
+    </message>
+    <message>
+      <source>between two landmarks</source>
+      <translation>entre deux repères</translation>
+    </message>
+    <message>
+      <source>from one side only</source>
+      <translation>d’un seul côté</translation>
+    </message>
+    <message>
+      <source>not fixed</source>
+      <translation>non recalé</translation>
     </message>
   </context>
 </TS>

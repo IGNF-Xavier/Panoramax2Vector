@@ -4,8 +4,8 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtWidgets import QPushButton
+from qgis.PyQt.QtCore import Qt, QUrl
+from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import QHBoxLayout
 from qgis.PyQt.QtWidgets import QComboBox
 from qgis.PyQt.QtWidgets import QGridLayout
@@ -13,6 +13,7 @@ from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFrame,
     QLabel,
+    QPushButton,
     QScrollArea,
     QSizePolicy,
     QSplitter,
@@ -21,6 +22,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
 from panoramax2vector.gui.style import BAR_PX, SECONDARY, Message, dress
 from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
 from panoramax2vector.model.picture import Picture
@@ -224,7 +226,20 @@ class DlgImageViewer(QDockWidget):
         self.tab_bar.currentChanged.connect(panel.tabs.setCurrentIndex)
         panel.tabShown.connect(self._mirror_tabs)
         panel.tabs.tabBar().hide()
+        #: the head of the panel: the mark and the name, over the panel
+        self.brand = ui.brand("Panoramax2Vector")
+        self.btn_help = QPushButton(self.tr("Help"))
+        ui.secondary(self.btn_help, "help")
+        self.btn_help.setToolTip(
+            self.tr("Opens the page of the guide for the screen shown")
+        )
+        self.btn_help.clicked.connect(
+            lambda _=False: QDesktopServices.openUrl(QUrl(panel.guide_page()))
+        )
+        self.brand.layout().addWidget(self.btn_help)
+        column_layout.insertWidget(0, self.brand)
         self._place_head()
+        ui.fit_tabs(self.tab_bar, self.panel_column)
         self.tab_bar.setVisible(False)
         self._mirror_tabs()
 
@@ -261,7 +276,7 @@ class DlgImageViewer(QDockWidget):
         band = self.digitizing_panel.band
         column = self.panel_column.layout()
         beside = self.main_splitter.orientation() == Qt.Orientation.Horizontal
-        if (column.indexOf(self.tab_bar) == 0) == beside and (
+        if (column.indexOf(self.tab_bar) == 1) == beside and (
             self.verticalLayout.indexOf(self.tab_bar) == 0
         ) != beside:
             return
@@ -270,8 +285,8 @@ class DlgImageViewer(QDockWidget):
         for layout in (column, self.top_layout):
             layout.removeWidget(band)
         if beside:
-            column.insertWidget(0, self.tab_bar, 0, Qt.AlignmentFlag.AlignRight)
-            column.insertWidget(1, band)
+            column.insertWidget(1, self.tab_bar, 0, Qt.AlignmentFlag.AlignRight)
+            column.insertWidget(2, band)
         else:
             self.verticalLayout.insertWidget(
                 0, self.tab_bar, 0, Qt.AlignmentFlag.AlignRight

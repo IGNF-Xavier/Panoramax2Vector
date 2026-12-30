@@ -12,6 +12,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
 from panoramax2vector.gui.style import SECONDARY, dress, localised
 
 
@@ -88,8 +89,7 @@ class PointsList(QWidget):
         self.setVisible(bool(self.lines))
 
     def _line(self, row: int, text: str) -> QLabel:
-        label = QLabel(text)
-        label.setWordWrap(True)
+        label = ui.Label(text)
         self._grid.addWidget(label, 2 * row, 0)
         self.lines.append(label)
         return label

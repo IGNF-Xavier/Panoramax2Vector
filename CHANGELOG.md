@@ -38,8 +38,15 @@ Unreleased
 - The lens model chosen for a campaign is kept whole in the GeoPackage, and read on another computer; so is the heading correction.
 - The panel says when the values of a campaign stay on this computer for lack of a GeoPackage.
 - A landmark can be set aside: it is kept and no longer counts.
+- Guided position fix, in the "Position fix" part of the Campaign tab: the route of the sequence is drawn on the map, coloured by how well it is covered, with milestones every 150 to 200 m and after turns; landmarks are pointed again, disabled or deleted from a list, the doubtful ones are flagged, and the recompute can be seen before it is applied.
+- Each captured feature is joined to the row of its campaign (`campagne_*` columns), and each picture listed in `photos_sources` says its campaign.
+- A GeoPackage layer of the user can be given the campaign on request.
+- "How to?" steps on each screen, and a Help button opening the page of the guide for the screen shown.
 
 ### Changed
+
+- The interface follows the charter shared with StreetCam2Panoramax: the blues of Panoramax, one look for each kind of action with an icon on each button, texts never squeezed.
+- A position fix leaves the geometries retouched by hand as they are.
 
 - Objects captured by an earlier version keep their geometry but are no longer recomputed nor moved by a position fix: their aims have no pixel.
 - Landmarks are named objects in `recalage_reperes`; those of an earlier version cannot be read and are left as they are.

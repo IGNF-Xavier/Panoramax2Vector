@@ -26,7 +26,9 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from panoramax2vector.gui.style import PRIMARY, QUIET, SECONDARY, dress, localised
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
+from panoramax2vector.gui.style import PRIMARY, SECONDARY, dress, localised
 from panoramax2vector.gui.wdg_fields import ObjectFields
 
 #: close-ups shown side by side, the closest shots first
@@ -114,6 +116,7 @@ class ObjectsPage(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
+        layout.addWidget(HelpBox("annotations"))
 
         self.btn_search = QPushButton()
         self.btn_search.setToolTip(
@@ -125,8 +128,7 @@ class ObjectsPage(QWidget):
         self.btn_search.clicked.connect(lambda _=False: self.searchRequested.emit())
         layout.addWidget(self.btn_search)
         self.set_loaded(False)
-        self.lbl_status = QLabel()
-        self.lbl_status.setWordWrap(True)
+        self.lbl_status = ui.Label()
         self.lbl_status.setVisible(False)
         layout.addWidget(self.lbl_status)
 
@@ -141,7 +143,7 @@ class ObjectsPage(QWidget):
         walk.addWidget(self.btn_previous)
         self.lbl_progress = QLabel()
         self.lbl_progress.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_progress.setStyleSheet("font-weight: bold;")
+        ui.heading(self.lbl_progress)
         walk.addWidget(self.lbl_progress, 1)
         self.btn_next = self._answer_button(
             "", self.tr("Next object (right arrow)"), lambda: self.stepRequested.emit(1)
@@ -164,6 +166,7 @@ class ObjectsPage(QWidget):
         )
         top.addWidget(self.cmb_type, 1)
         self.btn_list = QPushButton(self.tr("List"))
+        ui.secondary(self.btn_list, "list")
         self.btn_list.setCheckable(True)
         top.addWidget(self.btn_list)
         outer.addLayout(top)
@@ -183,9 +186,8 @@ class ObjectsPage(QWidget):
         card.addLayout(row)
 
         name = QHBoxLayout()
-        self.lbl_name = QLabel()
-        self.lbl_name.setWordWrap(True)
-        self.lbl_name.setStyleSheet("font-weight: bold; font-size: 14px;")
+        self.lbl_name = ui.Label()
+        ui.heading(self.lbl_name)
         name.addWidget(self.lbl_name, 1)
         self.lbl_quality = QLabel()
         name.addWidget(self.lbl_quality)
@@ -193,15 +195,12 @@ class ObjectsPage(QWidget):
         self.lbl_source = QLabel()
         self.lbl_source.setStyleSheet("QLabel {color: #757575;}")
         card.addWidget(self.lbl_source)
-        self.lbl_tags = QLabel()
-        self.lbl_tags.setWordWrap(True)
+        self.lbl_tags = ui.Label()
         self.lbl_tags.setStyleSheet("QLabel {color: #757575;}")
         card.addWidget(self.lbl_tags)
-        self.lbl_address = QLabel()
-        self.lbl_address.setWordWrap(True)
+        self.lbl_address = ui.Label()
         card.addWidget(self.lbl_address)
-        self.lbl_hint = QLabel()
-        self.lbl_hint.setWordWrap(True)
+        self.lbl_hint = ui.Label()
         self.lbl_hint.setStyleSheet("QLabel {color: #8a4b00;}")
         card.addWidget(self.lbl_hint)
 
@@ -268,6 +267,7 @@ class ObjectsPage(QWidget):
             self.tr("The picture on screen does not show it: show its pictures."),
             self.backRequested.emit,
         )
+        ui.secondary(self.btn_back, "left")
         self.btn_back.setVisible(False)
         row.addWidget(self.btn_back)
         card.addLayout(row)
@@ -297,6 +297,7 @@ class ObjectsPage(QWidget):
 
         bottom = QHBoxLayout()
         self.btn_restore = self._answer_button("", "", self.restoreRequested.emit)
+        ui.secondary(self.btn_restore, "undo")
         self.btn_restore.setFlat(True)
         self.btn_restore.setVisible(False)
         bottom.addWidget(self.btn_restore)
@@ -306,6 +307,7 @@ class ObjectsPage(QWidget):
         self.btn_undo = self._answer_button(
             self.tr("Undo \u00b7 Ctrl+Z"), "", self.undoRequested.emit
         )
+        ui.secondary(self.btn_undo, "undo")
         bottom.addWidget(self.btn_undo)
         layout.addLayout(bottom)
         self.set_undo("")
@@ -349,7 +351,7 @@ class ObjectsPage(QWidget):
         self.btn_keep = self._answer_button(
             self.tr("Cancel"), "", lambda: self.ask_reason(False)
         )
-        dress(self.btn_keep, QUIET, "mActionUndo")
+        dress(self.btn_keep, SECONDARY, "mActionUndo")
         self.answer_buttons = [
             self.btn_dismiss,
             self.btn_skip,

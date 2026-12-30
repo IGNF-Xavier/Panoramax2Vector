@@ -24,6 +24,7 @@ from qgis.core import (
     QgsVectorLayer,
     QgsProcessingException,
     QgsFeature,
+    QgsField,
     Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
@@ -99,10 +100,12 @@ from panoramax2vector.logic.campaigns import (
     campaign_code,
     geopackage_of,
     has_table,
+    link_campaigns,
     read_campaign,
     shot_row,
     table_source,
 )
+from panoramax2vector.logic.field_types import STRING
 from panoramax2vector.logic.digitizing import (
     DEFAULT_CAMERA_HEIGHT_M,
     DigitizingSession,
@@ -2792,7 +2795,7 @@ class DigitizingController(QObject):
         return self.session.camera_height if own is None else own
 
     def photos_used(self) -> list:
-        """The pictures aimed at, each with when it was taken."""
+        """The pictures aimed at, each with its campaign and when it was taken."""
         photos = {}
         for vertex in self.session.vertices:
             for sighting in vertex.sightings:
@@ -2802,6 +2805,8 @@ class DigitizingController(QObject):
                     {
                         "photo": sighting.picture_id,
                         "url": picture_url(sighting.picture_id),
+                        # an object may be aimed at from several campaigns
+                        "campagne": sighting.campaign,
                         "prise_de_vue": aimed.get("shot") or sighting.picture_date,
                         # where the object is, seen from there
                         "azimut": round(sighting.azimuth, 1),
@@ -3281,16 +3286,22 @@ class DigitizingController(QObject):
         self.show_campaigns(path)
 
     def show_campaigns(self, path) -> None:
-        """Have the table of campaigns in the project, up to date."""
+        """Have the table of campaigns in the project, up to date, and the data
+        captured into this GeoPackage joined to it."""
         if not has_table(path):
             return
         source = table_source(path)
         project = QgsProject.instance()
-        for layer in project.mapLayers().values():
-            if layer.source() == source:
-                layer.dataProvider().reloadData()
-                return
-        project.addMapLayer(QgsVectorLayer(source, TITLE, "ogr"))
+        layers = list(project.mapLayers().values())
+        table = next((one for one in layers if one.source() == source), None)
+        if table is None:
+            table = project.addMapLayer(QgsVectorLayer(source, TITLE, "ogr"))
+        else:
+            table.dataProvider().reloadData()
+        for layer in layers:
+            if isinstance(layer, QgsVectorLayer) and layer is not table:
+                if geopackage_of(layer) == geopackage_of(table):
+                    link_campaigns(layer, table)
 
     def after_saved(self, layer, feature) -> None:
         """Count the object and get ready for the next one."""
@@ -4527,6 +4538,28 @@ class DigitizingController(QObject):
         self.apply_tilt()
         self.show_lens()
 
+    def keep_with(self, layer, context: CalibrationContext) -> None:
+        """Give a layer of the user the fields of a capture, then write the
+        campaign in its GeoPackage."""
+        if geopackage_of(layer) is None:
+            return
+        if layer.isModified() or (layer.isEditable() and not layer.commitChanges()):
+            self.panel.set_message(
+                self.tr("Save the edits of the layer first, then try again."), "error"
+            )
+            return
+        if layer.fields().lookupField("campagne") < 0:
+            field = QgsField("campagne", STRING)
+            if not layer.dataProvider().addAttributes([field]):
+                self.panel.set_message(
+                    self.tr("The layer does not accept new fields."), "error"
+                )
+                return
+            layer.updateFields()
+        ensure_capture_fields(layer)
+        self.write_campaign(layer, context, {})
+        self.show_storage()
+
     def show_storage(self) -> None:
         """Say when what is known of the campaign stays on this computer."""
         layer = self.panel.target_layer()
@@ -4541,7 +4574,7 @@ class DigitizingController(QObject):
         )
         message = self.tr(
             "The height, lens and position fix of this campaign stay on this "
-            "computer: the layer of the objects is not in a GeoPackage with a "
+            "computer: the capture layer is not in a GeoPackage with a "
             "'campagne' field."
         )
         self.panel.show_storage(message if local else "")

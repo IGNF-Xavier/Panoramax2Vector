@@ -18,6 +18,8 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.gui.model_dots import dot_icon
 from panoramax2vector.logic.capture_layers import OWN_COLOUR
 from panoramax2vector.logic.catalogue import merged, plain
@@ -25,7 +27,7 @@ from panoramax2vector.logic.catalogue import merged, plain
 RECENT = 4
 CHIP_STYLE = (
     "QToolButton {border: 1px solid #bdbdbd; border-radius: 10px; padding: 2px 8px;}"
-    "QToolButton:checked {border: 2px solid #1f4e8c; font-weight: bold;}"
+    "QToolButton:checked {border: 2px solid #2954e9; font-weight: bold;}"
 )
 #: Geometries a new layer can have.
 SHAPES = ("PointZ", "LineStringZ", "PolygonZ")
@@ -52,8 +54,9 @@ class KindChooser(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         title = QLabel(self.tr("What is it?"))
-        title.setStyleSheet("font-weight: bold; font-size: 14px;")
+        ui.heading(title)
         outer.addWidget(title)
+        outer.addWidget(HelpBox("kinds"))
 
         # the list, or in its place the form of what it lacks: never a window
         self.browse = QWidget()
@@ -75,11 +78,10 @@ class KindChooser(QWidget):
         self.chip_layout.setContentsMargins(0, 0, 0, 0)
         self.chip_row.setVisible(False)
         layout.addWidget(self.chip_row)
-        self.lbl_shared = QLabel(
+        self.lbl_shared = ui.Label(
             self.tr("A two-colour dot: known to both, filed in the first.")
         )
         self.lbl_shared.setStyleSheet("QLabel {color: #757575;}")
-        self.lbl_shared.setWordWrap(True)
         self.lbl_shared.setVisible(False)
         layout.addWidget(self.lbl_shared)
 
@@ -92,8 +94,10 @@ class KindChooser(QWidget):
 
         buttons = QHBoxLayout()
         self.btn_new_type = QPushButton(self.tr("New type..."))
+        ui.secondary(self.btn_new_type, "plus")
         self.btn_new_type.clicked.connect(lambda _=False: self.ask("type"))
         self.btn_new_layer = QPushButton(self.tr("New layer..."))
+        ui.secondary(self.btn_new_layer, "plus")
         self.btn_new_layer.clicked.connect(lambda _=False: self.ask("layer"))
         buttons.addWidget(self.btn_new_type)
         buttons.addWidget(self.btn_new_layer)
@@ -119,15 +123,16 @@ class KindChooser(QWidget):
             self.cbo_shape.addItem(label, shape)
         self.form.addRow(self.tr("Geometry:"), self.cbo_shape)
         form_layout.addLayout(self.form)
-        self.lbl_new_error = QLabel()
-        self.lbl_new_error.setWordWrap(True)
+        self.lbl_new_error = ui.Label()
         self.lbl_new_error.setStyleSheet("QLabel {color: #b71c1c;}")
         self.lbl_new_error.setVisible(False)
         form_layout.addWidget(self.lbl_new_error)
         row = QHBoxLayout()
         self.btn_form_create = QPushButton(self.tr("Create"))
+        ui.main(self.btn_form_create, "check")
         self.btn_form_create.clicked.connect(lambda _=False: self._create())
         self.btn_form_cancel = QPushButton(self.tr("Cancel"))
+        ui.secondary(self.btn_form_cancel, "cross")
         self.btn_form_cancel.clicked.connect(lambda _=False: self.close_form())
         row.addWidget(self.btn_form_create, 2)
         row.addWidget(self.btn_form_cancel, 1)

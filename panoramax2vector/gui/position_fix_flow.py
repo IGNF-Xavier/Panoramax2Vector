@@ -546,8 +546,8 @@ class PositionFixFlow:
     # -- the route of the sequence on screen -----------------------------------
 
     def _sequence(self) -> str:
-        picture = self.controller.current_picture
-        return str(getattr(picture, "sequence_id", "") or "")
+        read = getattr(self.controller.current_picture, "get_sequence_id", None)
+        return "" if read is None else str(read() or "")
 
     def steps(self):
         """Steps of the sequence on screen, asked for when not known yet.

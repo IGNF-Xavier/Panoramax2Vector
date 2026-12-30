@@ -14,12 +14,13 @@ from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
-    QLabel,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
+from panoramax2vector.gui import ui
+from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.__about__ import __uri_homepage__
 from panoramax2vector.service import health
 from panoramax2vector.toolbelt import PlgOptionsManager
@@ -119,19 +120,12 @@ class SettingsPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 6, 6, 6)
 
-        intro = QLabel(
-            self.tr(
-                "<b>Capture the objects seen in street-level pictures</b>"
-                "<ol>"
-                "<li><b>Click on the map</b>: the latest picture there opens.</li>"
-                "<li><b>Aim at an object</b> in two pictures.</li>"
-                "<li><b>Say what it is</b>, check its form, save.</li>"
-                "</ol>"
-                "Accuracy follows the GNSS of the pictures, often 3 to 5 m."
+        outer.addWidget(HelpBox("settings"))
+        outer.addWidget(
+            ui.Label(
+                self.tr("Accuracy follows the GNSS of the pictures, often 3 to 5 m.")
             )
         )
-        intro.setWordWrap(True)
-        outer.addWidget(intro)
 
         self.status = {}
         grid = QGridLayout()
@@ -139,21 +133,22 @@ class SettingsPage(QWidget):
 
         def row(key: str, title: str, button=None) -> None:
             line = grid.rowCount()
-            name = QLabel(title)
-            name.setWordWrap(True)
+            name = ui.Label(title)
             grid.addWidget(name, line, 0)
-            state = QLabel()
-            state.setWordWrap(True)
+            state = ui.Label()
             self.status[key] = state
             grid.addWidget(state, line, 1)
             if button is not None:
                 grid.addWidget(button, line, 2)
 
         self.btn_instance = QPushButton(self.tr("Choose..."))
+        ui.secondary(self.btn_instance, "list")
         row("instance", self.tr("Panoramax instance"), self.btn_instance)
         self.btn_ortho = QPushButton(self.tr("Add to the project"))
+        ui.secondary(self.btn_ortho, "plus")
         row("ortho", self.tr("IGN orthophoto background"), self.btn_ortho)
         self.btn_check = QPushButton(self.tr("Check"))
+        ui.secondary(self.btn_check, "refresh")
         row("services", self.tr("Pictures, terrain and address services"),
             self.btn_check)
         row("processing", self.tr("QGIS Processing"))
@@ -163,7 +158,7 @@ class SettingsPage(QWidget):
         self.options_layout = QVBoxLayout()
         outer.addLayout(self.options_layout)
 
-        height = QLabel(
+        height = ui.Label(
             self.tr(
                 "<b>Camera height and lens</b> are asked for each campaign, on the "
                 "<a href='capture'>capture tab</a>, when its pictures come on "
@@ -171,11 +166,11 @@ class SettingsPage(QWidget):
                 "a measured object."
             )
         )
-        height.setWordWrap(True)
         height.linkActivated.connect(self.tabRequested)
         outer.addWidget(height)
         links = QHBoxLayout()
         self.btn_docs = QPushButton(self.tr("Documentation"))
+        ui.secondary(self.btn_docs, "help")
         links.addWidget(self.btn_docs)
         links.addStretch(1)
         outer.addLayout(links)
