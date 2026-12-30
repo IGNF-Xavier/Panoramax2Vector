@@ -3,14 +3,23 @@
 """Which lens model a flat picture is read with.
 
 The same answer for a click in a picture and for an object proposed from an
-annotation: the model chosen by the operator for the campaign, else the one the
-picture carries.
+annotation: the model chosen by the operator for the campaign, on this computer
+or else in the GeoPackage, else the one the picture carries.
 """
 
 from __future__ import annotations
 
+import json
+
+from panoramax2vector.logic.aimed_pixel import lens_from, model_of
 from panoramax2vector.logic.calibration import context_from_picture
-from panoramax2vector.logic.lens import TAG, from_tag, from_warp_tag
+from panoramax2vector.logic.lens import (
+    RATIO_TOLERANCE,
+    TAG,
+    from_tag,
+    from_warp_tag,
+)
+from panoramax2vector.logic.lens_math import LensError, Warp
 
 
 def lens_ratio(picture) -> float:
@@ -32,7 +41,44 @@ def lens_setting(picture) -> str:
     return f"{key}|tag" if from_tag(getattr(picture, "lens_tag", "")) else key
 
 
-def chosen_lens(picture, choices: dict, lenses: list):
+def lens_record(picture, choices: dict, lens) -> str | None:
+    """What the GeoPackage keeps of the choice made for these pictures.
+
+    :param lens: the one they are read with
+    :return: the model as data, ``null`` when no correction was asked for, empty
+        when the one of the pictures is used; None when nothing was chosen
+    """
+    choice = choices.get(lens_setting(picture))
+    if choice is None:
+        return None
+    if choice == TAG:
+        return ""
+    return json.dumps(model_of(lens), ensure_ascii=False, separators=(",", ":"))
+
+
+def recorded_lens(text, picture) -> tuple:
+    """What a GeoPackage says was chosen for the campaign of a picture.
+
+    :param text: what :func:`lens_record` wrote
+    :return: (whether it says something of this picture, the lens or None)
+    """
+    if not text:
+        return False, None
+    try:
+        lens = lens_from(json.loads(str(text)))
+    except (ValueError, LensError, AttributeError):
+        return False, None
+    if lens is None:
+        return True, None
+    stretched = bool(getattr(picture, "stretched", False))
+    ratio = lens_ratio(picture)
+    fits = isinstance(lens, Warp) == stretched and (
+        not ratio or abs(ratio - lens.width / lens.height) <= RATIO_TOLERANCE
+    )
+    return (True, lens) if fits else (False, None)
+
+
+def chosen_lens(picture, choices: dict, lenses: list, recorded: str = ""):
     """Lens model of a flat picture, None when it is read without correction.
 
     A model recognised from the camera is only proposed: nothing is applied to
@@ -40,8 +86,12 @@ def chosen_lens(picture, choices: dict, lenses: list):
 
     :param choices: what the operator chose, by :func:`lens_setting`
     :param lenses: the models known here
+    :param recorded: what the GeoPackage keeps of the choice for the campaign
     """
     choice = choices.get(lens_setting(picture))
+    said, kept = recorded_lens(recorded, picture)
+    if choice is None and said:
+        return kept  # chosen on another computer, maybe unknown on this one
     if getattr(picture, "stretched", False):
         # no lens model can stand for the warp the picture carries
         return None if choice == "" else from_warp_tag(getattr(picture, "warp_tag", ""))
@@ -50,4 +100,5 @@ def chosen_lens(picture, choices: dict, lenses: list):
         return own
     if not choice:
         return None  # no correction was asked for
-    return next((item for item in lenses if item.key == choice), own)
+    known = lenses + ([kept] if kept else [])
+    return next((item for item in known if item.key == choice), own)

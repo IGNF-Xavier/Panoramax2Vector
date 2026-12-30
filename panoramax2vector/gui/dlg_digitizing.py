@@ -826,6 +826,10 @@ class DlgDigitizing(QWidget):
         layout.addWidget(self.lbl_keys)
         layout.addStretch(1)
         layout.addWidget(self.context_box)
+        # said outside the box, which is closed most of the time
+        self.lbl_storage = Message("warning")
+        self.lbl_storage.setVisible(False)
+        layout.addWidget(self.lbl_storage)
 
         # -- form of the captured object, in place of the controls
         self.form_box = QWidget()
@@ -1127,6 +1131,11 @@ class DlgDigitizing(QWidget):
         """Name the campaign on screen, empty hides what depends on it."""
         self.lbl_context.setText(text)
         self.context_box.setVisible(bool(text) and self.chooser.isHidden())
+
+    def show_storage(self, warning: str) -> None:
+        """Say that the campaign is not kept with the data, empty to say nothing."""
+        self.lbl_storage.setText(warning)
+        self.lbl_storage.setVisible(bool(warning))
 
     def show_kinds(self, kinds: list, recent: list, count: int, models=()) -> None:
         """Ask what the object is; a count of 0 puts the question away."""

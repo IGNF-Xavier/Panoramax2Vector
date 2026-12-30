@@ -170,7 +170,7 @@ class TestChosenLensOfProposedObjects(unittest.TestCase):
             "lens_choices", json.dumps({lens_setting(shot): self.hero.key})
         )
         with mock.patch.object(detect_objects, "all_lenses", lambda: [self.hero]):
-            reader = detect_objects._lens_reader()
+            reader = detect_objects._lens_reader({})
         self.assertEqual(reader(shot), self.hero)
         (found,) = detections(shot, [box], lens_of=reader)
         clicked = pixel_to_angles(1920 + 1530, 900, 1920, 1080, 102, 0.0, self.hero)

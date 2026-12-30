@@ -15,12 +15,14 @@ from qgis.core import QgsPointXY
 
 from panoramax2vector.logic import shift_math
 from panoramax2vector.logic.shift_math import (
+    GROUND_MARK,
     NO_SHIFT,
     REACH_M,
     REACH_S,
     SAME_STOP_M,
     SAME_STOP_S,
     Landmark,
+    active,
     check,
     dumps,
     loads,
@@ -32,6 +34,7 @@ from panoramax2vector.logic.shift_math import (
 
 __all__ = [
     "FIXED",
+    "GROUND_MARK",
     "METERS_FIELD",
     "NOT_FIXED",
     "NO_SHIFT",
@@ -44,6 +47,8 @@ __all__ = [
     "SAME_STOP_S",
     "STATE_FIELD",
     "Landmark",
+    "active",
+    "shift_math",
     "check",
     "dumps",
     "loads",
@@ -201,7 +206,7 @@ def refit(
                 time = parse_time(aim.get("heure"))
                 if time is None:
                     time = (times or {}).get(aim.get("photo"))
-                if landmarks:
+                if active(landmarks):
                     new = shift_at(landmarks, published, time) or NO_SHIFT
                 else:
                     new = tuple(aim.get("decalage_tag") or NO_SHIFT)

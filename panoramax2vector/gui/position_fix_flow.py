@@ -83,6 +83,12 @@ class PositionFixFlow:
             )
         except (ValueError, TypeError):
             self._fixes = {}
+        # what cannot be read would be written over what the GeoPackage keeps
+        self._fixes = {
+            code: text
+            for code, text in self._fixes.items()
+            if not position_fix.unreadable(text)
+        }
 
     # -- what is known ------------------------------------------------------
 
@@ -145,7 +151,7 @@ class PositionFixFlow:
         if picture is None:
             return ""
         context = context_from_picture(picture)
-        landmarks = self.landmarks(context)
+        landmarks = position_fix.active(self.landmarks(context))
         if not landmarks and self.unreadable(context):
             return self._unreadable_message()
         if not landmarks:
@@ -191,7 +197,7 @@ class PositionFixFlow:
             "LANDMARKS": position_fix.dumps(landmarks),
             "SHIFT_EAST": round(east, 3),
             "SHIFT_NORTH": round(north, 3),
-            "SHIFT_COUNT": len(landmarks),
+            "SHIFT_COUNT": len(position_fix.active(landmarks)),
             "SHIFT_REFERENCE": position_fix.references(landmarks),
         }
 
@@ -359,8 +365,9 @@ class PositionFixFlow:
                 "is where the pictures put it; aiming at the mark in the other "
                 "picture first makes the cross surer."
             )
+        used = position_fix.active(landmarks)
         lines = []
-        if not landmarks:
+        if not used:
             lines.append(
                 self.tr(
                     "Optional, and it can wait: after capturing, the objects "
@@ -372,7 +379,7 @@ class PositionFixFlow:
             lines.append(
                 self.tr("These positions are RTK fixed: there is nothing to fix.")
             )
-        if not landmarks and any(position_fix.tag_shift(picture)):
+        if not used and any(position_fix.tag_shift(picture)):
             lines.append(
                 self.tr(
                     "These pictures already carry a position fix of {0:.1f} m. "
@@ -386,22 +393,22 @@ class PositionFixFlow:
                     "as it is. Calibrate it first, or take a mark close by."
                 )
             )
-        if landmarks:
+        if used:
             east, north, spread = position_fix.summary(landmarks)
             lines.append(
                 self.tr(
                     "Fix: {0:.1f} m ({1:+.1f} m east, {2:+.1f} m north), "
                     "{3} landmark(s)."
-                ).format(math.hypot(east, north), east, north, len(landmarks))
+                ).format(math.hypot(east, north), east, north, len(used))
             )
             lines.append(
                 self.tr("It holds within {0:.0f} m and {1:.0f} min of them.").format(
                     position_fix.REACH_M, position_fix.REACH_S / 60
                 )
             )
-            lines.append(self._checked(landmarks, spread))
+            lines.append(self._checked(used, spread))
         kept = self.kept_count
-        if landmarks and kept:
+        if used and kept:
             lines.append(
                 self.tr(
                     "Objects of this campaign without kept aims, left where they "

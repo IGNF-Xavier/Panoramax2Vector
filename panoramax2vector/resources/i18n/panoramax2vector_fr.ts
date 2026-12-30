@@ -376,6 +376,14 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>DigitizingController</name>
     <message>
+      <source>Correction of {0:+.1f}° kept in the GeoPackage for this campaign.</source>
+      <translation>Correction de {0:+.1f}° gardée dans le GeoPackage pour cette campagne.</translation>
+    </message>
+    <message>
+      <source>The height, lens and position fix of this campaign stay on this computer: the layer of the objects is not in a GeoPackage with a 'campagne' field.</source>
+      <translation>La hauteur, l'objectif et le recalage de cette campagne restent sur ce poste : la couche des objets n'est pas dans un GeoPackage avec un champ « campagne ».</translation>
+    </message>
+    <message>
       <source>entry for stretched pictures, their correction is read from the picture</source>
       <translation>entrée pour les images étirées, leur correction est lue dans la photo</translation>
     </message>
@@ -2548,16 +2556,28 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>RegisterCampaignAlgorithm</name>
     <message>
+      <source>Lens model chosen, as data</source>
+      <translation>Modèle d'objectif choisi, en données</translation>
+    </message>
+    <message>
+      <source>Pictures aimed at, as a JSON list</source>
+      <translation>Photos visées, en liste JSON</translation>
+    </message>
+    <message>
+      <source>The list of pictures cannot be read.</source>
+      <translation>La liste des photos est illisible.</translation>
+    </message>
+    <message>
+      <source>Adds to a capture GeoPackage, or brings up to date, the row of a picture campaign (one camera, one operator, one day): camera height and how it was obtained, heading correction, lens, position fix, license. The objects refer to it by their 'campagne' field. The pictures aimed at are kept in a second table, with their tilt and the position fix applied.</source>
+      <translation>Ajoute à un GeoPackage de saisie, ou met à jour, la ligne d'une campagne photo (une caméra, un opérateur, un jour) : hauteur de caméra et son origine, correction de cap, objectif, recalage, licence. Les objets s'y réfèrent par leur champ « campagne ». Les photos visées sont gardées dans une seconde table, avec leur inclinaison et le recalage appliqué.</translation>
+    </message>
+    <message>
         <source>Data the landmarks were pointed on</source>
         <translation>Données sur lesquelles les repères ont été pointés</translation>
     </message>
     <message>
       <source>Record a picture campaign</source>
       <translation>Enregistrer une campagne de photos</translation>
-    </message>
-    <message>
-      <source>Adds to a capture GeoPackage, or brings up to date, the row of a picture campaign (one camera, one operator, one day): camera height and how it was obtained, heading correction, license. The objects refer to it by their 'campagne' field.</source>
-      <translation>Ajoute à un GeoPackage de saisie, ou met à jour, la ligne d'une campagne de photos (un appareil, un auteur, un jour) : hauteur de caméra et son origine, correction de cap, licence. Les objets s'y rattachent par leur champ « campagne ».</translation>
     </message>
     <message>
       <source>Campaign</source>
@@ -2622,10 +2642,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>Lens model</source>
       <translation>Modèle d'objectif</translation>
-    </message>
-      <message>
-        <source>Adds to a capture GeoPackage, or brings up to date, the row of a picture campaign (one camera, one operator, one day): camera height and how it was obtained, heading correction, position fix, license. The objects refer to it by their 'campagne' field.</source>
-        <translation>Ajoute à un GeoPackage de saisie, ou met à jour, la ligne d'une campagne de prises de vue (un appareil, un opérateur, un jour) : hauteur de caméra et son origine, correction d'azimut, recalage de position, licence. Les objets s'y rapportent par leur champ « campagne ».</translation>
     </message>
     <message>
         <source>Position fix to the east (m)</source>

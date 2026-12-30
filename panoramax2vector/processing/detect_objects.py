@@ -142,15 +142,22 @@ def _offset(origin, point) -> tuple[float, float]:
     )
 
 
-def _lens_reader():
-    """The lens of each flat picture, as chosen in the panel."""
+def _lens_reader(recorded: dict):
+    """The lens of each flat picture, as chosen in the panel.
+
+    :param recorded: {campaign: what the GeoPackage keeps of the choice}, filled
+        as the pictures are read
+    """
     try:
         choices = json.loads(PlgOptionsManager.get_plg_settings().lens_choices)
     except (TypeError, ValueError):
         choices = {}
     lenses = all_lenses()
     return lambda picture: chosen_lens(
-        picture, choices if isinstance(choices, dict) else {}, lenses
+        picture,
+        choices if isinstance(choices, dict) else {},
+        lenses,
+        recorded.get(campaign_code(context_from_picture(picture)), ""),
     )
 
 
@@ -322,7 +329,8 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
         features = self._pictures(client, area, feedback)
         feedback.pushInfo(self.tr("{} pictures read.").format(len(features)))
 
-        lens_of = _lens_reader()
+        recorded: dict = {}
+        lens_of = _lens_reader(recorded)
         settings: dict = {}
         unread_fixes: set = set()  # campaigns whose landmarks cannot be read
         tagged: set = set()  # campaigns whose pictures give the camera height
@@ -361,6 +369,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
             tag = picture.calibration.height
             if code not in settings or (tag is not None and code not in tagged):
                 row = read_campaign(geopackage, code) if geopackage else None
+                recorded[code] = (row or {}).get("objectif_modele") or ""
                 settings[code] = self._settings(
                     row or {}, default_height, None if tag is None else tag.meters
                 )

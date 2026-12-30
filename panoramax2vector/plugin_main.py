@@ -32,7 +32,7 @@ from panoramax2vector.gui.dlg_settings import PlgOptionsFactory
 from panoramax2vector.gui.panoramax_map_tool import PanoramaxMapTool
 from panoramax2vector.processing import Panoramax2VectorProvider
 from panoramax2vector.service.instance_registry import InstanceRegistry
-from panoramax2vector.toolbelt import PlgLogger, PlgOptionsManager, former_name
+from panoramax2vector.toolbelt import PlgLogger, PlgOptionsManager
 from panoramax2vector.toolbelt.translation import TsTranslator
 
 # ############################################################################
@@ -50,8 +50,6 @@ class Panoramax2VectorPlugin:
         """
         self.iface = iface
         self.log = PlgLogger().log
-        # before anything reads the settings or the profile
-        former_name.adopt()
         self.provider = None
 
         # translation

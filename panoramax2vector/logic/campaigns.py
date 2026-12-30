@@ -4,7 +4,9 @@
 
 That is the unit a camera height or a heading correction holds for. Each object
 captured records the campaign of its picture, and the GeoPackage keeps one row
-per campaign with what was known about it, the camera height included.
+per campaign with what was known about it, the camera height included. A second
+table keeps, for each picture aimed at, the tilt and the position fix applied to
+it.
 """
 
 from __future__ import annotations
@@ -24,11 +26,17 @@ from qgis.core import (
     QgsWkbTypes,
 )
 
+from panoramax2vector.logic import position_fix
+from panoramax2vector.logic.aimed_pixel import attitude_source
 from panoramax2vector.logic.field_types import DOUBLE, INTEGER, STRING
 
 #: Table of the campaigns in a capture GeoPackage.
 TABLE = "campagnes_photos"
 TITLE = "Campagnes photos"
+#: Table of the pictures aimed at, beside the one of the campaigns.
+SHOTS_TABLE = "campagnes_photos_prises"
+#: what the position fix of a picture comes from
+FROM_LANDMARKS, FROM_TAG = "repere", "tag"
 
 COLUMNS = (
     ("campagne", STRING),
@@ -50,6 +58,27 @@ COLUMNS = (
     ("recalage_reperes", STRING),
     ("recalage_reference", STRING),
     ("objectif", STRING),
+    #: the model chosen by the operator, whole: see lens_choice.recorded_lens
+    ("objectif_modele", STRING),
+    ("mise_a_jour", STRING),
+)
+
+SHOT_COLUMNS = (
+    ("campagne", STRING),
+    ("photo", STRING),
+    ("prise_de_vue", STRING),
+    ("lon", DOUBLE),  # shooting position, as published
+    ("lat", DOUBLE),
+    ("cap_deg", DOUBLE),
+    ("tangage", DOUBLE),
+    ("roulis", DOUBLE),
+    ("source_attitude", STRING),
+    ("rtk", INTEGER),
+    ("decalage_tag_est_m", DOUBLE),
+    ("decalage_tag_nord_m", DOUBLE),
+    ("decalage_est_m", DOUBLE),  # the one applied
+    ("decalage_nord_m", DOUBLE),
+    ("decalage_origine", STRING),
     ("mise_a_jour", STRING),
 )
 
@@ -89,15 +118,15 @@ def geopackage_of(layer) -> Path | None:
     return Path(path) if path.lower().endswith(".gpkg") else None
 
 
-def table_source(path: str | Path) -> str:
-    return f"{Path(path)}|layername={TABLE}"
+def table_source(path: str | Path, name: str = TABLE) -> str:
+    return f"{Path(path)}|layername={name}"
 
 
-def has_table(path: str | Path) -> bool:
+def has_table(path: str | Path, name: str = TABLE) -> bool:
     # asked before writing: a table which cannot be opened is never recreated
     metadata = QgsProviderRegistry.instance().providerMetadata("ogr")
     return Path(path).exists() and any(
-        item.name() == TABLE for item in metadata.querySublayers(str(path))
+        item.name() == name for item in metadata.querySublayers(str(path))
     )
 
 
@@ -113,21 +142,25 @@ def read_campaign(path: str | Path, code: str) -> dict | None:
     found = _find(table, code) if table.isValid() else None
     if found is None:
         return None
+    return _values(table, found, COLUMNS)
+
+
+def _values(table: QgsVectorLayer, feature, columns: tuple) -> dict:
     # an empty cell is a null QVariant under Qt5: give None instead
     return {
-        name: None if str(found[name]) == "NULL" else found[name]
-        for name, _type in COLUMNS
+        name: None if str(feature[name]) == "NULL" else feature[name]
+        for name, _type in columns
         if table.fields().lookupField(name) >= 0
     }
 
 
-def _create_table(path: Path) -> None:
+def _create_table(path: Path, name: str, columns: tuple) -> None:
     fields = QgsFields()
-    for name, field_type in COLUMNS:
-        fields.append(QgsField(name, field_type))
+    for column, field_type in columns:
+        fields.append(QgsField(column, field_type))
     options = QgsVectorFileWriter.SaveVectorOptions()
     options.driverName = "GPKG"
-    options.layerName = TABLE
+    options.layerName = name
     if path.exists():
         options.actionOnExistingFile = (
             QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
@@ -146,39 +179,136 @@ def _create_table(path: Path) -> None:
         raise OSError(error)
 
 
-def write_campaign(path: str | Path, row: dict) -> None:
-    """Add a campaign to a GeoPackage, or bring its row up to date.
-
-    :raises OSError: when the table cannot be written
-    """
-    path = Path(path)
-    if not has_table(path):
-        _create_table(path)
-    table = QgsVectorLayer(table_source(path), TITLE, "ogr")
+def _open(path: Path, name: str, columns: tuple, wanted) -> QgsVectorLayer:
+    """A table of the GeoPackage, created or completed with the columns wanted."""
+    if not has_table(path, name):
+        _create_table(path, name, columns)
+    table = QgsVectorLayer(table_source(path, name), name, "ogr")
     if not table.isValid():
-        raise OSError(f"{TABLE} cannot be read from {path}")
-    # a table made by an earlier version lacks the newer columns
+        raise OSError(f"{name} cannot be read from {path}")
+    # a table edited by hand may lack columns: nothing written is lost
     missing = [
-        QgsField(name, field_type)
-        for name, field_type in COLUMNS
-        if name in row and table.fields().lookupField(name) < 0
+        QgsField(column, field_type)
+        for column, field_type in columns
+        if column in wanted and table.fields().lookupField(column) < 0
     ]
     if missing:
         if not table.dataProvider().addAttributes(missing):
-            raise OSError(f"{TABLE} cannot be extended in {path}")
+            raise OSError(f"{name} cannot be extended in {path}")
         table.updateFields()
+    return table
+
+
+def _write_row(table: QgsVectorLayer, found, row: dict) -> bool:
     values = {
         table.fields().lookupField(name): value
         for name, value in row.items()
         if table.fields().lookupField(name) >= 0
     }
-    found = _find(table, row["campagne"])
     if found is None:
         feature = QgsFeature(table.fields())
         for index, value in values.items():
             feature.setAttribute(index, value)
-        done = table.dataProvider().addFeatures([feature])[0]
-    else:
-        done = table.dataProvider().changeAttributeValues({found.id(): values})
-    if not done:
+        return table.dataProvider().addFeatures([feature])[0]
+    return table.dataProvider().changeAttributeValues({found.id(): values})
+
+
+def write_campaign(path: str | Path, row: dict) -> None:
+    """Add a campaign to a GeoPackage, or bring its row up to date.
+
+    :raises OSError: when the table cannot be written
+    """
+    table = _open(Path(path), TABLE, COLUMNS, row)
+    if not _write_row(table, _find(table, row["campagne"]), row):
         raise OSError(f"{TABLE} cannot be written in {path}")
+
+
+def shot_row(picture, tilt: tuple, tag_shift: tuple) -> dict:
+    """What is kept of a picture aimed at.
+
+    :param tilt: (pitch, roll) corrected on it
+    :param tag_shift: (east, north) its tags ask for
+    """
+    where = position_fix.picture_position(picture)
+    date = getattr(picture, "date", None) or getattr(picture, "date_local", None)
+    return {
+        "photo": picture.get_id(),
+        "prise_de_vue": str(date or ""),
+        "lon": where.x(),
+        "lat": where.y(),
+        "cap_deg": float(getattr(picture, "heading", 0.0) or 0.0),
+        "tangage": round(tilt[0], 3),
+        "roulis": round(tilt[1], 3),
+        "source_attitude": attitude_source(picture, *tilt),
+        "rtk": int(bool(getattr(picture, "rtk_fix", False))),
+        "decalage_tag_est_m": tag_shift[0],
+        "decalage_tag_nord_m": tag_shift[1],
+    }
+
+
+def _applied_fix(shot: dict, landmarks: list) -> dict:
+    """The position fix of a kept picture, under the landmarks of its campaign."""
+    tagged = (
+        shot.get("decalage_tag_est_m") or 0.0,
+        shot.get("decalage_tag_nord_m") or 0.0,
+    )
+    shift = position_fix.shift_math.shift_for(
+        (shot["lon"], shot["lat"]),
+        position_fix.parse_time(shot.get("prise_de_vue")),
+        landmarks,
+        tagged if any(tagged) else None,
+        bool(shot.get("rtk")),
+    )
+    origin = ""
+    if shift and any(shift):
+        origin = FROM_LANDMARKS if position_fix.active(landmarks) else FROM_TAG
+    east, north = shift or position_fix.NO_SHIFT
+    return {
+        "decalage_est_m": round(east, 3),
+        "decalage_nord_m": round(north, 3),
+        "decalage_origine": origin,
+    }
+
+
+def read_shots(path: str | Path, code: str) -> list:
+    """The pictures aimed at in a campaign."""
+    if not code or not has_table(path, SHOTS_TABLE):
+        return []
+    table = QgsVectorLayer(table_source(path, SHOTS_TABLE), SHOTS_TABLE, "ogr")
+    return [
+        _values(table, feature, SHOT_COLUMNS)
+        for feature in table.getFeatures()
+        if feature["campagne"] == code
+    ]
+
+
+def write_shots(
+    path: str | Path, code: str, shots: list, landmarks: list | None, stamp: str = ""
+) -> None:
+    """Add pictures aimed at, and give each of the campaign its position fix.
+
+    :param landmarks: of the campaign, None to leave the fixes as they are
+    :raises OSError: when the table cannot be written
+    """
+    rows = {shot["photo"]: shot for shot in read_shots(path, code)}
+    changed = {shot["photo"]: shot for shot in shots}
+    rows.update({name: {**rows.get(name, {}), **new} for name, new in changed.items()})
+    if landmarks is not None:
+        for name, row in rows.items():
+            fix = _applied_fix(row, landmarks)
+            if any(row.get(key) != value for key, value in fix.items()):
+                changed[name] = row
+                row.update(fix)
+    if not changed:
+        return
+    wanted = [column for column, _type in SHOT_COLUMNS]
+    table = _open(Path(path), SHOTS_TABLE, SHOT_COLUMNS, wanted)
+    known = {
+        feature["photo"]: feature
+        for feature in table.getFeatures()
+        if feature["campagne"] == code
+    }
+    for name in changed:
+        row = {**rows[name], "campagne": code, "mise_a_jour": stamp}
+        if not _write_row(table, known.get(name), row):
+            raise OSError(f"{SHOTS_TABLE} cannot be written in {path}")

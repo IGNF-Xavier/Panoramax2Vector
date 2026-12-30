@@ -30,10 +30,16 @@ Unreleased
 - An object aimed at from several campaigns is computed with the settings of each camera (height, heading correction, lens, position fix), with a warning; they are noted in the new `calcul_campagnes` field of the objects.
 - Each aim keeps the pixel clicked, the lens, the tilt and the heading of the picture (`visees` version 2): recomputing starts from the pixel.
 - Recomputing from aims can read the flat pictures of a campaign with another lens, and go back to the one of the click.
+- A second table of the GeoPackage, `campagnes_photos_prises`, keeps the tilt and the position fix applied to each picture aimed at.
+- The lens model chosen for a campaign is kept whole in the GeoPackage, and read on another computer; so is the heading correction.
+- The panel says when the values of a campaign stay on this computer for lack of a GeoPackage.
+- A landmark can be set aside: it is kept and no longer counts.
 
 ### Changed
 
 - Objects captured by an earlier version keep their geometry but are no longer recomputed nor moved by a position fix: their aims have no pixel.
+- Landmarks are named objects in `recalage_reperes`; those of an earlier version cannot be read and are left as they are.
+- Settings saved under the former name of the plugin, Panoramax, are no longer brought over.
 
 ### Fixed
 

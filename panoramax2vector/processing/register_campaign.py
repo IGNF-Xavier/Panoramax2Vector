@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import json
+
 from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingException,
@@ -19,6 +21,7 @@ from panoramax2vector.logic.campaigns import (
     read_campaign,
     table_source,
     write_campaign,
+    write_shots,
 )
 
 #: what a position fix writes in the record of a campaign
@@ -34,6 +37,7 @@ FIX_COLUMNS = (
 class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
     DATABASE = "DATABASE"
     OUTPUT = "OUTPUT"
+    PICTURES = "PICTURES"
     #: parameter, column
     TEXTS = (
         ("CAMPAIGN", "campagne"),
@@ -45,6 +49,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("HEIGHT_ORIGIN", "hauteur_origine"),
         ("REFERENCE", "hauteur_reference"),
         ("LENS", "objectif"),
+        ("LENS_MODEL", "objectif_modele"),
         ("LANDMARKS", "recalage_reperes"),
         ("SHIFT_REFERENCE", "recalage_reference"),
     )
@@ -76,8 +81,9 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         return self.tr(
             "Adds to a capture GeoPackage, or brings up to date, the row of a "
             "picture campaign (one camera, one operator, one day): camera height "
-            "and how it was obtained, heading correction, position fix, license. The objects "
-            "refer to it by their 'campagne' field."
+            "and how it was obtained, heading correction, lens, position fix, license. "
+            "The objects refer to it by their 'campagne' field. The pictures aimed at are "
+            "kept in a second table, with their tilt and the position fix applied."
         )
 
     def flags(self):
@@ -103,6 +109,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             "MEASURED": self.tr("Calibrated camera height (m)"),
             "REFERENCE": self.tr("Calibrated on"),
             "LENS": self.tr("Lens model"),
+            "LENS_MODEL": self.tr("Lens model chosen, as data"),
             "HEADING": self.tr("Heading correction (degrees)"),
             "SHIFT_EAST": self.tr("Position fix to the east (m)"),
             "SHIFT_NORTH": self.tr("Position fix to the north (m)"),
@@ -116,6 +123,13 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
                     key, labels[key], optional=key != "CAMPAIGN"
                 )
             )
+        self.addParameter(
+            QgsProcessingParameterString(
+                self.PICTURES,
+                self.tr("Pictures aimed at, as a JSON list"),
+                optional=True,
+            )
+        )
         for key, _column in self.NUMBERS:
             self.addParameter(
                 QgsProcessingParameterNumber(
@@ -158,7 +172,25 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             )
         try:
             write_campaign(path, row)
+            self._write_pictures(path, row, parameters, context)
         except OSError as error:
             raise QgsProcessingException(str(error)) from error
         feedback.pushInfo(f"{TABLE}: {row['campagne']}")
         return {self.OUTPUT: table_source(path)}
+
+    def _write_pictures(self, path, row: dict, parameters, context) -> None:
+        """The pictures aimed at, fixed as the landmarks of the campaign say."""
+        given = self.parameterAsString(parameters, self.PICTURES, context)
+        try:
+            shots = json.loads(given) if given else []
+        except ValueError as error:
+            raise QgsProcessingException(
+                self.tr("The list of pictures cannot be read.")
+            ) from error
+        if not shots and "recalage_reperes" not in row:
+            return
+        kept = (read_campaign(path, row["campagne"]) or {}).get("recalage_reperes")
+        landmarks = (
+            None if position_fix.unreadable(kept) else position_fix.loads(kept or "")
+        )
+        write_shots(path, row["campagne"], shots, landmarks, row["mise_a_jour"])

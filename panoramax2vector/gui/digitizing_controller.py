@@ -89,6 +89,7 @@ from panoramax2vector.logic.calibration import (
     context_from_picture,
 )
 from panoramax2vector.logic.campaigns import (
+    SHOTS_TABLE,
     TABLE as CAMPAIGN_TABLE,
     CALIBRATED,
     CHECKED,
@@ -98,6 +99,7 @@ from panoramax2vector.logic.campaigns import (
     geopackage_of,
     has_table,
     read_campaign,
+    shot_row,
     table_source,
 )
 from panoramax2vector.logic.digitizing import (
@@ -140,7 +142,13 @@ from panoramax2vector.logic.lens import (
     load_lenses,
     tag_problem,
 )
-from panoramax2vector.logic.lens_choice import chosen_lens, lens_ratio, lens_setting
+from panoramax2vector.logic.lens_choice import (
+    chosen_lens,
+    lens_ratio,
+    lens_record,
+    lens_setting,
+    recorded_lens,
+)
 from panoramax2vector.logic.local_crs import is_suitable, local_crs
 from panoramax2vector.logic.locate import Located, locate
 from panoramax2vector.logic.model_layers import (
@@ -352,6 +360,7 @@ class DigitizingController(QObject):
         self.panel.shapeRequested.connect(self.close_shape)
         self.panel.settingsChanged.connect(self.apply_settings)
         self.panel.lensChosen.connect(self.choose_lens)
+        self._records: dict = {}  # (GeoPackage, campaign): its row
         #: position of a campaign fixed on landmarks
         self.fix = PositionFixFlow(self)
         self.found = ObjectsFlow(self)
@@ -1022,8 +1031,24 @@ class DigitizingController(QObject):
         if picture is None or campaign_code(context) == campaign_code(shown):
             return self.heading_offset
         library = self.calibration_library
-        known = library.get(context) or library.latest_for_rig(context)
+        known = library.get(context)
+        if known is None:
+            stored = self.campaign_record(context).get("correction_cap_deg")
+            if stored is not None:
+                return float(stored)
+            known = library.latest_for_rig(context)
         return known.offset if known else 0.0
+
+    def campaign_record(self, context: CalibrationContext) -> dict:
+        """What the GeoPackage of the target layer keeps of a campaign."""
+        path = geopackage_of(self.panel.target_layer())
+        code = campaign_code(context)
+        if path is None or not code:
+            return {}
+        key = (str(path), code)
+        if key not in self._records:
+            self._records[key] = read_campaign(path, code) or {}
+        return self._records[key]
 
     def _apply_heading(self) -> None:
         self.viewer.pano_widget.set_heading_offset(self.heading_offset)
@@ -1167,7 +1192,20 @@ class DigitizingController(QObject):
         """
         if not self._flat(picture):
             return None
-        return chosen_lens(picture, self._lens_choices(), self.lenses)
+        return chosen_lens(
+            picture, self._lens_choices(), self.lenses, self._stored_lens(picture)
+        )
+
+    def _stored_lens(self, picture) -> str:
+        """The choice of lens the GeoPackage keeps for the campaign of a picture."""
+        record = self.campaign_record(context_from_picture(picture))
+        return record.get("objectif_modele") or ""
+
+    def lens_record_of(self, picture) -> str | None:
+        """What the GeoPackage will keep of the choice made for a picture."""
+        if not self._flat(picture):
+            return None
+        return lens_record(picture, self._lens_choices(), self.lens_of(picture))
 
     def lens_pending(self, picture) -> bool:
         """Whether a recognised model waits for the operator's answer."""
@@ -1183,7 +1221,7 @@ class DigitizingController(QObject):
             return False
         choice = self._lens_choices().get(lens_setting(picture))
         if choice is None:
-            return True
+            return not recorded_lens(self._stored_lens(picture), picture)[0]
         # the chosen model has been removed since
         return bool(choice) and not any(item.key == choice for item in self.lenses)
 
@@ -1213,9 +1251,7 @@ class DigitizingController(QObject):
         sensor = picture.sensor or (0, 0)
         camera = picture.get_camera_model()
         before = self._lens_choices().get(self._rig_setting(picture))
-        path = geopackage_of(self.panel.target_layer())
-        code = campaign_code(context_from_picture(picture))
-        recorded = (read_campaign(path, code) or {}).get("objectif") if path else None
+        recorded = self.campaign_record(context_from_picture(picture)).get("objectif")
         # the sort is stable: imported models stay ahead of the bundled ones
         return sorted(
             (item for item in self.lenses if item.fits(camera, *sensor)),
@@ -1308,6 +1344,8 @@ class DigitizingController(QObject):
             items.insert(
                 0, (LENS_TAG, self.tr("From the picture: {0}").format(own.name))
             )
+        if lens and lens.key not in [key for key, _name in items]:
+            items.append((lens.key, lens.name))  # only the GeoPackage knows it
         self.panel.set_lenses(
             items,
             lens.key if lens else "",
@@ -1333,7 +1371,10 @@ class DigitizingController(QObject):
         self.write_campaign(
             self.panel.target_layer(),
             context_from_picture(picture),
-            {"lens": self.lens_label(picture)},
+            {
+                "lens": self.lens_label(picture),
+                "lens_model": self.lens_record_of(picture),
+            },
         )
 
     def confirm_lens(self, key: str) -> None:
@@ -1645,17 +1686,18 @@ class DigitizingController(QObject):
         """
         current = context_from_picture(self.current_picture)
         recorded = self.calibration_library.get(current)
-        inherited = (
-            self.calibration_library.latest_for_rig(current)
-            if recorded is None
-            else None
-        )
+        stored = inherited = None
+        if recorded is None:
+            stored = self.campaign_record(current).get("correction_cap_deg")
+            if stored is None:
+                inherited = self.calibration_library.latest_for_rig(current)
 
         if current.is_defined and current.key != self.calibration_key:
             # another session: adopt its own value, the latest of that rig, or none
             self.calibration_key = current.key
             source = recorded or inherited
-            self.set_heading_offset(source.offset if source else 0.0)
+            kept = source.offset if source else 0.0
+            self.set_heading_offset(kept if stored is None else float(stored))
 
         offset = self.heading_offset
 
@@ -1665,6 +1707,15 @@ class DigitizingController(QObject):
                     "Correction of {0:+.1f}° measured on this very session "
                     "({1}, {2}): verified."
                 ).format(offset, recorded.rig_label, recorded.day),
+                "info",
+            )
+            return
+
+        if stored is not None:
+            self.panel.set_calibration_status(
+                self.tr(
+                    "Correction of {0:+.1f}° kept in the GeoPackage for this campaign."
+                ).format(offset),
                 "info",
             )
             return
@@ -2164,6 +2215,10 @@ class DigitizingController(QObject):
         self._aimed[sighting.picture_id] = {
             "context": context,
             "lens": lens,
+            "lens_model": self.lens_record_of(picture),
+            "picture": shot_row(
+                picture, self.tilt_of(picture), position_fix.tag_shift(picture)
+            ),
             "shot": str(
                 getattr(picture, "date_local", None)
                 or getattr(picture, "date", "")
@@ -3131,7 +3186,7 @@ class DigitizingController(QObject):
         else:
             origin = aimed.get("origin", "default")
         heading = self.calibration_library.get(context)
-        lens = aimed.get("lens")
+        lens, model = aimed.get("lens"), aimed.get("lens_model")
         current = self.current_picture
         if (
             lens is None
@@ -3139,7 +3194,8 @@ class DigitizingController(QObject):
             and not self.lens_pending(current)
             and campaign_code(context_from_picture(current)) == campaign_code(context)
         ):
-            lens = self.lens_label(current)
+            lens, model = self.lens_label(current), self.lens_record_of(current)
+        pictures = aimed.get("pictures")
         row = {
             "CAMPAIGN": campaign_code(context),
             "DATE": context.day,
@@ -3155,6 +3211,8 @@ class DigitizingController(QObject):
             "INSTANCE": aimed.get("instance"),
             "LICENSE": aimed.get("license"),
             "LENS": lens,
+            "LENS_MODEL": model,
+            "PICTURES": json.dumps(pictures, ensure_ascii=False) if pictures else None,
             **self.fix.campaign_fields(context),
         }
         # nothing known of the height: leave what the record already says
@@ -3171,6 +3229,7 @@ class DigitizingController(QObject):
         parameters = {"DATABASE": str(path), **self.campaign_row(context, aimed)}
         try:
             run_algorithm("register_campaign", parameters)
+            self._records.clear()
         except QgsProcessingException as error:
             self.log(
                 message=f"Campaign {code} not recorded: {error}",
@@ -3198,10 +3257,8 @@ class DigitizingController(QObject):
         if self._address is not None:
             self._address["feature"] = feature.id()
             self._address = None
-        for vertex in self.session.vertices[:1]:
-            aimed = self._aimed.get(vertex.sightings[0].picture_id)
-            if aimed:
-                self.write_campaign(layer, aimed["context"], aimed)
+        for aimed in self._campaigns_aimed():
+            self.write_campaign(layer, aimed["context"], aimed)
         self.log(
             message=f"Panoramax digitizing: feature added to {layer.name()}",
             log_level=Qgis.MessageLevel.Success,
@@ -3226,6 +3283,23 @@ class DigitizingController(QObject):
             ).format(count),
             "info",
         )
+
+    def _campaigns_aimed(self) -> list:
+        """For each campaign of the object, what was known at its first aim and
+        the pictures of it aimed at."""
+        campaigns: dict = {}
+        for vertex in self.session.vertices:
+            for sighting in vertex.sightings + [vertex.top]:
+                aimed = self._aimed.get(sighting.picture_id) if sighting else None
+                if not aimed:
+                    continue
+                code = campaign_code(aimed["context"])
+                group = campaigns.setdefault(code, {**aimed, "pictures": {}})
+                group["pictures"][sighting.picture_id] = aimed["picture"]
+        return [
+            {**group, "pictures": list(group["pictures"].values())}
+            for group in campaigns.values()
+        ]
 
     def on_layers_removed(self, layer_ids) -> None:
         """A form must not outlive its layer."""
@@ -3291,7 +3365,7 @@ class DigitizingController(QObject):
         titles = titles_of({name for name, _source in tables}, models)
         found = []
         for name, source in tables:
-            if name == CAMPAIGN_TABLE:
+            if name in (CAMPAIGN_TABLE, SHOTS_TABLE):
                 continue
             layer = loaded.get(identity(path, name))
             new = layer is None
@@ -3824,6 +3898,7 @@ class DigitizingController(QObject):
 
     def show_campaign(self) -> None:
         """Which campaign the height and the lens below are about."""
+        self.show_storage()
         picture = self.current_picture
         if picture is not None and self.panel.lbl_state.text() in (
             self.tr("Ready: click on a street of the map to see its picture."),
@@ -4378,9 +4453,45 @@ class DigitizingController(QObject):
     # ------------------------------------------------------------------
 
     def _on_layer_chosen(self, _layer) -> None:
+        self._records.clear()
         self.refresh()
         # the GeoPackage of the layer may already know the campaign on screen
         self.refresh_camera_height()
+        self._adopt_campaign_record()
+
+    def _adopt_campaign_record(self) -> None:
+        """The heading correction and the lens the new GeoPackage keeps."""
+        picture = self.current_picture
+        if picture is None or not self.enabled:
+            return
+        context = context_from_picture(picture)
+        if (
+            self.calibration_library.get(context) is None
+            and self.campaign_record(context).get("correction_cap_deg") is not None
+        ):
+            self.calibration_key = None  # adopt it
+            self.refresh_calibration_status()
+        self.apply_tilt()
+        self.show_lens()
+
+    def show_storage(self) -> None:
+        """Say when what is known of the campaign stays on this computer."""
+        layer = self.panel.target_layer()
+        local = (
+            self.enabled
+            and self.current_picture is not None
+            and layer is not None
+            and (
+                geopackage_of(layer) is None
+                or layer.fields().lookupField("campagne") < 0
+            )
+        )
+        message = self.tr(
+            "The height, lens and position fix of this campaign stay on this "
+            "computer: the layer of the objects is not in a GeoPackage with a "
+            "'campagne' field."
+        )
+        self.panel.show_storage(message if local else "")
 
     def cleanup(self) -> None:
         """Release the canvas decorations."""
