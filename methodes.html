@@ -14,7 +14,7 @@
 <a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
 </header>
 <div class="shell">
-<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="recalage.html">8. Recaler la position</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Tests</p><ul><li><a href="test-localisation.html">1. Gain de localisation</a></li><li><a href="essai-terrain.html">2. Hauteurs sur le terrain</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li><li><a href="parcours.html">De la vidéo à la carte</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="recalage.html">8. Recaler la position</a></li><li><a href="annotations.html">9. Annotations des photos</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Tests</p><ul><li><a href="test-localisation.html">1. Gain de localisation</a></li><li><a href="essai-terrain.html">2. Hauteurs sur le terrain</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html" class="current" aria-current="page">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
 <main class="content">
 <h1>Méthodes</h1>
 
@@ -289,6 +289,16 @@ médian, le plus grand, le décalage commun et la dispersion qui reste une fois 
 un champ commun (<code>FIELD</code>) ou au plus près (<code>REACH</code>).</p>
 <h3 id="terrain">panoramax:terrain_altitude</h3>
 <p>Ajoute à des points leur altitude IGN et le modèle qui l'a donnée.</p>
+<h3 id="detect">panoramax:detect_objects</h3>
+<p>Propose des objets à partir des cadres publiés avec les photos d'une emprise (<code>EXTENT</code>,
+<code>INSTANCE</code>). <code>CAMPAIGNS</code> désigne un GeoPackage de saisie, pour reprendre la hauteur de caméra,
+le cap et le recalage de chaque campagne. <code>MIN_VIEWS</code> et <code>MIN_CONFIDENCE</code> écartent les
+détections isolées ou incertaines. Un objet cadré sur une seule photo est placé par son pied, de façon approchée :
+ces positions sont des propositions à vérifier.</p>
+<h3 id="surfaces">panoramax:complete_surfaces</h3>
+<p>Ajoute le quatrième coin aux polygones qui n'en ont que trois, en rectangle (angles droits, premier côté
+conservé) ou en parallélogramme (<code>SHAPE</code>). Les autres polygones sont recopiés ; la couche d'entrée n'est pas
+modifiée.</p>
 <h2 id="format">Format d'un modèle</h2>
 <pre><code>{
   "name": "Mon inventaire",

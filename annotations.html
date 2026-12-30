@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriel 9 : les objets annotés sur les photos · Panoramax pour QGIS</title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<input type="checkbox" id="menu" class="menu-toggle">
+<header class="topbar">
+<label for="menu" class="burger" aria-label="Menu">&#9776;</label>
+<a class="brand" href="index.html">Panoramax pour QGIS</a>
+<a class="gh" href="https://github.com/IGNF-Xavier/qgis_panoramax">GitHub</a>
+</header>
+<div class="shell">
+<nav class="side"><p class="group">Découvrir</p><ul><li><a href="index.html">Accueil</a></li><li><a href="installation.html">Installation</a></li><li><a href="prise-en-main.html">Prise en main</a></li><li><a href="parcours.html">De la vidéo à la carte</a></li></ul><p class="group">Tutoriels</p><ul><li><a href="modeles.html">1. Ce que je relève</a></li><li><a href="camera.html">2. Étalonner la hauteur de caméra</a></li><li><a href="deux-visees.html">3. Viser, puis nommer</a></li><li><a href="visee-unique.html">4. Visée unique et surfaces</a></li><li><a href="fiche.html">5. Fiche, photos et adresse</a></li><li><a href="hauteur.html">6. Hauteur d'un objet</a></li><li><a href="parcourir.html">7. Rues et campagnes</a></li><li><a href="recalage.html">8. Recaler la position</a></li><li><a href="annotations.html" class="current" aria-current="page">9. Annotations des photos</a></li><li><a href="precision.html">Réussir ses visées</a></li></ul><p class="group">Tests</p><ul><li><a href="test-localisation.html">1. Gain de localisation</a></li><li><a href="essai-terrain.html">2. Hauteurs sur le terrain</a></li></ul><p class="group">Références</p><ul><li><a href="methodes.html">Méthodes</a></li><li><a href="limites.html">Limites connues</a></li><li><a href="developpement.html">Développement</a></li></ul></nav>
+<main class="content">
+<h1>Tutoriel 9 : les objets annotés sur les photos</h1>
+
+<p>Certaines photos arrivent avec des cadres : des panneaux détectés par l'instance Panoramax, ou des objets encadrés
+par la personne qui les a versées. Le plugin les rassemble et les présente un à un, sans quitter l'onglet
+<strong>Saisie</strong>.</p>
+<h2 id="charger">Charger</h2>
+<p>Affichez la zone sur la carte (1,5 km de large au plus), cliquez <strong>Annotations Panoramax</strong>, puis
+<strong>Charger les annotations</strong>. La recherche se fait en arrière-plan.</p>
+<figure><a href="assets/img/annotations.jpg"><img src="assets/img/annotations.jpg" alt="Cinq panneaux trouvés : cadres sur les photos, repères sur la carte, vignettes dans le panneau." loading="lazy"></a><figcaption>Cinq panneaux trouvés : cadres sur les photos, repères sur la carte, vignettes dans le panneau.</figcaption></figure>
+<h2 id="saisir">Saisir un objet</h2>
+<p>La photo se tourne vers l'objet, et la photo de droite en montre une autre qui le voit aussi. Le cadre ne sert qu'à
+retrouver l'objet : la position vient de vos clics. Cliquez son <strong>pied</strong> au sol puis son <strong>sommet</strong>
+pour un objet ponctuel, chacun de ses points pour une ligne ou une surface.</p>
+<table><thead><tr><th>Touche</th><th>Effet</th></tr></thead><tbody><tr><td><kbd>Entrée</kbd></td><td>Saisir l'objet présenté</td></tr><tr><td><kbd>→</kbd></td><td>Passer au suivant sans rien décider</td></tr><tr><td><kbd>X</kbd></td><td>Écarter : mis de côté avec son motif, sans être proposé de nouveau</td></tr></tbody></table>
+<h2 id="types">Type et code</h2>
+<p>Les tags d'un cadre sont affichés tels que publiés : <strong>le type est choisi par vous</strong> parmi ceux de vos
+couches. Seuls les panneaux détectés par l'instance reçoivent d'office le type « Panneau de signalisation ». Leur code est
+calculé par Panoramax, parfois un jour ou deux après le versement : validez sans l'attendre, une recherche ultérieure
+l'ajoute aux panneaux déjà saisis, sans remplacer un code choisi à la main.</p>
+<h2 id="deja">Objets déjà saisis</h2>
+<p>Un objet déjà présent dans vos couches n'est pas reproposé, et le panneau dit combien ont été reconnus.</p>
+
+<footer>Photos des exemples : Panoramax, tdelmas, licence etalab-2.0. Orthophoto et altitudes : IGN, Géoplateforme.</footer>
+</main>
+</div>
+<script src="assets/js/navigation.js"></script>
+</body>
+</html>
