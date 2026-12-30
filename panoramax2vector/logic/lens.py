@@ -5,8 +5,9 @@
 The models are data rather than code, in the ``cameras.json`` format of OpenSfM,
 also written by OpenDroneMap. A picture may carry its own in the
 ``camera:distortion`` tag (StreetCam2Panoramax sends it), the plugin ships some
-in ``resources/lenses`` and a user can import their own. What a model does is in
-``lens_math.py``.
+in ``resources/lenses`` and a user can import their own, among which the
+``warp.json`` of stretched pictures (SuperView, HyperView). What a model does is
+in ``lens_math.py``.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ __all__ = [
     "LensError",
     "Warp",
     "all_lenses",
+    "fits_picture",
     "from_tag",
     "from_warp_tag",
     "import_lens",
@@ -61,15 +63,16 @@ __all__ = [
 LENSES_DIR = Path(__file__).resolve().parent.parent / "resources" / "lenses"
 
 #: why an entry for stretched pictures is left aside
-STRETCHED = "a stretched picture entry, not read from a file"
+STRETCHED = "stretched pictures without the settings to straighten them"
 
 
 def read_lens_file(path: str | Path) -> tuple[list, list]:
     """The cameras of a file, and why some of its entries are left aside.
 
-    A stretched entry (``camera:warp``), which StreetCam2Panoramax may keep in
-    the shared folder, is not read here and does not spoil the other cameras. A
-    camera which cannot be used rejects the whole file, and is named.
+    A stretched entry (``warp.json``) is read as a warp. One which only names
+    the field of the pictures, the camera having written no settings, is left
+    aside and does not spoil the others. A camera or a warp which cannot be used
+    rejects the whole file, and is named.
 
     :raises LensError: with the reason, when the file gives no camera
     """
@@ -84,18 +87,48 @@ def read_lens_file(path: str | Path) -> tuple[list, list]:
         content = {path.stem: content}
     lenses, aside = [], []
     for key, entry in content.items():
-        if isinstance(entry, dict) and (
-            "camera" in entry or entry.get("projection_type") == "warp"
-        ):
+        kind = _kind(entry)
+        if kind == STRETCHED:
             aside.append(f"{key}: {STRETCHED}")
             continue
         try:
-            lenses.append(parse_lens(entry, key))
+            if kind == WARP_TAG:
+                lenses.append(parse_warp(entry, _warp_key(key, entry)))
+            else:
+                lenses.append(parse_lens(entry, key))
         except LensError as error:
             raise LensError(f"camera '{key}': {error}") from error
     if not lenses:
         raise LensError(" ; ".join(aside))
     return lenses, aside
+
+
+def _kind(entry) -> str:
+    """What an entry of a file is: a warp, one without settings, or a camera."""
+    if not isinstance(entry, dict):
+        return ""
+    if entry.get("camera"):
+        return WARP_TAG
+    if set(entry) - {"images"} == {"field"} or entry.get("projection_type") == "warp":
+        return STRETCHED
+    return ""
+
+
+def _warp_key(key: str, entry: dict) -> str:
+    """The key of a warp: SuperView and HyperView of a camera are two."""
+    field = str(entry.get("field") or "").strip().lower()
+    return f"{key} {field}" if field and field not in key.lower() else key
+
+
+def fits_picture(model, camera: str, width: int, height: int) -> bool:
+    """Whether a lens or a warp was made for such a picture."""
+    if not isinstance(model, Warp):
+        return model.fits(camera, width, height)
+    if width and height:
+        if abs(width / height - model.width / model.height) > RATIO_TOLERANCE:
+            return False
+    name = camera.strip().lower().removeprefix("gopro ")
+    return bool(name) and name in f"{model.key} {model.name}".lower()
 
 
 def load_lenses(path: str | Path) -> list:

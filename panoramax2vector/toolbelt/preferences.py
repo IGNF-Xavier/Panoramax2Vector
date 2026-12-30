@@ -59,6 +59,7 @@ class PlgSettingsStructure:
     position_fixes: str = ""  # landmarks measured, by campaign
     fix_reference: str = ""  # layer the landmarks were last pointed on
     lens_choices: str = ""
+    tilt_measures: str = ""  # tilt given by the operator, by picture
     survey_file: str = ""  # GeoPackage which receives the objects
     survey_models: str = ""  # models surveyed, by priority
     recent_kinds: str = ""  # kinds of object captured last

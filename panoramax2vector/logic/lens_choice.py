@@ -21,6 +21,14 @@ from panoramax2vector.logic.lens import (
 )
 from panoramax2vector.logic.lens_math import LensError, Warp
 
+#: the operator says the pictures are stretched, without the means to read them
+DECLARED_STRETCHED = "stretched"
+
+
+def declared_stretched(choice) -> bool:
+    """Whether a choice is that declaration, with the field or without."""
+    return str(choice or "").partition(":")[0] == DECLARED_STRETCHED
+
 
 def lens_ratio(picture) -> float:
     sensor = picture.sensor or (0, 0)
@@ -70,9 +78,11 @@ def recorded_lens(text, picture) -> tuple:
         return False, None
     if lens is None:
         return True, None
+    # a warp may have been chosen for pictures which carry none; a plain lens
+    # never stands for the warp a picture carries
     stretched = bool(getattr(picture, "stretched", False))
     ratio = lens_ratio(picture)
-    fits = isinstance(lens, Warp) == stretched and (
+    fits = (isinstance(lens, Warp) or not stretched) and (
         not ratio or abs(ratio - lens.width / lens.height) <= RATIO_TOLERANCE
     )
     return (True, lens) if fits else (False, None)
@@ -92,13 +102,15 @@ def chosen_lens(picture, choices: dict, lenses: list, recorded: str = ""):
     said, kept = recorded_lens(recorded, picture)
     if choice is None and said:
         return kept  # chosen on another computer, maybe unknown on this one
+    if choice == "" or declared_stretched(choice):
+        return None  # no correction was asked for, or none can be made
+    known = lenses + ([kept] if kept else [])
     if getattr(picture, "stretched", False):
-        # no lens model can stand for the warp the picture carries
-        return None if choice == "" else from_warp_tag(getattr(picture, "warp_tag", ""))
-    own = from_tag(getattr(picture, "lens_tag", ""))
+        # no lens model can stand for a warp: another warp, else the picture's
+        own = from_warp_tag(getattr(picture, "warp_tag", ""))
+        known = [item for item in known if isinstance(item, Warp)]
+    else:
+        own = from_tag(getattr(picture, "lens_tag", ""))
     if choice is None or choice == TAG:
         return own
-    if not choice:
-        return None  # no correction was asked for
-    known = lenses + ([kept] if kept else [])
     return next((item for item in known if item.key == choice), own)

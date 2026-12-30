@@ -19,6 +19,10 @@ Unreleased
 
 ### Added
 
+- A "Campaign" tab says what is known of the campaign of the picture on screen (lens, pitch and roll, camera height, shot position) and from where, and leads to what is missing.
+- Pitch and roll of a picture measured on two vertical edges or more, or typed; they come before what the picture declares, are kept in `campagnes_photos_prises` (`attitude_mesuree`) and are used by the objects proposed from annotations.
+- The values of a lens can be typed, starting from a known model.
+- Stretched pictures (SuperView, HyperView): a `warp.json` can be imported, or read from the folder shared with StreetCam2Panoramax, even for pictures which carry no tag; a picture can be declared stretched when nothing says it.
 - Calibrations carried by the tags of the pictures, as StreetCam2Panoramax sends them: `camera:attitude`, `camera:height`, `position:shift` and `position:landmark` (several values per key). An unreadable tag, or one of another version, is left aside and the reason is shown.
 - Tilt read from, in this order, `camera:attitude`, `pers:pitch` / `pers:roll`, then the EXIF/XMP fields of the camera (never added up).
 - Camera height of a tag used after what was entered, calibrated or recorded in the GeoPackage here; when both differ, the gap is shown.
@@ -45,7 +49,7 @@ Unreleased
 
 - Objects proposed from annotations are read with the lens chosen for the campaign, as a click is; a stretched picture gives some when its `camera:warp` is used.
 - A picture without `pers:interior_orientation` no longer fails to load; twice as wide as high, it is read as a 360° one, in both views.
-- The folder shared with StreetCam2Panoramax follows `XDG_CONFIG_HOME`; a stretched entry there no longer hides the other cameras of its file, and what is left aside is named with its reason under the lens list of flat pictures, and in the log.
+- The folder shared with StreetCam2Panoramax follows `XDG_CONFIG_HOME`; a stretched entry without settings there no longer hides the other cameras of its file, and what is left aside is named with its reason under the lens list of flat pictures, and in the log.
 - A picture of another campaign in the second view is read with its own heading correction, and the position fix of a campaign only moves the aims made in it.
 - Landmarks which cannot be read are said and left as they are instead of being taken for none; aims of an unknown version are not rewritten.
 - A closed controller no longer answers the layer changes of its panel (access violation seen in the tests under QGIS 4.4).

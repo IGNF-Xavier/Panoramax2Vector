@@ -49,6 +49,7 @@ from panoramax2vector.gui.style import (
     localised,
 )
 from panoramax2vector.gui.wdg_actions import ActionBar
+from panoramax2vector.gui.wdg_campaign import CampaignPage
 from panoramax2vector.gui.wdg_kinds import KindChooser
 from panoramax2vector.gui.wdg_models import ModelsPage
 from panoramax2vector.gui.wdg_objects import ObjectsPage
@@ -62,7 +63,7 @@ from panoramax2vector.logic.photogrammetry import is_camera_height_plausible
 WGS84 = "EPSG:4326"
 
 #: The tabs of the panel, in order.
-TABS = ("capture", "survey", "models", "settings")
+TABS = ("capture", "campaign", "survey", "models", "settings")
 
 BANNER_STYLE_INFO = (
     "QLabel {background-color: #f5f6f8; color: #37404a; border-left: 3px solid "
@@ -173,12 +174,13 @@ class DlgDigitizing(QWidget):
         capture_page = QWidget()
         outer = QVBoxLayout(capture_page)
         outer.setContentsMargins(0, 0, 0, 0)
+        self.campaign = CampaignPage()
         self.survey = SurveyPage(PRIMARY)
         self.models = ModelsPage()
         self.settings = SettingsPage()
         for page, title in zip(
-            (capture_page, self.survey, self.models, self.settings),
-            (self.tr("Capture"), self.tr("Survey"),
+            (capture_page, self.campaign, self.survey, self.models, self.settings),
+            (self.tr("Capture"), self.tr("Campaign"), self.tr("Survey"),
              self.tr("Models"), self.tr("Settings")),
         ):  # fmt: skip
             # each tab scrolls by itself, so that the tabs stay in sight
@@ -222,9 +224,7 @@ class DlgDigitizing(QWidget):
         layout.addWidget(self.chooser)
         self.btn_rechoose = QPushButton()
         self.btn_rechoose.setVisible(False)
-        self.btn_rechoose.clicked.connect(
-            lambda _=False: self.rechooseRequested.emit()
-        )
+        self.btn_rechoose.clicked.connect(lambda _=False: self.rechooseRequested.emit())
         layout.addWidget(self.btn_rechoose)
 
         # -- the campaign of the pictures, above them in the viewer
@@ -243,9 +243,7 @@ class DlgDigitizing(QWidget):
         answers = QHBoxLayout()
         answers.addStretch(1)
         self.btn_campaign_fix = QPushButton(self.tr("Fix the position (optional)"))
-        self.btn_campaign_fix.clicked.connect(
-            lambda _=False: self.fixRequested.emit()
-        )
+        self.btn_campaign_fix.clicked.connect(lambda _=False: self.fixRequested.emit())
         self.btn_campaign_fix.setVisible(False)
         self.btn_campaign_calibrate = QPushButton(self.tr("Calibrate the height"))
         self.btn_campaign_calibrate.clicked.connect(self.calibrateRequested)
@@ -286,9 +284,7 @@ class DlgDigitizing(QWidget):
             lambda _=False: self.lensImportRequested.emit()
         )
         self.btn_lens_none = QPushButton(self.tr("No correction"))
-        self.btn_lens_none.clicked.connect(
-            lambda _=False: self.lensConfirmed.emit("")
-        )
+        self.btn_lens_none.clicked.connect(lambda _=False: self.lensConfirmed.emit(""))
         answers.addWidget(self.btn_lens_use, 1)
         answers.addWidget(self.btn_lens_import)
         answers.addWidget(self.btn_lens_none)
@@ -377,19 +373,25 @@ class DlgDigitizing(QWidget):
         actions = QVBoxLayout()
         layout.addLayout(actions)
 
-        # -- the campaign of the picture on screen: what depends on it
-        self.context_box = QgsCollapsibleGroupBox(self.tr("Campaign settings"))
-        self.context_box.setSaveCollapsedState(False)
-        self.context_box.setCollapsed(True)
+        # -- the campaign of the picture on screen: named here, set in its tab
+        self.context_box = QWidget()
         self.context_box.setVisible(False)
         context = QVBoxLayout(self.context_box)
+        context.setContentsMargins(0, 0, 0, 0)
         self.lbl_context = QLabel()
         self.lbl_context.setWordWrap(True)
         self.lbl_context.setStyleSheet("font-weight: bold;")
         context.addWidget(self.lbl_context)
+        self.btn_known = QPushButton()
+        self.btn_known.setFlat(True)
+        self.btn_known.setStyleSheet("QPushButton {color: #1f4e8c; text-align: left;}")
+        self.btn_known.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_known.clicked.connect(lambda _=False: self.go_to("campaign"))
+        context.addWidget(self.btn_known)
+        self.show_missing(0)
 
-        # -- the campaign itself: its height, lens and position
-        form = QFormLayout()
+        # -- the campaign itself: its height and lens, in its tab
+        form = self.campaign.height_form
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
         # the height is a proposal: always in sight, and free to be replaced
@@ -432,7 +434,14 @@ class DlgDigitizing(QWidget):
         self.btn_use_height.setVisible(False)
         form.addRow("", self.btn_use_height)
 
+        self.btn_restore_height = QPushButton()
+        self.btn_restore_height.setVisible(False)
+        self.btn_restore_height.clicked.connect(self.restoreHeightRequested)
+        form.addRow("", self.btn_restore_height)
+
         # -- flat pictures only: a wide lens has to be modelled
+        form = self.campaign.lens_form
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         self.lens_row = QWidget()
         lens_row = QHBoxLayout(self.lens_row)
         lens_row.setContentsMargins(0, 0, 0, 0)
@@ -447,9 +456,7 @@ class DlgDigitizing(QWidget):
                 "right model, aims away from the centre are wrong by several degrees."
             )
         )
-        self.cbo_lens.activated.connect(
-            self._on_lens_activated
-        )
+        self.cbo_lens.activated.connect(self._on_lens_activated)
         lens_row.addWidget(self.cbo_lens, 1)
         self.btn_import_lens = QPushButton(self.tr("Import..."))
         self.btn_import_lens.setToolTip(
@@ -466,7 +473,7 @@ class DlgDigitizing(QWidget):
 
         self.lbl_position = QLabel()
         self.lbl_position.setWordWrap(True)
-        form.addRow(self.tr("Shot position"), self.lbl_position)
+        self.campaign.position_layout.addWidget(self.lbl_position)
         self.btn_fix = QPushButton(self.tr("Fix the position (optional)..."))
         self.btn_fix.setIcon(icon("mIconGps"))
         self.btn_fix.setToolTip(
@@ -477,12 +484,7 @@ class DlgDigitizing(QWidget):
         )
         self.btn_fix.setVisible(False)
         self.btn_fix.clicked.connect(lambda _=False: self.fixRequested.emit())
-        form.addRow("", self.btn_fix)
-        self.btn_restore_height = QPushButton()
-        self.btn_restore_height.setVisible(False)
-        self.btn_restore_height.clicked.connect(self.restoreHeightRequested)
-        form.addRow("", self.btn_restore_height)
-        context.addLayout(form)
+        self.campaign.position_layout.addWidget(self.btn_fix)
 
         # -- everything below is optional: it lives in the settings tab
         self.grp_options = QgsCollapsibleGroupBox(self.tr("Options"))
@@ -980,7 +982,9 @@ class DlgDigitizing(QWidget):
         )
         box.addWidget(self.btn_fix_calibrate)
         self.btn_fix_apply = QPushButton()
-        self.btn_fix_apply.clicked.connect(lambda _=False: self.fixApplyRequested.emit())
+        self.btn_fix_apply.clicked.connect(
+            lambda _=False: self.fixApplyRequested.emit()
+        )
         box.addWidget(self.btn_fix_apply)
         row = QHBoxLayout()
         self.btn_fix_done = QPushButton(self.tr("Done"))
@@ -1289,6 +1293,14 @@ class DlgDigitizing(QWidget):
             self.cbo_lens.insertItem(0, self.tr("To be confirmed"), None)
             self.cbo_lens.setCurrentIndex(0)
 
+    def show_missing(self, count: int) -> None:
+        """Say on the capture tab how much of the campaign is still to give."""
+        self.btn_known.setText(
+            self.tr("What is known of it: {0} to complete \u203a").format(count)
+            if count
+            else self.tr("What is known of it \u203a")
+        )
+
     def set_position_status(self, text: str) -> None:
         """How well the shot on screen is positioned."""
         self.lbl_position.setText(localised(text))
@@ -1318,8 +1330,6 @@ class DlgDigitizing(QWidget):
         lens_first = not (self.lens_box.isHidden() or self.btn_lens_use.isHidden())
         shown = self._height_asked and not lens_first
         self.campaign_box.setVisible(shown)
-        # the question says it already
-        self.lbl_height.setVisible(not shown)
         self._signal_question()
 
     def _signal_question(self) -> None:
@@ -1607,8 +1617,7 @@ class DlgDigitizing(QWidget):
             active
             and (
                 session.pending is not None
-                or session.state
-                in (SessionState.AWAIT_APEX, SessionState.AWAIT_REFINE)
+                or session.state in (SessionState.AWAIT_APEX, SessionState.AWAIT_REFINE)
                 # one aim too many on a point is taken back
                 or (session.single_point and last is not None and bool(last.checks))
             )
@@ -1628,9 +1637,7 @@ class DlgDigitizing(QWidget):
         self.chk_third.setEnabled(not busy)
         self._capturing = busy
         self._active = active
-        self.btn_cancel.setText(
-            self.tr("Abort") if busy else self.tr("Stop capturing")
-        )
+        self.btn_cancel.setText(self.tr("Abort") if busy else self.tr("Stop capturing"))
         self.offer_vertex_height(
             last is not None
             and len(last.sightings) > 1
@@ -1650,9 +1657,7 @@ class DlgDigitizing(QWidget):
         self.btn_finish.setText(
             {
                 QgsWkbTypes.GeometryType.LineGeometry: self.tr("Finish the line"),
-                QgsWkbTypes.GeometryType.PolygonGeometry: self.tr(
-                    "Close the surface"
-                ),
+                QgsWkbTypes.GeometryType.PolygonGeometry: self.tr("Close the surface"),
             }.get(geometry, self.tr("Finish and fill the form"))
         )
         at_top = session.state is SessionState.AWAIT_APEX and session.single_point

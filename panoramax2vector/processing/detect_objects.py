@@ -27,9 +27,15 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
-from panoramax2vector.logic import aims, position_fix
+from panoramax2vector.logic import aims, measured_tilt, position_fix
 from panoramax2vector.logic.calibration import context_from_picture
-from panoramax2vector.logic.campaigns import CHECKED, campaign_code, read_campaign
+from panoramax2vector.logic.campaigns import (
+    CHECKED,
+    campaign_code,
+    measures_of,
+    read_campaign,
+    read_shots,
+)
 from panoramax2vector.logic.detected import (
     SIGN_TAG,
     detections,
@@ -39,7 +45,11 @@ from panoramax2vector.logic.detected import (
 )
 from panoramax2vector.logic.field_types import DOUBLE, INTEGER, STRING
 from panoramax2vector.logic.lens import all_lenses
-from panoramax2vector.logic.lens_choice import chosen_lens
+from panoramax2vector.logic.lens_choice import (
+    chosen_lens,
+    declared_stretched,
+    lens_setting,
+)
 from panoramax2vector.logic.photogrammetry import is_panoramic
 from panoramax2vector.model.picture import Picture
 from panoramax2vector.service.api_client import ApiClient
@@ -142,6 +152,16 @@ def _offset(origin, point) -> tuple[float, float]:
     )
 
 
+def _tilt_reader(measured: dict):
+    """The tilt the operator gave a picture, as the panel applies it.
+
+    :param measured: {picture: measure} kept in the GeoPackage, filled as the
+        campaigns are read; those of this computer win
+    """
+    local = measured_tilt.load(PlgOptionsManager.get_plg_settings().tilt_measures)
+    return lambda picture: local.get(picture.id) or measured.get(picture.id)
+
+
 def _lens_reader(recorded: dict):
     """The lens of each flat picture, as chosen in the panel.
 
@@ -152,13 +172,20 @@ def _lens_reader(recorded: dict):
         choices = json.loads(PlgOptionsManager.get_plg_settings().lens_choices)
     except (TypeError, ValueError):
         choices = {}
+    choices = choices if isinstance(choices, dict) else {}
     lenses = all_lenses()
-    return lambda picture: chosen_lens(
-        picture,
-        choices if isinstance(choices, dict) else {},
-        lenses,
-        recorded.get(campaign_code(context_from_picture(picture)), ""),
-    )
+
+    def lens_of(picture):
+        if declared_stretched(choices.get(lens_setting(picture))):
+            picture.stretched = True  # said by the operator: nothing to read it
+        return chosen_lens(
+            picture,
+            choices,
+            lenses,
+            recorded.get(campaign_code(context_from_picture(picture)), ""),
+        )
+
+    return lens_of
 
 
 class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
@@ -331,6 +358,8 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
 
         recorded: dict = {}
         lens_of = _lens_reader(recorded)
+        measured: dict = {}
+        tilt_of = _tilt_reader(measured)
         settings: dict = {}
         unread_fixes: set = set()  # campaigns whose landmarks cannot be read
         tagged: set = set()  # campaigns whose pictures give the camera height
@@ -370,6 +399,8 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
             if code not in settings or (tag is not None and code not in tagged):
                 row = read_campaign(geopackage, code) if geopackage else None
                 recorded[code] = (row or {}).get("objectif_modele") or ""
+                shots_kept = read_shots(geopackage, code) if geopackage else []
+                measured.update(measures_of(shots_kept))
                 settings[code] = self._settings(
                     row or {}, default_height, None if tag is None else tag.meters
                 )
@@ -399,6 +430,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                     code,
                     skipped,
                     lens_of,
+                    tilt_of,
                 )
                 if detection.confidence >= confidence
             )

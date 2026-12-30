@@ -33,6 +33,8 @@ from panoramax2vector.logic.tilt import camera_to_level, level_to_camera
 #: the Qt setting, which is what every other application uses, so a click that
 #: drifts a little - trackpad, high DPI screen, hand-held mouse - stays a click.
 MIN_DRAG_THRESHOLD_PX = 10
+#: pieces a traced edge is drawn with, so that it follows the lens
+SEGMENT_STEPS = 24
 
 #: Elevations sampled to draw the epipolar guide: on a tilted picture a
 #: vertical line of the scene shows up as a curve.
@@ -119,6 +121,7 @@ class PanoramaxWidget(QWidget):
         self._press_pos = None
         self._is_panning = False
         self._aim_markers = []
+        self._segments = []
         self._epipolar_samples = []
         self._plumb_lines = []
         #: boxes of the objects: ((left, top, right, bottom), label, number),
@@ -377,6 +380,14 @@ class PanoramaxWidget(QWidget):
         self._aim_markers = list(markers or [])
         self.update()
 
+    def set_segments(self, segments) -> None:
+        """Lines traced between two directions of the world, as of an edge.
+
+        :param segments: ((azimuth, elevation), (azimuth, elevation)) of each
+        """
+        self._segments = list(segments or [])
+        self.update()
+
     def set_plumb_lines(self, lines) -> None:
         """Show the vertical above the foot of objects, to aim at their top.
 
@@ -461,6 +472,7 @@ class PanoramaxWidget(QWidget):
         """Remove every digitizing decoration from the picture."""
         self._frames = []
         self._aim_markers = []
+        self._segments = []
         self._epipolar_samples = []
         self._plumb_lines = []
         self.update()
@@ -653,10 +665,50 @@ class PanoramaxWidget(QWidget):
             self._paint_plumb_lines(qp)
         if self._frames:
             self._paint_frames(qp)
+        if self._segments:
+            self._paint_segments(qp)
         if self._aim_markers:
             self._paint_markers(qp)
         if self.title:
             self._paint_title(qp)
+
+    def segment_path(self, segment) -> list:
+        """Widget positions along a segment, following what a straight line of
+        the scene looks like through the lens."""
+        vectors = []
+        for azimuth, elevation in segment:
+            az, el = math.radians(azimuth), math.radians(elevation)
+            vectors.append(
+                (math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el))
+            )
+        path = []
+        for step in range(SEGMENT_STEPS + 1):
+            share = step / SEGMENT_STEPS
+            x, y, z = (
+                (1.0 - share) * first + share * last for first, last in zip(*vectors)
+            )
+            length = math.sqrt(x * x + y * y + z * z) or 1.0
+            direction = (
+                math.degrees(math.atan2(x, y)) % 360.0,
+                math.degrees(math.asin(max(-1.0, min(1.0, z / length)))),
+            )
+            for pano_x, pano_y in self._pano_candidates(*self._as_seen(*direction)):
+                position = self.pano_to_widget(pano_x, pano_y)
+                if position is not None and -40 < position.x() < self.width() + 40:
+                    path.append(position)
+                    break
+        return path
+
+    def _paint_segments(self, qp: QPainter) -> None:
+        qp.save()
+        qp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        for segment in self._segments:
+            path = self.segment_path(segment)
+            for thickness, colour in ((5, QColor(0, 0, 0, 170)), (3, FRAME_COLOUR)):
+                qp.setPen(QPen(colour, thickness))
+                for first, last in zip(path, path[1:]):
+                    qp.drawLine(first, last)
+        qp.restore()
 
     def _paint_frames(self, qp: QPainter) -> None:
         """Surround the framed objects, their name above."""

@@ -373,7 +373,7 @@ class TestTabs(TestJourney):
         return widget.isVisibleTo(self.panel)
 
     def test_the_settings_tab_holds_the_options(self) -> None:
-        self.panel.tabs.setCurrentIndex(3)
+        self.panel.tabs.setCurrentIndex(4)
         self.assertEqual(self.panel.tab(), "settings")
         self.assertTrue(self.visible(self.panel.chk_single))
         self.assertIn("\u25cb", self.panel.settings.status["ortho"].text())
@@ -389,7 +389,7 @@ class TestTabs(TestJourney):
         self.assertTrue(self.visible(self.panel.models.editor()))
         # another tab and back: the model being edited is still there
         self.panel.tabs.setCurrentIndex(0)
-        self.panel.tabs.setCurrentIndex(2)
+        self.panel.tabs.setCurrentIndex(3)
         self.assertIsNotNone(self.panel.models.editor())
         self.panel.models.editor().done.emit(False)
         self.assertIsNone(self.panel.models.editor())
@@ -415,7 +415,7 @@ class TestTabs(TestJourney):
             self.assertEqual(self.panel.tab(), "capture")
             self.assertTrue(self.marked())
             # asked again by a refresh: the user stays where they went
-            self.panel.tabs.setCurrentIndex(3)
+            self.panel.tabs.setCurrentIndex(4)
             ask("A new campaign")
             self.assertEqual(self.panel.tab(), "settings")
             ask("")

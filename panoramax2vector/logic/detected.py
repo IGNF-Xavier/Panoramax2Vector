@@ -243,6 +243,7 @@ def detections(
     campaign: str = "",
     skipped=(),
     lens_of=None,
+    tilt_of=None,
 ) -> list:
     """Aims at the objects boxed in a picture.
 
@@ -255,6 +256,7 @@ def detections(
     :param picture: :class:`~panoramax2vector.model.picture.Picture`
     :param origin: shooting position to aim from, the published one by default
     :param lens_of: the lens of a flat picture, the one it carries by default
+    :param tilt_of: the tilt the operator measured on a picture, None by default
     """
     sensor = picture.sensor or []
     field_of_view = picture.field_of_view
@@ -268,7 +270,13 @@ def detections(
         if picture.stretched and lens is None:
             return []
     heading = float(picture.heading) + heading_offset
-    tilt = normalize_tilt(picture.pitch, picture.roll)
+    given = tilt_of(picture) if tilt_of else None
+    tilt = (
+        (given.pitch, given.roll)
+        if given
+        else normalize_tilt(picture.pitch, picture.roll)
+    )
+    source = given.source if given else attitude_source(picture, *tilt)
     model = model_of(lens)
 
     def angles(x: float, y: float) -> tuple[float, float]:
@@ -304,7 +312,7 @@ def detections(
                 field_of_view,
                 float(picture.heading),
                 *tilt,
-                attitude_source(picture, *tilt),
+                source,
             ),
             model=model,
             campaign=campaign,
@@ -315,7 +323,7 @@ def detections(
             azimuth=azimuth,
             elevation=elevation,
             picture_date=str(picture.date or "")[:10],
-            tilt_known=picture.has_tilt(),
+            tilt_known=picture.has_tilt() or given is not None,
             position_accuracy=picture.position_accuracy,
             shift=shift,
             tag_shift=position_fix.tag_shift(picture),

@@ -48,6 +48,7 @@ from panoramax2vector.toolbelt import PlgOptionsManager
 from tests.qgis import test_journey
 from tests.qgis.test_aims import Flat, aim, objects, recompute, vertex
 from tests.qgis.test_calibration_tags import picture
+from tests.qgis.test_warp import SUPERVIEW
 
 start_app()
 
@@ -135,20 +136,25 @@ class TestSharedLenses(unittest.TestCase):
     def test_the_folder_follows_xdg_config_home(self) -> None:
         self.assertEqual(lens.streetcam_lenses_dir(), self.shared)
 
-    def test_a_stretched_entry_is_said_and_the_other_cameras_stay(self) -> None:
+    def test_a_stretched_entry_is_read_as_a_warp(self) -> None:
         self.write(
-            "cameras.json",
-            {"Shared one": CAMERA, "Wide": {"type": "polynomial", "camera": CAMERA}},
+            "warp.json",
+            {"Stretched one": SUPERVIEW, "Wide": {"field": "S", "images": []}},
         )
+        self.write("cameras.json", {"Shared one": CAMERA})
         self.write("broken.json", {"Broken one": {**CAMERA, "focal": -1}})
+        self.write("bad.json", {"Bad warp": {"type": "polynomial", "camera": CAMERA}})
         problems = []
-        names = [item.name for item in lens.all_lenses(problems)]
-        self.assertIn("Shared one", names)
-        self.assertNotIn("Wide", names)
+        found = {item.key: item for item in lens.all_lenses(problems)}
+        self.assertIn("Shared one", found)
+        self.assertIsInstance(found["Stretched one"], lens.Warp)
+        self.assertNotIn("Wide", found)
+        self.assertNotIn("Bad warp", found)
         said = " ".join(problems)
-        self.assertIn("Wide", said)
+        self.assertIn(f"Wide: {lens.STRETCHED}", said)
         self.assertIn("broken.json", said)
         self.assertIn("Broken one", said)
+        self.assertIn("Bad warp", said)
 
 
 class TestChosenLensOfProposedObjects(unittest.TestCase):

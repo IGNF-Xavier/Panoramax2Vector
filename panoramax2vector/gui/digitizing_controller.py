@@ -56,6 +56,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QFileDialog
 
 from panoramax2vector.gui.model_dots import dot_html
+from panoramax2vector.gui.campaign_flow import CampaignFlow
 from panoramax2vector.gui.position_fix_flow import PositionFixFlow
 from panoramax2vector.gui.objects_flow import ObjectsFlow
 from panoramax2vector.gui.style import localised
@@ -119,7 +120,6 @@ from panoramax2vector.logic.photogrammetry import (
     spread_suggestions,
     suggest_second_shots,
 )
-from panoramax2vector.logic.tilt import normalize_tilt
 from panoramax2vector.logic.ground import ground_point
 from panoramax2vector.logic.height_calibration import (
     CalibrationError,
@@ -137,6 +137,7 @@ from panoramax2vector.logic.lens import (
     WARP_TAG,
     STRETCHED,
     all_lenses,
+    fits_picture,
     from_tag,
     from_warp_tag,
     load_lenses,
@@ -144,11 +145,13 @@ from panoramax2vector.logic.lens import (
 )
 from panoramax2vector.logic.lens_choice import (
     chosen_lens,
+    declared_stretched,
     lens_ratio,
     lens_record,
     lens_setting,
     recorded_lens,
 )
+from panoramax2vector.logic.lens_math import Warp
 from panoramax2vector.logic.local_crs import is_suitable, local_crs
 from panoramax2vector.logic.locate import Located, locate
 from panoramax2vector.logic.model_layers import (
@@ -364,6 +367,10 @@ class DigitizingController(QObject):
         #: position of a campaign fixed on landmarks
         self.fix = PositionFixFlow(self)
         self.found = ObjectsFlow(self)
+        #: the campaign tab: what is known, tilt and lens given by the operator
+        self.campaign_flow = CampaignFlow(self)
+        self.panel.fixRequested.connect(self.campaign_flow.stop)
+        self.panel.calibrateRequested.connect(self.campaign_flow.stop)
         map_tool.hit = self.found.mark_at
         viewer.pano_widget.frameClicked.connect(self.found.open)
         second_view.pano_widget.frameClicked.connect(self.found.open)
@@ -445,6 +452,7 @@ class DigitizingController(QObject):
         self.viewer.set_digitizing_hint("" if self.enabled else None)
         if not self.enabled:
             self.abort_feature()
+            self.campaign_flow.stop()
             self.fix.stop()
             self.found.clear()
             self.viewer.pano_widget.clear_overlay()
@@ -562,6 +570,7 @@ class DigitizingController(QObject):
             return
         self.height_key = context.key if context.is_defined else None
         self.show_height_status(context, context, "recorded")
+        self.campaign_flow.refresh()
 
     def known_height(self, context: CalibrationContext) -> CalibrationContext | None:
         """The height somebody entered or calibrated for a campaign, if any.
@@ -610,6 +619,7 @@ class DigitizingController(QObject):
             self.height_key = current.key
             self.panel.set_camera_height(height)
             self.session.camera_height = self.panel.camera_height()
+        self.campaign_flow.refresh()
 
     def _campaign_height(self, picture) -> tuple:
         """(origin, record, height) of the camera of the campaign of a picture."""
@@ -1014,11 +1024,7 @@ class DigitizingController(QObject):
 
     def tilt_of(self, picture) -> tuple[float, float]:
         """(pitch, roll) to correct on a picture."""
-        if picture is None or not self.panel.correct_tilt():
-            return 0.0, 0.0
-        return normalize_tilt(
-            getattr(picture, "pitch", None), getattr(picture, "roll", None)
-        )
+        return self.campaign_flow.tilt_of(picture)
 
     def offset_of(self, picture) -> float:
         """Heading correction of the camera of a picture.
@@ -1065,6 +1071,7 @@ class DigitizingController(QObject):
         ):
             widget.set_tilt(*self.tilt_of(picture))
             widget.set_lens(self.lens_of(picture))
+        self.campaign_flow.refresh()
 
     def ignored_tags(self, picture) -> str:
         """Tags of a picture left aside, with the reason, empty when there is none."""
@@ -1136,6 +1143,7 @@ class DigitizingController(QObject):
         )
         self.panel.offer_fix(offered)
         self.panel.offer_campaign_fix(offered)
+        self.campaign_flow.refresh()
 
     # ------------------------------------------------------------------
     # Lenses of flat pictures
@@ -1222,6 +1230,8 @@ class DigitizingController(QObject):
         choice = self._lens_choices().get(lens_setting(picture))
         if choice is None:
             return not recorded_lens(self._stored_lens(picture), picture)[0]
+        if declared_stretched(choice):
+            return False
         # the chosen model has been removed since
         return bool(choice) and not any(item.key == choice for item in self.lenses)
 
@@ -1231,7 +1241,12 @@ class DigitizingController(QObject):
             return from_warp_tag(getattr(picture, "warp_tag", "")) is not None
         sensor = picture.sensor or (0, 0)
         camera = picture.get_camera_model()
-        return any(item.fits(camera, *sensor) for item in self.lenses)
+        return any(item.fits(camera, *sensor) for item in self._plain_lenses())
+
+    def _plain_lenses(self) -> list:
+        """Models of pictures which are not stretched: a warp is never proposed,
+        nothing in such a picture says it was stretched."""
+        return [item for item in self.lenses if not isinstance(item, Warp)]
 
     def lens_label(self, picture) -> str | None:
         """What objects and campaigns keep of the lens, None for a 360° picture."""
@@ -1240,6 +1255,9 @@ class DigitizingController(QObject):
         lens = self.lens_of(picture)
         if lens:
             return lens.name
+        choice = self._lens_choices().get(lens_setting(picture)) or ""
+        if declared_stretched(choice):
+            return self.tr("Stretched picture, not corrected")
         if getattr(picture, "stretched", False) and not self.lens_recognised(picture):
             return self.tr("Stretched picture, not corrected")
         if self.lens_recognised(picture):
@@ -1254,7 +1272,7 @@ class DigitizingController(QObject):
         recorded = self.campaign_record(context_from_picture(picture)).get("objectif")
         # the sort is stable: imported models stay ahead of the bundled ones
         return sorted(
-            (item for item in self.lenses if item.fits(camera, *sensor)),
+            (item for item in self._plain_lenses() if item.fits(camera, *sensor)),
             key=lambda item: (
                 item.name != recorded,
                 item.key != before,
@@ -1322,22 +1340,31 @@ class DigitizingController(QObject):
             self.panel.set_lenses(None)
             self.ask_about_lens()
             return
+        sensor = picture.sensor or (0, 0)
+        camera = picture.get_camera_model()
+        lens = self.lens_of(picture)
         if getattr(picture, "stretched", False):
             warp = from_warp_tag(getattr(picture, "warp_tag", ""))
             text = self.tr("From the picture: {0}")
-            self.panel.set_lenses(
-                [(LENS_TAG, text.format(warp.name))] if warp else [],
-                LENS_TAG if self.lens_of(picture) else "",
-            )
+            items = [(LENS_TAG, text.format(warp.name))] if warp else []
+            items += [
+                (item.key, item.name)
+                for item in self.lenses
+                if isinstance(item, Warp) and fits_picture(item, camera, *sensor)
+            ]
+            current = "" if lens is None else LENS_TAG
+            if lens is not None and lens != warp:
+                current = lens.key
+            self.panel.set_lenses(items, current, aside=self.lenses_left_aside())
             self.ask_about_lens()
             return
-        sensor = picture.sensor or (0, 0)
-        camera = picture.get_camera_model()
         ordered = sorted(
             self.lenses,
-            key=lambda lens: (not lens.fits(camera, *sensor), lens.name.lower()),
+            key=lambda lens: (
+                not fits_picture(lens, camera, *sensor),
+                lens.name.lower(),
+            ),
         )
-        lens = self.lens_of(picture)
         items = [(item.key, item.name) for item in ordered]
         own = from_tag(getattr(picture, "lens_tag", ""))
         if own:
@@ -1362,7 +1389,7 @@ class DigitizingController(QObject):
             return
         choices = self._lens_choices()
         choices[lens_setting(picture)] = key
-        if key != LENS_TAG:
+        if key != LENS_TAG and not declared_stretched(key):
             choices[self._rig_setting(picture)] = key
         PlgOptionsManager.set_value_from_key("lens_choices", json.dumps(choices))
         self.apply_tilt()
@@ -1409,7 +1436,8 @@ class DigitizingController(QObject):
         sensor = (picture.sensor if picture else None) or (0, 0)
         camera = picture.get_camera_model() if picture else ""
         used = next(
-            (lens for lens in imported if lens.fits(camera, *sensor)), imported[0]
+            (lens for lens in imported if fits_picture(lens, camera, *sensor)),
+            imported[0],
         )
         self.choose_lens(used.key, picture)
         self.show_lens()
@@ -2101,6 +2129,9 @@ class DigitizingController(QObject):
         }.get(name)
         if button is None or (not self.enabled and name not in ("previous", "next")):
             return
+        if name == "cancel" and self.campaign_flow.measuring:
+            self.campaign_flow.undo()
+            return
         button().click()  # a disabled button ignores it
 
     def on_session_message(self, text: str, is_error: bool) -> None:
@@ -2162,6 +2193,9 @@ class DigitizingController(QObject):
         """
         if not self.enabled:
             return
+        if self.campaign_flow.measuring:  # this click traces a vertical
+            self.campaign_flow.aim(picture, seen)
+            return
         if self.calibrating is None and self.form is not None:
             if not self.measuring_top and not self.checking:
                 return
@@ -2188,6 +2222,7 @@ class DigitizingController(QObject):
         context = context_from_picture(picture)
         offset = self.offset_of(picture)
         lens = self.lens_label(picture)
+        measured = self.campaign_flow.source_of(picture)
         sighting = Sighting(
             camera_height=height,
             campaign=campaign_code(context),
@@ -2197,7 +2232,8 @@ class DigitizingController(QObject):
             pixel=seen
             and replace(
                 seen,
-                attitude_source=attitude_source(picture, seen.pitch, seen.roll),
+                attitude_source=measured
+                or attitude_source(picture, seen.pitch, seen.roll),
             ),
             model=model_of(self.lens_of(picture)) if self._flat(picture) else None,
             picture_id=picture.get_id(),
@@ -2207,7 +2243,8 @@ class DigitizingController(QObject):
             azimuth=azimuth,
             elevation=elevation,
             picture_date=self.picture_date(picture),
-            tilt_known=bool(getattr(picture, "has_tilt", lambda: False)()),
+            tilt_known=bool(measured)
+            or bool(getattr(picture, "has_tilt", lambda: False)()),
             position_accuracy=getattr(picture, "position_accuracy", None),
             time=position_fix.shot_time(picture),
             rtk=bool(getattr(picture, "rtk_fix", False)),
@@ -2217,7 +2254,10 @@ class DigitizingController(QObject):
             "lens": lens,
             "lens_model": self.lens_record_of(picture),
             "picture": shot_row(
-                picture, self.tilt_of(picture), position_fix.tag_shift(picture)
+                picture,
+                self.tilt_of(picture),
+                position_fix.tag_shift(picture),
+                measured,
             ),
             "shot": str(
                 getattr(picture, "date_local", None)
@@ -3230,6 +3270,7 @@ class DigitizingController(QObject):
         try:
             run_algorithm("register_campaign", parameters)
             self._records.clear()
+            self.campaign_flow.forget()
         except QgsProcessingException as error:
             self.log(
                 message=f"Campaign {code} not recorded: {error}",
@@ -3465,7 +3506,9 @@ class DigitizingController(QObject):
             return
         if self._surveying:
             self.close_survey()
-        if name == "models" and self.panel.models.editor() is None:
+        if name == "campaign":
+            self.campaign_flow.refresh()
+        elif name == "models" and self.panel.models.editor() is None:
             self.panel.models.reload()
         elif name == "settings":
             self.panel.settings.refresh()
@@ -3915,6 +3958,7 @@ class DigitizingController(QObject):
                 " · ".join(str(part) for part in parts if part) or self.tr("unknown")
             )
         )
+        self.campaign_flow.refresh()
 
     def refresh_overlay(self) -> None:
         """Draw the aims and the epipolar guide on both views."""
@@ -3996,6 +4040,9 @@ class DigitizingController(QObject):
             expected = self.direction_to(picture, point, ground)
             markers.append((*expected, "expected", self.tr("deduced corner")))
 
+        traced, segments = self.campaign_flow.decorations(picture)
+        markers.extend(traced)
+        widget.set_segments(segments)
         widget.set_frames(self.found.frames_of(picture_id))
         widget.set_aim_markers(markers)
         widget.set_plumb_lines(self.plumb_lines(picture_id))
@@ -4044,7 +4091,10 @@ class DigitizingController(QObject):
         ]
 
     def form_hint(self) -> str:
-        """Instruction displayed while calibrating, or while a form is open."""
+        """Instruction displayed while calibrating, measuring a tilt, or while a
+        form is open."""
+        if self.campaign_flow.measuring:
+            return self.campaign_flow.step()
         if self.calibrating is not None:
             return self.calibration_step()
         if self.measuring_top:
@@ -4107,7 +4157,8 @@ class DigitizingController(QObject):
 
         :param picture_id: identifier of the picture the hint is shown on
         """
-        if self.calibrating is not None or self.form is not None:
+        measuring = self.campaign_flow.measuring
+        if measuring or self.calibrating is not None or self.form is not None:
             return self.form_hint()
         if self.fix.active:
             return self.fix.hint()
@@ -4454,6 +4505,7 @@ class DigitizingController(QObject):
 
     def _on_layer_chosen(self, _layer) -> None:
         self._records.clear()
+        self.campaign_flow.forget()
         self.refresh()
         # the GeoPackage of the layer may already know the campaign on screen
         self.refresh_camera_height()

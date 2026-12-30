@@ -26,7 +26,7 @@ from qgis.core import (
     QgsWkbTypes,
 )
 
-from panoramax2vector.logic import position_fix
+from panoramax2vector.logic import measured_tilt, position_fix
 from panoramax2vector.logic.aimed_pixel import attitude_source
 from panoramax2vector.logic.field_types import DOUBLE, INTEGER, STRING
 
@@ -73,6 +73,7 @@ SHOT_COLUMNS = (
     ("tangage", DOUBLE),
     ("roulis", DOUBLE),
     ("source_attitude", STRING),
+    ("attitude_mesuree", INTEGER),  # given by the operator: wins over the picture
     ("rtk", INTEGER),
     ("decalage_tag_est_m", DOUBLE),
     ("decalage_tag_nord_m", DOUBLE),
@@ -223,11 +224,12 @@ def write_campaign(path: str | Path, row: dict) -> None:
         raise OSError(f"{TABLE} cannot be written in {path}")
 
 
-def shot_row(picture, tilt: tuple, tag_shift: tuple) -> dict:
+def shot_row(picture, tilt: tuple, tag_shift: tuple, measured: str = "") -> dict:
     """What is kept of a picture aimed at.
 
     :param tilt: (pitch, roll) corrected on it
     :param tag_shift: (east, north) its tags ask for
+    :param measured: source of the tilt when the operator gave it, else empty
     """
     where = position_fix.picture_position(picture)
     date = getattr(picture, "date", None) or getattr(picture, "date_local", None)
@@ -239,11 +241,28 @@ def shot_row(picture, tilt: tuple, tag_shift: tuple) -> dict:
         "cap_deg": float(getattr(picture, "heading", 0.0) or 0.0),
         "tangage": round(tilt[0], 3),
         "roulis": round(tilt[1], 3),
-        "source_attitude": attitude_source(picture, *tilt),
+        "source_attitude": measured or attitude_source(picture, *tilt),
+        "attitude_mesuree": int(bool(measured)),
         "rtk": int(bool(getattr(picture, "rtk_fix", False))),
         "decalage_tag_est_m": tag_shift[0],
         "decalage_tag_nord_m": tag_shift[1],
     }
+
+
+def measures_of(shots: list) -> dict:
+    """{picture: tilt the operator gave it} among the pictures kept."""
+    found = {}
+    for shot in shots:
+        if not shot.get("attitude_mesuree"):
+            continue
+        source = shot.get("source_attitude")
+        if source in measured_tilt.SOURCES:
+            found[shot["photo"]] = measured_tilt.Measure(
+                float(shot.get("tangage") or 0.0),
+                float(shot.get("roulis") or 0.0),
+                source,
+            )
+    return found
 
 
 def _applied_fix(shot: dict, landmarks: list) -> dict:

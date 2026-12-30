@@ -1750,6 +1750,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <source>Move the objects already captured ({0})</source>
         <translation>Déplacer les objets déjà saisis ({0})</translation>
     </message>
+    <message>
+      <source>Campaign</source>
+      <translation>Campagne</translation>
+    </message>
+    <message>
+      <source>What is known of it ›</source>
+      <translation>Ce que l’on sait d’elle ›</translation>
+    </message>
+    <message>
+      <source>What is known of it: {0} to complete ›</source>
+      <translation>Ce que l’on sait d’elle : {0} à compléter ›</translation>
+    </message>
 </context>
   <context>
     <name>DlgSecondView</name>
@@ -4098,6 +4110,348 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>no position fix</source>
       <translation>sans recalage</translation>
+    </message>
+  </context>
+  <context>
+    <name>CampaignFlow</name>
+    <message>
+      <source>Open a picture first.</source>
+      <translation>Ouvrez d’abord une photo.</translation>
+    </message>
+    <message>
+      <source>No model recognised</source>
+      <translation>Aucun modèle reconnu</translation>
+    </message>
+    <message>
+      <source>unknown</source>
+      <translation>inconnu</translation>
+    </message>
+    <message>
+      <source>tag</source>
+      <translation>tag</translation>
+    </message>
+    <message>
+      <source>no landmark</source>
+      <translation>aucun repère</translation>
+    </message>
+    <message>
+      <source>to do</source>
+      <translation>à faire</translation>
+    </message>
+    <message>
+      <source>These values are kept on this computer only: the objects are not going to a GeoPackage made for campaigns.</source>
+      <translation>Ces valeurs ne sont gardées que sur cet ordinateur : les objets ne vont pas dans un GeoPackage prévu pour les campagnes.</translation>
+    </message>
+    <message>
+      <source>First say which lens took these pictures (Capture tab): the measure depends on it.</source>
+      <translation>Dites d’abord quel objectif a pris ces photos (onglet Saisie) : la mesure en dépend.</translation>
+    </message>
+    <message>
+      <source>Trace other edges, long and in other directions, zoomed in: it gets surer with each.</source>
+      <translation>Tracez d’autres arêtes, longues et dans d’autres directions, en zoomant : la mesure est plus sûre à chacune.</translation>
+    </message>
+    <message>
+      <source>Without a lens model the measure is approximate.</source>
+      <translation>Sans modèle d’objectif, la mesure est approximative.</translation>
+    </message>
+    <message>
+      <source>Another edge checks it.</source>
+      <translation>Une autre arête la contrôle.</translation>
+    </message>
+    <message>
+      <source>Stretched: read with a warp. The values typed below would describe its camera before stretching.</source>
+      <translation>Étirée : lue avec un warp. Les valeurs saisies ci-dessous décriraient sa caméra avant étirement.</translation>
+    </message>
+    <message>
+      <source>Stretched, without what straightens it: import the warp.json of the recording. Until then it is read without correction, and the objects say so.</source>
+      <translation>Étirée, sans de quoi la redresser : importez le warp.json de la prise de vue. D’ici là elle est lue sans correction, et les objets le disent.</translation>
+    </message>
+    <message>
+      <source>A stretched picture needs its warp.json first: the values typed only describe the camera before stretching.</source>
+      <translation>Une photo étirée demande d’abord son warp.json : les valeurs saisies ne décrivent que la caméra avant étirement.</translation>
+    </message>
+    <message>
+      <source>typed</source>
+      <translation>saisi</translation>
+    </message>
+    <message>
+      <source>Values of an OpenSfM camera, the lengths as parts of the largest side.</source>
+      <translation>Valeurs d’une caméra OpenSfM, les longueurs en parts du plus grand côté.</translation>
+    </message>
+    <message>
+      <source>360° picture: nothing to correct</source>
+      <translation>Photo 360° : rien à corriger</translation>
+    </message>
+    <message>
+      <source>A model is recognised, to be confirmed</source>
+      <translation>Un modèle est reconnu, à confirmer</translation>
+    </message>
+    <message>
+      <source>to confirm</source>
+      <translation>à confirmer</translation>
+    </message>
+    <message>
+      <source>local</source>
+      <translation>local</translation>
+    </message>
+    <message>
+      <source>Stretched picture, not corrected</source>
+      <translation>Photo étirée, non corrigée</translation>
+    </message>
+    <message>
+      <source>No correction chosen</source>
+      <translation>Aucune correction choisie</translation>
+    </message>
+    <message>
+      <source>pitch {0:.1f}°, roll {1:.1f}°</source>
+      <translation>tangage {0:.1f}°, roulis {1:.1f}°</translation>
+    </message>
+    <message>
+      <source>measured on this picture: {0}</source>
+      <translation>mesuré sur cette photo : {0}</translation>
+    </message>
+    <message>
+      <source>typed for this picture: {0}</source>
+      <translation>saisi pour cette photo : {0}</translation>
+    </message>
+    <message>
+      <source>nothing in the picture</source>
+      <translation>rien dans la photo</translation>
+    </message>
+    <message>
+      <source>declared, but not corrected (see Settings)</source>
+      <translation>déclaré, mais non corrigé (voir Réglages)</translation>
+    </message>
+    <message>
+      <source>ignored</source>
+      <translation>ignoré</translation>
+    </message>
+    <message>
+      <source>{0:.2f} m by default</source>
+      <translation>{0:.2f} m par défaut</translation>
+    </message>
+    <message>
+      <source>to measure</source>
+      <translation>à mesurer</translation>
+    </message>
+    <message>
+      <source>fixed RTK position</source>
+      <translation>position RTK fixe</translation>
+    </message>
+    <message>
+      <source>shift published with the pictures</source>
+      <translation>décalage publié avec les photos</translation>
+    </message>
+    <message>
+      <source>Values the picture declares.</source>
+      <translation>Valeurs déclarées par la photo.</translation>
+    </message>
+    <message>
+      <source>Nothing declared: measure or type them.</source>
+      <translation>Rien de déclaré : mesurez-les ou saisissez-les.</translation>
+    </message>
+    <message>
+      <source>Measured on the verticals of this picture.</source>
+      <translation>Mesuré sur les verticales de cette photo.</translation>
+    </message>
+    <message>
+      <source>Typed for this picture.</source>
+      <translation>Saisi pour cette photo.</translation>
+    </message>
+    <message>
+      <source>Stretched picture: import the warp.json of the recording first.</source>
+      <translation>Photo étirée : importez d’abord le warp.json de la prise de vue.</translation>
+    </message>
+    <message>
+      <source>Click the bottom of a vertical edge ({0}).</source>
+      <translation>Cliquez le bas d’une arête verticale ({0}).</translation>
+    </message>
+    <message>
+      <source>Click the top of the same edge ({0}).</source>
+      <translation>Cliquez le haut de la même arête ({0}).</translation>
+    </message>
+    <message>
+      <source>Pitch {0:.1f}°, roll {1:.1f}°, within about {2:.1f}°.</source>
+      <translation>Tangage {0:.1f}°, roulis {1:.1f}°, à environ {2:.1f}° près.</translation>
+    </message>
+    <message>
+      <source>Campaign: {0}</source>
+      <translation>Campagne : {0}</translation>
+    </message>
+    <message>
+      <source>These values are kept in the campaign data, with your vector data ({0}).</source>
+      <translation>Ces valeurs sont conservées dans les données de campagne, avec vos données vectorielles ({0}).</translation>
+    </message>
+    <message>
+      <source>Edge too short: take a longer one. {0}</source>
+      <translation>Arête trop courte : prenez-en une plus longue. {0}</translation>
+    </message>
+    <message>
+      <source>The two edges are too close to one another: take one far to the left or to the right of the first.</source>
+      <translation>Les deux arêtes sont trop proches : prenez-en une bien à gauche ou à droite de la première.</translation>
+    </message>
+    <message>
+      <source>Edge too short: take a longer one.</source>
+      <translation>Arête trop courte : prenez-en une plus longue.</translation>
+    </message>
+    <message>
+      <source>These edges would tilt the camera by more than 45°: one of them is not vertical.</source>
+      <translation>Ces arêtes inclineraient la caméra de plus de 45° : l’une d’elles n’est pas verticale.</translation>
+    </message>
+    <message>
+      <source>One edge disagrees by {0:.1f}°: is it really vertical?</source>
+      <translation>Une arête s’écarte de {0:.1f}° : est-elle vraiment verticale ?</translation>
+    </message>
+    <message>
+      <source>{0:.2f} m, given for this campaign</source>
+      <translation>{0:.2f} m, donnée pour cette campagne</translation>
+    </message>
+    <message>
+      <source>{0:.2f} m, from the pictures</source>
+      <translation>{0:.2f} m, fournie par les photos</translation>
+    </message>
+    <message>
+      <source>{0:.2f} m, from the pictures, not checked</source>
+      <translation>{0:.2f} m, fournie par les photos, non vérifiée</translation>
+    </message>
+    <message>
+      <source>{0:.2f} m, from the picture metadata</source>
+      <translation>{0:.2f} m, tirée des métadonnées</translation>
+    </message>
+    <message>
+      <source>{0:.2f} m, taken from another day</source>
+      <translation>{0:.2f} m, reprise d’un autre jour</translation>
+    </message>
+    <message>
+      <source>{0} landmark(s)</source>
+      <translation>{0} repère(s)</translation>
+    </message>
+  </context>
+  <context>
+    <name>CampaignPage</name>
+    <message>
+      <source>Open a picture to see what is known of its campaign.</source>
+      <translation>Ouvrez une photo pour voir ce que l’on sait de sa campagne.</translation>
+    </message>
+    <message>
+      <source>What is known</source>
+      <translation>Ce que l’on sait</translation>
+    </message>
+    <message>
+      <source>Camera and height</source>
+      <translation>Caméra et hauteur</translation>
+    </message>
+    <message>
+      <source>Lens</source>
+      <translation>Objectif</translation>
+    </message>
+    <message>
+      <source>Pitch and roll</source>
+      <translation>Tangage et roulis</translation>
+    </message>
+    <message>
+      <source>Camera height</source>
+      <translation>Hauteur de caméra</translation>
+    </message>
+    <message>
+      <source>Shot position</source>
+      <translation>Recalage</translation>
+    </message>
+    <message>
+      <source>Pictures published with their calibration by StreetCam2Panoramax arrive with these lines filled.</source>
+      <translation>Les photos publiées avec leur calibration par StreetCam2Panoramax arrivent avec ces lignes remplies.</translation>
+    </message>
+    <message>
+      <source>Complete the camera and height</source>
+      <translation>Compléter la caméra et la hauteur</translation>
+    </message>
+    <message>
+      <source>Start capturing</source>
+      <translation>Commencer la saisie</translation>
+    </message>
+    <message>
+      <source>Positive when the camera looks up.</source>
+      <translation>Positif quand la caméra regarde vers le haut.</translation>
+    </message>
+    <message>
+      <source>Positive when the right side of the camera goes down.</source>
+      <translation>Positif quand le côté droit de la caméra descend.</translation>
+    </message>
+    <message>
+      <source>Measure on the verticals</source>
+      <translation>Mesurer sur les verticales</translation>
+    </message>
+    <message>
+      <source>Trace two real vertical edges, of walls or posts, in the picture: click the bottom then the top of each.</source>
+      <translation>Tracez deux vraies verticales, de murs ou de poteaux, dans la photo : cliquez le bas puis le haut de chacune.</translation>
+    </message>
+    <message>
+      <source>Back to the picture&apos;s values</source>
+      <translation>Revenir aux valeurs de la photo</translation>
+    </message>
+    <message>
+      <source>Type the values of a lens</source>
+      <translation>Saisir les valeurs d’un objectif</translation>
+    </message>
+    <message>
+      <source>Projection</source>
+      <translation>Projection</translation>
+    </message>
+    <message>
+      <source>Image (px)</source>
+      <translation>Image (px)</translation>
+    </message>
+    <message>
+      <source>Focal length</source>
+      <translation>Focale</translation>
+    </message>
+    <message>
+      <source>Focal x</source>
+      <translation>Focale x</translation>
+    </message>
+    <message>
+      <source>Focal y</source>
+      <translation>Focale y</translation>
+    </message>
+    <message>
+      <source>Start from a known model</source>
+      <translation>Partir d’un modèle connu</translation>
+    </message>
+    <message>
+      <source>Use these values</source>
+      <translation>Utiliser ces valeurs</translation>
+    </message>
+    <message>
+      <source>What is known, and from where</source>
+      <translation>Ce que l’on sait, et d’où</translation>
+    </message>
+    <message>
+      <source>Complete or change</source>
+      <translation>Compléter ou modifier</translation>
+    </message>
+    <message>
+      <source>Kept with your data</source>
+      <translation>Conservation</translation>
+    </message>
+    <message>
+      <source>Stretched picture?</source>
+      <translation>Image étirée ?</translation>
+    </message>
+    <message>
+      <source>No</source>
+      <translation>Non</translation>
+    </message>
+    <message>
+      <source>Pitch and roll of this picture</source>
+      <translation>Tangage et roulis de cette photo</translation>
+    </message>
+    <message>
+      <source>Pitch</source>
+      <translation>Tangage</translation>
+    </message>
+    <message>
+      <source>Roll</source>
+      <translation>Roulis</translation>
     </message>
   </context>
 </TS>
