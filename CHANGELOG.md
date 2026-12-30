@@ -26,6 +26,10 @@ Unreleased
 - A camera tag of a flat picture which cannot be used (`camera:distortion`, `camera:warp`) says why.
 - `contrat/`: reference cases of the interface with StreetCam2Panoramax (tags, lenses, directions, camera height, position fix).
 
+### Fixed
+
+- A closed controller no longer answers the layer changes of its panel (access violation seen in the tests under QGIS 4.4).
+
 ## 1.7.1-exp - 2026-12-30
 
 ### Changed

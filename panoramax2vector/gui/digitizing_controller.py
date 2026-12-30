@@ -361,11 +361,7 @@ class DigitizingController(QObject):
         self.panel.fixReferenceChanged.connect(self.fix.set_reference)
         self.panel.lensImportRequested.connect(self.ask_lens_file)
         self.panel.lensConfirmed.connect(self.confirm_lens)
-        self.panel.cbo_layer.layerChanged.connect(lambda _: self.refresh())
-        # the GeoPackage of the layer may already know the campaign on screen
-        self.panel.cbo_layer.layerChanged.connect(
-            lambda _: self.refresh_camera_height()
-        )
+        self.panel.cbo_layer.layerChanged.connect(self._on_layer_chosen)
         self.panel.surveyRequested.connect(self.show_survey)
         self.panel.survey.startRequested.connect(self.apply_survey)
         self.panel.survey.cancelled.connect(self.close_survey)
@@ -4309,11 +4305,21 @@ class DigitizingController(QObject):
     # Housekeeping
     # ------------------------------------------------------------------
 
+    def _on_layer_chosen(self, _layer) -> None:
+        self.refresh()
+        # the GeoPackage of the layer may already know the campaign on screen
+        self.refresh_camera_height()
+
     def cleanup(self) -> None:
         """Release the canvas decorations."""
         self._closed = True
         self.fix.stop()
         self._cancel_search()
+        # a closed controller must not answer the layers removed after it
+        try:
+            self.panel.cbo_layer.layerChanged.disconnect(self._on_layer_chosen)
+        except (TypeError, RuntimeError):
+            pass
         try:
             QgsProject.instance().layersWillBeRemoved.disconnect(self.on_layers_removed)
             QgsProject.instance().layerTreeRoot().addedChildren.disconnect(

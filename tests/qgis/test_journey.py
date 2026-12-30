@@ -149,6 +149,14 @@ class TestJourney(unittest.TestCase):
         self.point(2.0)
         self.assertEqual(layer.featureCount(), 2)
 
+    def test_a_closed_controller_ignores_the_layers(self) -> None:
+        """The panel may outlive it: answering then crashed QGIS 4.4."""
+        self.start(self.memory_layer("Point"))
+        self.controller.cleanup()
+        with mock.patch.object(self.controller, "refresh_camera_height") as asked:
+            QgsProject.instance().removeAllMapLayers()
+        asked.assert_not_called()
+
     def test_the_object_is_marked_where_the_second_view_should_see_it(self) -> None:
         self.start(self.memory_layer("Point"))
         self.controller.handle_aim(70.0, -16.0, ONE)
