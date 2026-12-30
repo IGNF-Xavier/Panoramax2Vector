@@ -24,7 +24,7 @@ from qgis.core import (
 from qgis.testing import start_app
 
 from panoramax.gui.wdg_settings import add_ortho, has_ortho
-from panoramax.logic import aims, position_fix
+from panoramax.logic import aims, position_fix, shapes
 from panoramax.logic.calibration import context_from_picture
 from panoramax.logic.campaigns import campaign_code, read_campaign, write_campaign
 from panoramax.logic.photogrammetry import LocalFrame, Sighting
@@ -279,6 +279,91 @@ class TestAlgorithms(unittest.TestCase):
         self.assertEqual(
             (points[0].x(), points[0].y()), (points[-1].x(), points[-1].y())
         )
+
+    def fixed_surface(self, shape: str, corners: list) -> list:
+        """Meters each vertex of a surface closed from three aims moves east.
+
+        The fix drifts between the three aims: 1, 2 and 5 m.
+        """
+        marks = [mark_at(0, 0, 1.0, 1000.0), mark_at(0, 0, 5.0, 1100.0)]
+        vertices = [
+            type(
+                "V",
+                (),
+                {
+                    "sightings": [Sighting("one", HERE, azimuth, -15.0, time=moment)],
+                    "top": None,
+                    "height_in_z": False,
+                },
+            )()
+            for azimuth, moment in ((60.0, 1000.0), (90.0, 1025.0), (120.0, 1100.0))
+        ]
+        ring = ", ".join(
+            f"{700000 + x} {6600000 + y}" for x, y in corners + corners[:1]
+        )
+        layer = memory(
+            "Polygon?crs=EPSG:2154&field=campagne:string&field=visees:string(0)",
+            [
+                (
+                    QgsGeometry.fromWkt(f"Polygon(({ring}))"),
+                    {
+                        "campagne": "c",
+                        "visees": aims.record(vertices, 2.0, shape=shape),
+                    },
+                )
+            ],
+        )
+        _results, output, _context = run(
+            ApplyPositionFixAlgorithm(),
+            {
+                "INPUT": layer,
+                "LANDMARKS": position_fix.dumps(marks),
+                "CAMPAIGN": "c",
+                "OUTPUT": "memory:",
+            },
+        )
+        to_wgs84 = QgsCoordinateTransform(
+            layer.crs(),
+            QgsCoordinateReferenceSystem("EPSG:4326"),
+            QgsProject.instance(),
+        )
+        before, after = (
+            [
+                to_wgs84.transform(QgsPointXY(v.x(), v.y()))
+                for v in next(source.getFeatures()).geometry().vertices()
+            ]
+            for source in (layer, output)
+        )
+        self.assertEqual(len(after), 5)
+        self.assertEqual(after[0], after[-1])
+        self.after = [LocalFrame(after[0]).to_enu(point) for point in after[:4]]
+        return [LocalFrame(a).to_enu(b)[0] for a, b in zip(before, after)]
+
+    def test_each_corner_of_a_closed_surface_gets_its_own_move(self) -> None:
+        moved = self.fixed_surface(
+            shapes.PARALLELOGRAM, [(0, 0), (4, 0), (5, 2), (1, 2)]
+        )
+        # the corner which was not aimed at follows the three others: 1 - 2 + 5
+        for found, expected in zip(moved, (1.0, 2.0, 5.0, 4.0, 1.0)):
+            self.assertAlmostEqual(found, expected, 1)
+
+    def test_a_rectangle_stays_a_rectangle(self) -> None:
+        moved = self.fixed_surface(shapes.RECTANGLE, [(0, 0), (4, 0), (4, 2), (0, 2)])
+        self.assertAlmostEqual(moved[0], 1.0, 1)
+        self.assertAlmostEqual(moved[1], 2.0, 1)
+        a, b, c, d = self.after
+        side = (b[0] - a[0], b[1] - a[1])
+        for start, end in ((b, c), (a, d)):
+            across = (end[0] - start[0], end[1] - start[1])
+            cosine = (side[0] * across[0] + side[1] * across[1]) / (
+                math.hypot(*side) * math.hypot(*across)
+            )
+            self.assertAlmostEqual(cosine, 0.0, 3)
+
+    def test_a_rectangle_edited_by_hand_keeps_its_shape(self) -> None:
+        moved = self.fixed_surface(shapes.RECTANGLE, [(0, 0), (4, 0), (4, 2), (-1, 3)])
+        for found, expected in zip(moved, (1.0, 2.0, 5.0, 4.0, 1.0)):
+            self.assertAlmostEqual(found, expected, 1)
 
     def test_the_check_says_how_good_the_fix_is_between_landmarks(self) -> None:
         marks = [mark_at(n * 100, 0, 1.0 + n, n * 60.0) for n in range(3)]

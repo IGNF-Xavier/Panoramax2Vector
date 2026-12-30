@@ -15,6 +15,12 @@ Unreleased
 ### Removed
 
 -->
+## Unreleased
+
+### Fixed
+
+- Position fix of a surface closed from three corners: the first corner and the computed one were moved by the shift of another corner when the fix drifted between the aims.
+
 ## 1.7.0-exp - 2026-12-30
 
 ### Added

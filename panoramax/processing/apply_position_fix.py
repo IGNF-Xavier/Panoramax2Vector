@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import math
 
 from qgis.core import (
     NULL,
@@ -29,13 +30,16 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
-from panoramax.logic import aims, position_fix
+from panoramax.logic import aims, position_fix, shapes
 from panoramax.logic.campaigns import read_campaign
 from panoramax.logic.field_types import INTEGER
+from panoramax.logic.photogrammetry import LocalFrame
 
 CAMPAIGN_FIELD = "campagne"
 #: id of the object moved, in an output holding only those
 SOURCE_ID = "fid_source"
+#: a corner this far from where the shape puts it was edited by hand, in meters
+EDITED_M = 0.05
 
 
 def move_geometry(geometry: QgsGeometry, moves: list, transform) -> QgsGeometry:
@@ -65,6 +69,51 @@ def _vertex_id(geometry: QgsGeometry, index: int):
     return identifier
 
 
+def move_closed_surface(
+    geometry: QgsGeometry, moves: list, transform, shape: str
+) -> QgsGeometry:
+    """A surface closed from three aimed corners, with each corner moved.
+
+    The corner which was not aimed at follows the three others. A rectangle is
+    then closed again, unless its corners were edited since.
+
+    :param moves: (east, north) of the three aimed corners
+    """
+    (e0, n0), (e1, n1), (e2, n2) = moves
+    result = move_geometry(geometry, [*moves, (e0 - e1 + e2, n0 - n1 + n2)], transform)
+    if shape != shapes.RECTANGLE:
+        return result
+
+    def corners(of: QgsGeometry) -> list:
+        return [
+            transform.transform(
+                QgsPointXY(vertex.x(), vertex.y()),
+                QgsCoordinateTransform.TransformDirection.ReverseTransform,
+            )
+            for vertex in list(of.vertices())[:4]
+        ]
+
+    before = corners(geometry)
+    frame = LocalFrame(before[0])
+    flat = [frame.to_enu(point) for point in before]
+    try:
+        kept = shapes.fourth_corner(*flat[:3], shape)
+        if max(math.dist(a, b) for a, b in zip(kept, flat[2:])) > EDITED_M:
+            return result
+        closed = shapes.fourth_corner(
+            *(frame.to_enu(point) for point in corners(result)[:3]), shape
+        )
+    except ValueError:  # three corners on a line: no rectangle to keep
+        return result
+    for index, east_north in zip((2, 3), closed):
+        where = transform.transform(frame.to_wgs84(*east_north))
+        point = list(result.vertices())[index].clone()
+        point.setX(where.x())
+        point.setY(where.y())
+        result.get().moveVertex(_vertex_id(result, index), point)
+    return result
+
+
 def fixed_feature(feature, landmarks: list, transform) -> QgsFeature | None:
     """A feature moved by a fix, None when it keeps no aims or does not move."""
     index = feature.fields().lookupField(aims.FIELD)
@@ -75,7 +124,14 @@ def fixed_feature(feature, landmarks: list, transform) -> QgsFeature | None:
     if all(abs(east) < 0.005 and abs(north) < 0.005 for east, north in moves):
         return None
     output = QgsFeature(feature)
-    output.setGeometry(move_geometry(feature.geometry(), moves, transform))
+    geometry = feature.geometry()
+    shape = json.loads(content).get("forme")
+    # three aims, four corners and the closing one
+    corners = sum(1 for _ in geometry.vertices())
+    if shape in shapes.SHAPES and len(moves) == 3 and corners == 5:
+        output.setGeometry(move_closed_surface(geometry, moves, transform, shape))
+    else:
+        output.setGeometry(move_geometry(geometry, moves, transform))
     output.setAttribute(index, content)
     for name, value in zip(
         (position_fix.STATE_FIELD, position_fix.METERS_FIELD),
