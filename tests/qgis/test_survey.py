@@ -58,10 +58,12 @@ class TestSurvey(test_journey.TestJourney):
         self.assertTrue(self.panel.btn_survey.isHidden())
 
     def test_the_campaign_is_asked_about_once_the_page_is_left(self) -> None:
+        viewer = self.controller.viewer  # the question sits outside the panel
+        viewer.set_digitizing_panel_visible(True)
         self.panel.ask_calibration("?")
-        self.assertFalse(self.panel.campaign_box.isVisibleTo(self.panel))
+        self.assertFalse(self.panel.campaign_box.isVisibleTo(viewer))
         self.page.btn_cancel.click()
-        self.assertTrue(self.panel.campaign_box.isVisibleTo(self.panel))
+        self.assertTrue(self.panel.campaign_box.isVisibleTo(viewer))
 
     def test_a_project_with_its_layers_asks_nothing(self) -> None:
         self.start("mobilier")

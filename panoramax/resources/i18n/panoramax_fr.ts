@@ -25,6 +25,28 @@
 <context>
     <name>DlgImageViewer</name>
     <message>
+      <source>Loading the picture...</source>
+      <translation>Chargement de la photo...</translation>
+    </message>
+    <message>
+      <source>Photo {}</source>
+      <translation>Photo {}</translation>
+    </message>
+    <message>
+      <source>No picture yet.
+
+1. Say what you survey, in the Survey tab.
+2. Click on the map, on a Panoramax street.
+3. Click on an object in the picture,
+or find the objects the pictures already show.</source>
+      <translation>Aucune photo affichée.
+
+1. Dites ce que vous relevez, dans l'onglet Relevé.
+2. Cliquez sur la carte, sur une rue Panoramax.
+3. Cliquez sur un objet dans la photo,
+ou cherchez les objets que les photos montrent déjà.</translation>
+    </message>
+    <message>
         <location filename="../../gui/dlg_image_viewer.py" line="62"/>
         <source>&lt;div style=&apos;text-align: center;&apos;&gt;&lt;table style=&apos;display: inline-block; border-collapse: collapse;&apos;&gt;&lt;colgroup&gt;&lt;col style=&apos;width: 140px;&apos;&gt;&lt;/colgroup&gt;&lt;tr&gt;&lt;td style=&apos;text-align: left; padding-right: 10px;&apos;&gt;&lt;b&gt;{pic_label}:&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;a href=&apos;https://explore.panoramax.fr?pic={pic_id}&apos;&gt;{pic_id}&lt;/a&gt; {rank_str}&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&apos;text-align: left; padding-right: 10px;&apos;&gt;&lt;b&gt;{author_label}:&lt;/b&gt;&lt;/td&gt;&lt;td&gt;{author}&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&apos;text-align: left; padding-right: 10px;&apos;&gt;&lt;b&gt;{date_label}:&lt;/b&gt;&lt;/td&gt;&lt;td&gt;{date}&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&apos;text-align: left; padding-right: 10px;&apos;&gt;&lt;b&gt;{license_label}:&lt;/b&gt;&lt;/td&gt;&lt;td&gt;{license}&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&apos;text-align: left; padding-right: 10px;&apos;&gt;&lt;b&gt;{instance_label}:&lt;/b&gt;&lt;/td&gt;&lt;td&gt;{instance}&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/div&gt;</source>
         <translation type="unfinished"></translation>
@@ -79,6 +101,18 @@
   </context>
 <context>
     <name>PanoramaxMapTool</name>
+    <message>
+      <source>Error while searching picture: check the instance and your network connection.</source>
+      <translation>Recherche de photo impossible : vérifiez l'instance et votre connexion.</translation>
+    </message>
+    <message>
+      <source>No pictures found in the area</source>
+      <translation>Aucune photo à cet endroit</translation>
+    </message>
+    <message>
+      <source>The picture could not be loaded: check the instance and your network connection.</source>
+      <translation>La photo n'a pas pu être chargée : vérifiez l'instance et votre connexion.</translation>
+    </message>
     <message>
         <location filename="../../gui/panoramax_map_tool.py" line="180"/>
         <source>Searching picture with area: {search_area_param}</source>
@@ -342,6 +376,94 @@
   <context>
     <name>DigitizingController</name>
     <message>
+      <source>Now click the top of the object, in the picture of its foot.</source>
+      <translation>Cliquez maintenant le sommet de l'objet, sur la photo de son pied.</translation>
+    </message>
+    <message>
+      <source>Click on a Panoramax street: the layers are created there, in the coordinate system of the place.</source>
+      <translation>Cliquez sur une rue Panoramax : les couches y seront créées, dans le système de coordonnées du lieu.</translation>
+    </message>
+    <message>
+      <source>Zoom the map on the place you survey, or open a picture first: the coordinate system of the new layers depends on it.</source>
+      <translation>Zoomez la carte sur le lieu du relevé, ou ouvrez d’abord une photo : le système de coordonnées des nouvelles couches en dépend.</translation>
+    </message>
+    <message>
+      <source>3 corners from one picture</source>
+      <translation>3 coins pris sur la même photo</translation>
+    </message>
+    <message>
+      <source>deduced corner</source>
+      <translation>coin déduit</translation>
+    </message>
+    <message>
+      <source>4th corner deduced ({})</source>
+      <translation>4e coin déduit ({})</translation>
+    </message>
+    <message>
+      <source>parallelogram</source>
+      <translation>parallélogramme</translation>
+    </message>
+    <message>
+      <source>rectangle</source>
+      <translation>rectangle</translation>
+    </message>
+    <message>
+      <source>{} point(s) from one picture</source>
+      <translation>{} point(s) sur une seule photo</translation>
+    </message>
+    <message>
+      <source>The three corners are on a line: no surface to close.</source>
+      <translation>Les trois coins sont alignés : pas de surface à fermer.</translation>
+    </message>
+    <message>
+      <source>Three corners. Aim at the fourth, or close the surface as a rectangle or a parallelogram.</source>
+      <translation>Trois coins. Visez le quatrième, ou fermez la surface en rectangle ou en parallélogramme.</translation>
+    </message>
+    <message>
+      <source>Click its top, above one of its points, to get the height. Or save without it.</source>
+      <translation>Cliquez son sommet, au-dessus d'un de ses points, pour avoir la hauteur. Ou enregistrez sans.</translation>
+    </message>
+    <message>
+      <source>{0}: click its foot on the ground, then its top.</source>
+      <translation>{0} : cliquez son pied, au sol, puis son sommet.</translation>
+    </message>
+    <message>
+      <source>Now click the top of the object, in one of the two pictures of its foot.</source>
+      <translation>Cliquez maintenant le sommet de l'objet, sur l'une des deux photos de son pied.</translation>
+    </message>
+    <message>
+      <source>{0}: click its foot on the ground.</source>
+      <translation>{0} : cliquez son pied, au sol.</translation>
+    </message>
+    <message>
+      <source>Click point {} again, on another picture: move with the arrows.</source>
+      <translation>Cliquez à nouveau le point {}, sur une autre photo : avancez avec les flèches.</translation>
+    </message>
+    <message>
+      <source>&lt;b&gt;Campaign of {0} ({1}) not calibrated&lt;/b&gt;: heights and distances are approximate. A pedestrian crossing or an object of known height calibrates it.</source>
+      <translation>&lt;b&gt;Campagne du {0} ({1}) non étalonnée&lt;/b&gt; : hauteurs et distances approximatives. Un passage piéton ou un objet de hauteur connue l'étalonne.</translation>
+    </message>
+    <message>
+      <source>Redo</source>
+      <translation>Refaire</translation>
+    </message>
+    <message>
+      <source>Camera height {0:.2f} m entered for this campaign.</source>
+      <translation>Hauteur de caméra {0:.2f} m saisie pour cette campagne.</translation>
+    </message>
+    <message>
+      <source>Camera height {0:.2f} m calibrated for this campaign.</source>
+      <translation>Hauteur de caméra {0:.2f} m étalonnée pour cette campagne.</translation>
+    </message>
+    <message>
+      <source>Click the same object here: second aim.</source>
+      <translation>Cliquez ici sur le même objet : deuxième visée.</translation>
+    </message>
+    <message>
+      <source>{0}: aim at each point, then 'Finish'.</source>
+      <translation>{0} : visez chaque point, puis « Terminer ».</translation>
+    </message>
+    <message>
         <source>Reading the terrain altitude...</source>
         <translation>Lecture de l’altitude du terrain…</translation>
     </message>
@@ -379,11 +501,11 @@
     </message>
     <message>
       <source>Aim at the top of the object, in one of the two pictures used for this vertex.</source>
-      <translation>Visez le haut de l'objet, sur l'une des deux photos utilisées pour ce sommet.</translation>
+      <translation>Visez le haut de l'objet, sur l'une des deux photos utilisées pour ce point.</translation>
     </message>
     <message>
       <source>Aim at the same vertex again, from another shot, to adjust it.</source>
-      <translation>Visez à nouveau le même sommet, depuis une autre prise de vue, pour l'ajuster.</translation>
+      <translation>Visez à nouveau le même point, depuis une autre prise de vue, pour l'ajuster.</translation>
     </message>
     <message>
       <source>Last picture of the sequence.</source>
@@ -443,7 +565,7 @@
     </message>
     <message>
       <source>Object captured ({} vertices). Remember to save your edits.</source>
-      <translation>Objet saisi (sommets : {}). Pensez à enregistrer vos modifications.</translation>
+      <translation>Objet saisi (points : {}). Pensez à enregistrer vos modifications.</translation>
     </message>
     <message>
       <source>aim 1</source>
@@ -463,19 +585,19 @@
     </message>
     <message>
       <source>A line needs at least two vertices.</source>
-      <translation>Une ligne demande au moins deux sommets.</translation>
+      <translation>Une ligne demande au moins deux points.</translation>
     </message>
     <message>
       <source>A polygon needs at least three vertices.</source>
-      <translation>Un polygone demande au moins trois sommets.</translation>
+      <translation>Un polygone demande au moins trois points.</translation>
     </message>
     <message>
       <source>Vertex {} captured. Aim at the foot of the next one, or finish the object from the panel.</source>
-      <translation>Sommet {} saisi. Visez le pied du suivant, ou terminez l'objet.</translation>
+      <translation>Point {} saisi. Visez le pied du suivant, ou terminez l'objet.</translation>
     </message>
     <message>
       <source>Vertex {} captured. Aim at the next vertex, or finish the object from the panel.</source>
-      <translation>Sommet {} saisi. Visez le sommet suivant, ou terminez l'objet.</translation>
+      <translation>Point {} saisi. Visez le point suivant, ou terminez l'objet.</translation>
     </message>
     <message>
       <source>First aim recorded. Aim at the same point in the other picture, inside the highlighted band, or move on with the arrows.</source>
@@ -602,6 +724,10 @@
       <translation>Lue dans les métadonnées de la photo.</translation>
     </message>
     <message>
+      <source>Height kept: {0:.2f} m</source>
+      <translation>Hauteur retenue : {0:.2f} m</translation>
+    </message>
+    <message>
       <source>Height kept: {0:.2f} m (± {1:.2f} m)</source>
       <translation>Hauteur retenue : {0:.2f} m (± {1:.2f} m)</translation>
     </message>
@@ -698,8 +824,8 @@
       <translation>sommet</translation>
     </message>
     <message>
-      <source>Camera height not checked: the distance depends on it. The 'Calibrate...' button next to it takes a few clicks.</source>
-      <translation>Hauteur de caméra non vérifiée : la distance en dépend. Le bouton « Étalonner... » à côté d'elle prend quelques clics.</translation>
+      <source>Camera height not checked: the distance depends on it. A few clicks calibrate it: 'Calibrate the height', or the campaign settings.</source>
+      <translation>Hauteur de caméra non vérifiée : la distance en dépend. Quelques clics l'étalonnent : « Étalonner la hauteur », ou « Réglages de la campagne ».</translation>
     </message>
     <message>
       <source>Import a lens model</source>
@@ -929,6 +1055,102 @@
   <context>
     <name>DlgDigitizing</name>
     <message>
+      <source>Keep three corners</source>
+      <translation>Garder les 3 coins</translation>
+    </message>
+    <message>
+      <source>The fourth corner is hidden: opposite sides are parallel.</source>
+      <translation>Le quatrième coin est caché : les côtés opposés sont parallèles.</translation>
+    </message>
+    <message>
+      <source>Close as a parallelogram</source>
+      <translation>Fermer en parallélogramme</translation>
+    </message>
+    <message>
+      <source>The fourth corner is hidden: right angles, the side between the first two corners is kept.</source>
+      <translation>Le quatrième coin est caché : angles droits, le côté entre les deux premiers coins est conservé.</translation>
+    </message>
+    <message>
+      <source>Close as a rectangle</source>
+      <translation>Fermer en rectangle</translation>
+    </message>
+    <message>
+      <source>Place the point from this aim alone: it must be on the ground, as the corner of a surface or the foot of an object.</source>
+      <translation>Place le point d'après cette seule visée : il doit être au sol, comme le coin d'une surface ou le pied d'un objet.</translation>
+    </message>
+    <message>
+      <source>Only visible in this picture</source>
+      <translation>Visible sur cette photo seulement</translation>
+    </message>
+    <message>
+      <source>Finish without the height</source>
+      <translation>Terminer sans la hauteur</translation>
+    </message>
+    <message>
+      <source>For walls or fences whose height changes along the line.</source>
+      <translation>Pour les murs ou les clôtures dont la hauteur change le long du tracé.</translation>
+    </message>
+    <message>
+      <source>Also at every point of lines and surfaces</source>
+      <translation>Aussi à chaque point des lignes et des surfaces</translation>
+    </message>
+    <message>
+      <source>Once a point object is located on the ground, one click on its top gives its height. It can be left out each time.</source>
+      <translation>Une fois un objet ponctuel placé au sol, un clic sur son sommet donne sa hauteur. On peut s'en passer à chaque fois.</translation>
+    </message>
+    <message>
+      <source>Height: click the top after the foot</source>
+      <translation>Hauteur : cliquer le sommet après le pied</translation>
+    </message>
+    <message>
+      <source>Close the surface</source>
+      <translation>Fermer la surface</translation>
+    </message>
+    <message>
+      <source>Finish the line</source>
+      <translation>Terminer la ligne</translation>
+    </message>
+    <message>
+      <source>Finish or cancel the object in progress first.</source>
+      <translation>Terminez ou abandonnez d'abord la saisie en cours.</translation>
+    </message>
+    <message>
+      <source>Delete the last point</source>
+      <translation>Supprimer le dernier point</translation>
+    </message>
+    <message>
+      <source>Coordinates and accuracy</source>
+      <translation>Coordonnées et précision</translation>
+    </message>
+    <message>
+      <source>Campaign settings</source>
+      <translation>Réglages de la campagne</translation>
+    </message>
+    <message>
+      <source>Calibrate the height</source>
+      <translation>Étalonner la hauteur</translation>
+    </message>
+    <message>
+      <source>Fix the position (optional)</source>
+      <translation>Recaler la position (facultatif)</translation>
+    </message>
+    <message>
+      <source>Check the road signs and the objects already boxed in the pictures.</source>
+      <translation>Vérifier les panneaux et les objets déjà encadrés dans les photos.</translation>
+    </message>
+    <message>
+      <source>Panoramax annotations</source>
+      <translation>Annotations Panoramax</translation>
+    </message>
+    <message>
+      <source>+ New object</source>
+      <translation>+ Nouvel objet</translation>
+    </message>
+    <message>
+        <source>Signs</source>
+        <translation>Panneaux</translation>
+    </message>
+    <message>
       <source>Put the objects back where they were ({0})</source>
       <translation>Remettre les objets à leur place d&apos;avant ({0})</translation>
     </message>
@@ -1026,7 +1248,7 @@
     </message>
     <message>
       <source>Take the height deduced from the last vertex located with two aims. Only if both aims were on the object foot.</source>
-      <translation>Reprend la hauteur déduite du dernier sommet à deux visées. Seulement si elles portaient sur le pied de l'objet.</translation>
+      <translation>Reprend la hauteur déduite du dernier point à deux visées. Seulement si elles portaient sur le pied de l'objet.</translation>
     </message>
     <message>
       <source>Camera height</source>
@@ -1066,7 +1288,7 @@
     </message>
     <message>
       <source>Delete vertex</source>
-      <translation>Supprimer le sommet</translation>
+      <translation>Supprimer le point</translation>
     </message>
     <message>
       <source>Finish and fill the form</source>
@@ -1082,11 +1304,11 @@
     </message>
     <message>
       <source>Add an aim to last vertex</source>
-      <translation>Ajouter une visée au dernier sommet</translation>
+      <translation>Ajouter une visée au dernier point</translation>
     </message>
     <message>
       <source>Aim at the same vertex from one more picture. Three or more aims average out the pointing noise and reveal an aim that does not agree with the others.</source>
-      <translation>Visez le même sommet depuis une photo de plus. À partir de trois visées, l'erreur de pointé se moyenne et une visée discordante se voit.</translation>
+      <translation>Visez le même point depuis une photo de plus. À partir de trois visées, l'erreur de pointé se moyenne et une visée discordante se voit.</translation>
     </message>
     <message>
       <source>Unpin</source>
@@ -1102,7 +1324,7 @@
     </message>
     <message>
       <source>In a picture: wheel to zoom, ← → to move along, Esc cancels the aim, Enter finishes, Backspace deletes a vertex.</source>
-      <translation>Sur une photo : molette pour zoomer, ← → pour avancer, Échap annule la visée, Entrée termine, Retour arrière supprime un sommet.</translation>
+      <translation>Sur une photo : molette pour zoomer, ← → pour avancer, Échap annule la visée, Entrée termine, Retour arrière supprime un point.</translation>
     </message>
     <message>
       <source>editing enabled</source>
@@ -1422,7 +1644,7 @@
     </message>
     <message>
       <source>Take it from the last vertex</source>
-      <translation>La reprendre du dernier sommet</translation>
+      <translation>La reprendre du dernier point</translation>
     </message>
     <message>
       <source>Single aim</source>
@@ -1484,12 +1706,40 @@
       <translation>Suivante : photo {}</translation>
     </message>
     <message>
+      <source>Same object: photo {}</source>
+      <translation>Même objet : photo {}</translation>
+    </message>
+    <message>
+      <source>Other photo of the object: {0}/{1}</source>
+      <translation>Autre photo de l'objet : {0}/{1}</translation>
+    </message>
+    <message>
+      <source>Photos of this object: {}</source>
+      <translation>Photos de cet objet : {}</translation>
+    </message>
+    <message>
+      <source>Previous photo of this object</source>
+      <translation>Photo précédente de cet objet</translation>
+    </message>
+    <message>
+      <source>Next photo of this object</source>
+      <translation>Photo suivante de cet objet</translation>
+    </message>
+    <message>
       <source>Pinned: photo {}</source>
       <translation>Épinglée : photo {}</translation>
     </message>
   </context>
   <context>
     <name>DigitizingSession</name>
+    <message>
+      <source>The aims contradict each other: they cross on the map but pass {:.1f} m above one another. Check that they are on the same detail.</source>
+      <translation>Les visées se contredisent : elles se croisent sur la carte mais passent à {:.1f} m l'une au-dessus de l'autre. Vérifiez qu'elles portent sur le même détail.</translation>
+    </message>
+    <message>
+      <source>The top must be aimed at on the picture used for this point.</source>
+      <translation>Le sommet se vise sur la photo utilisée pour ce point.</translation>
+    </message>
     <message>
         <source>The IGN altimetry does not answer: aim from two pictures, or choose a raster. It is asked again in a minute.</source>
         <translation>L’altimétrie IGN ne répond pas : visez depuis deux photos, ou choisissez un raster. Elle sera redemandée dans une minute.</translation>
@@ -1508,7 +1758,7 @@
     </message>
     <message>
       <source>Vertex {} on the ground, {:.1f} m away (± {:.1f} m along the aim).</source>
-      <translation>Sommet {} au sol à {:.1f} m (± {:.1f} m sur la distance).</translation>
+      <translation>Point {} au sol à {:.1f} m (± {:.1f} m sur la distance).</translation>
     </message>
     <message>
       <source>Now aim at the top of the object.</source>
@@ -1528,7 +1778,7 @@
     </message>
     <message>
       <source>No vertex to refine yet.</source>
-      <translation>Aucun sommet à affiner pour l'instant.</translation>
+      <translation>Aucun point à affiner pour l'instant.</translation>
     </message>
     <message>
       <source>Aim 1: azimuth {:.0f}°, elevation {:+.1f}°. Check on the map that the orange ray points at the object, then aim at it from another picture.</source>
@@ -1540,7 +1790,7 @@
     </message>
     <message>
       <source>Aim at vertex {} once more, from another picture.</source>
-      <translation>Visez à nouveau le sommet {}, sur une photo de plus.</translation>
+      <translation>Visez à nouveau le point {}, sur une photo de plus.</translation>
     </message>
     <message>
       <source>The aim does not reach the ground within {:.0f} m: use two aims.</source>
@@ -1556,19 +1806,19 @@
     </message>
     <message>
       <source>Vertex {} located. Now aim at the top of the object to get its height.</source>
-      <translation>Sommet {} positionné. Visez maintenant le haut de l'objet pour obtenir sa hauteur.</translation>
+      <translation>Point {} positionné. Visez maintenant le haut de l'objet pour obtenir sa hauteur.</translation>
     </message>
     <message>
       <source>Vertex {} adjusted on {} aims: ± {:.1f} m (before: ± {:.1f} m).</source>
-      <translation>Sommet {} ajusté sur {} visées : ± {:.1f} m (avant : ± {:.1f} m).</translation>
+      <translation>Point {} ajusté sur {} visées : ± {:.1f} m (avant : ± {:.1f} m).</translation>
     </message>
     <message>
       <source>Vertex {} located, but not reliable (± {:.1f} m): {}</source>
-      <translation>Sommet {} positionné, mais peu fiable (± {:.1f} m) : {}</translation>
+      <translation>Point {} positionné, mais peu fiable (± {:.1f} m) : {}</translation>
     </message>
     <message>
       <source>Vertex {} located (± {:.1f} m).</source>
-      <translation>Sommet {} positionné (± {:.1f} m).</translation>
+      <translation>Point {} positionné (± {:.1f} m).</translation>
     </message>
     <message>
       <source>The point is already located: fill in its form, add an aim to check it, or delete it to start over.</source>
@@ -1618,8 +1868,8 @@
       <translation>Les deux prises de vue sont trop proches ({:.1f} m) pour permettre une intersection.</translation>
     </message>
     <message>
-      <source>Aims too parallel ({:.1f}°). Typical of an object in line with the track, ahead or behind: the two rays merge. Aim at it from a shot offset to the side, or pick two pictures on either side of the object.</source>
-      <translation>Visées trop parallèles ({:.1f}°). Cas typique d'un objet dans l'axe de la trajectoire, devant ou derrière : les deux rayons se confondent. Visez-le depuis une photo décalée sur le côté, ou prenez deux photos encadrant l'objet.</translation>
+      <source>Aims too parallel ({}°): aim from a picture offset to the side, or from two pictures on either side of the object.</source>
+      <translation>Visées trop parallèles ({}°) : visez depuis une photo décalée sur le côté, ou depuis deux photos encadrant l'objet.</translation>
     </message>
     <message>
       <source>The computed point is more than {:.0f} m from one of the shots: the result cannot be used.</source>
@@ -1864,6 +2114,10 @@
   </context>
   <context>
     <name>SettingsPage</name>
+    <message>
+      <source>checking...</source>
+      <translation>vérification...</translation>
+    </message>
     <message>
       <source>Panoramax: getting started</source>
       <translation>Panoramax : prise en main</translation>
@@ -2529,6 +2783,10 @@
   <context>
     <name>InstancesPane</name>
     <message>
+      <source>Reading the list of instances...</source>
+      <translation>Lecture de la liste des instances...</translation>
+    </message>
+    <message>
       <source>Panoramax instances</source>
       <translation>Instances Panoramax</translation>
     </message>
@@ -2718,7 +2976,7 @@
     </message>
     <message>
         <source>Snapped to a vertex of the reference.</source>
-        <translation>Accroché à un sommet de la référence.</translation>
+        <translation>Accroché à un point de la référence.</translation>
     </message>
     <message>
         <source>Add the public PCRS (where there is one)</source>
@@ -2863,6 +3121,10 @@
 <context>
     <name>ApplyPositionFixAlgorithm</name>
     <message>
+      <source>These landmarks cannot be read.</source>
+      <translation>Ces repères sont illisibles.</translation>
+    </message>
+    <message>
         <source>Only this campaign</source>
         <translation>Seulement cette campagne</translation>
     </message>
@@ -2973,6 +3235,14 @@
 <context>
     <name>CheckPositionFixAlgorithm</name>
     <message>
+      <source>This GeoPackage cannot be read: {}</source>
+      <translation>Ce GeoPackage est illisible : {}</translation>
+    </message>
+    <message>
+      <source>These landmarks cannot be read.</source>
+      <translation>Ces repères sont illisibles.</translation>
+    </message>
+    <message>
         <source>Check the position fix of a campaign</source>
         <translation>Contrôler le recalage d'une campagne</translation>
     </message>
@@ -3044,4 +3314,647 @@
         <translation>Le service d’altimétrie IGN ne répond pas : {}</translation>
     </message>
 </context>
+  <context>
+    <name>ObjectsFlow</name>
+    <message>
+      <source>Click the foot of the object on the ground, then its top.</source>
+      <translation>Cliquez le pied de l'objet, au sol, puis son sommet.</translation>
+    </message>
+    <message>
+      <source>Framed in one picture only: look for it in the picture on the right for your second click.</source>
+      <translation>Encadré sur une seule photo : retrouvez-le sur la photo de droite pour le second clic.</translation>
+    </message>
+    <message>
+      <source>Choose its type.</source>
+      <translation>Choisissez son type.</translation>
+    </message>
+    <message>
+      <source>Click each point of the object on the ground.</source>
+      <translation>Cliquez chaque point de l'objet, au sol.</translation>
+    </message>
+    <message>
+      <source>framed on {} pictures</source>
+      <translation>encadré sur {} photos</translation>
+    </message>
+    <message>
+      <source>framed on 1 picture</source>
+      <translation>encadré sur 1 photo</translation>
+    </message>
+    <message>
+      <source>Click the foot of the object, on the ground.</source>
+      <translation>Cliquez le pied de l'objet, au sol.</translation>
+    </message>
+    <message>
+      <source>Position updated, from {} pictures.</source>
+      <translation>Position mise à jour, sur {} photos.</translation>
+    </message>
+    <message>
+      <source>Set aside until the next load: no GeoPackage keeps it.</source>
+      <translation>Écarté jusqu'au prochain chargement : aucun GeoPackage ne le garde.</translation>
+    </message>
+    <message>
+      <source>Click the same object in the picture, along the orange band.</source>
+      <translation>Cliquez le même objet sur la photo, le long de la bande orange.</translation>
+    </message>
+    <message>
+      <source>Why is it set aside?</source>
+      <translation>Pourquoi l'écarter ?</translation>
+    </message>
+    <message>
+      <source>Load the annotations of the area shown on the map.</source>
+      <translation>Chargez les annotations de la zone affichée sur la carte.</translation>
+    </message>
+    <message>
+      <source>Set aside: it will not be proposed again.</source>
+      <translation>Écarté : il ne sera plus proposé.</translation>
+    </message>
+    <message>
+      <source>Check what will be recorded, then answer.</source>
+      <translation>Vérifiez ce qui sera enregistré, puis répondez.</translation>
+    </message>
+    <message>
+      <source>New object: click it in a picture, then in another one.</source>
+      <translation>Nouvel objet : cliquez-le dans une photo, puis dans une autre.</translation>
+    </message>
+    <message>
+      <source>Click on the map to open a picture, then click the object.</source>
+      <translation>Cliquez sur la carte pour ouvrir une photo, puis cliquez l'objet.</translation>
+    </message>
+    <message>
+      <source>New object: the objects found are waiting.</source>
+      <translation>Nouvel objet en saisie : les objets repérés attendent.</translation>
+    </message>
+    <message>
+      <source>Camera height not calibrated</source>
+      <translation>Hauteur de caméra non étalonnée</translation>
+    </message>
+    <message>
+      <source>Position not fixed (optional)</source>
+      <translation>Position non recalée (facultatif)</translation>
+    </message>
+    <message>
+      <source>Road sign, no code yet</source>
+      <translation>Panneau, sans code pour l'instant</translation>
+    </message>
+    <message>
+      <source>{} codes computed since were added to signs already captured: save the layer.</source>
+      <translation>{} codes calculés depuis ont été ajoutés à des panneaux déjà saisis : enregistrez la couche.</translation>
+    </message>
+    <message>
+      <source>Some signs have no code yet: Panoramax computes them later. Record them as they are, a search in a day or two adds the codes.</source>
+      <translation>Des panneaux n'ont pas encore de code : Panoramax les calcule plus tard. Saisissez-les tels quels, une recherche dans un jour ou deux ajoutera les codes.</translation>
+    </message>
+    <message>
+      <source>No code yet: validate without it, a later search adds it, or choose it now.</source>
+      <translation>Pas encore de code : validez sans, une prochaine recherche l'ajoutera, ou choisissez-le maintenant.</translation>
+    </message>
+    <message>
+      <source>No code: choose it if you know it.</source>
+      <translation>Pas de code : choisissez-le si vous le connaissez.</translation>
+    </message>
+    <message>
+      <source>Sign, no code yet</source>
+      <translation>Panneau, code à venir</translation>
+    </message>
+    <message>
+      <source>Signs without a code</source>
+      <translation>Panneaux sans code</translation>
+    </message>
+    <message>
+      <source>Proposal dismissed.</source>
+      <translation>Proposition écartée.</translation>
+    </message>
+    <message>
+      <source>{} added</source>
+      <translation>{} ajouté</translation>
+    </message>
+    <message>
+      <source>{} dismissed</source>
+      <translation>{} écarté</translation>
+    </message>
+    <message>
+      <source>Proposal brought back.</source>
+      <translation>Proposition rétablie.</translation>
+    </message>
+    <message>
+      <source>Object captured.</source>
+      <translation>Objet saisi.</translation>
+    </message>
+    <message>
+      <source>The search failed: check the network and the Panoramax log of QGIS.</source>
+      <translation>La recherche a échoué : vérifiez le réseau et le journal Panoramax de QGIS.</translation>
+    </message>
+    <message>
+      <source>{0} objects found in {1} pictures.</source>
+      <translation>{0} objets repérés dans {1} photos.</translation>
+    </message>
+    <message>
+      <source>Nothing is boxed here, or not in enough pictures.</source>
+      <translation>Aucun objet encadré ici, ou pas sur assez de photos.</translation>
+    </message>
+    <message>
+      <source>Choose its type in your layers.</source>
+      <translation>Choisissez son type dans vos couches.</translation>
+    </message>
+    <message>
+      <source>A line or a surface: trace it, point after point.</source>
+      <translation>Une ligne ou une surface : tracez-la point après point.</translation>
+    </message>
+    <message>
+      <source>Not placed</source>
+      <translation>Non placé</translation>
+    </message>
+    <message>
+      <source>Second aim taken: the position is updated.</source>
+      <translation>Deuxième visée prise : la position est mise à jour.</translation>
+    </message>
+    <message>
+      <source>Sign {}</source>
+      <translation>Panneau {}</translation>
+    </message>
+    <message>
+      <source>Finish or cancel the object in progress first.</source>
+      <translation>Terminez ou annulez d'abord l'objet en cours.</translation>
+    </message>
+    <message>
+      <source>Say first what you survey, then add the object.</source>
+      <translation>Dites d'abord ce que vous relevez, puis ajoutez l'objet.</translation>
+    </message>
+    <message>
+      <source>Framed in one picture only: click the same object in the picture on the right to place it.</source>
+      <translation>Encadré sur une seule photo : cliquez le même objet dans la photo de droite pour le placer.</translation>
+    </message>
+    <message>
+      <source>The layer has been saved since: remove the object there.</source>
+      <translation>La couche a été enregistrée depuis : supprimez-y l'objet.</translation>
+    </message>
+    <message>
+      <source>The picture cannot be read: try again in a moment.</source>
+      <translation>La photo ne peut pas être lue : réessayez dans un instant.</translation>
+    </message>
+    <message>
+      <source>The map shows {0:.1f} km: zoom in, {1:.1f} km at most.</source>
+      <translation>La carte montre {0:.1f} km : zoomez, {1:.1f} km au plus.</translation>
+    </message>
+    <message>
+      <source>{} already captured.</source>
+      <translation>{} déjà saisis.</translation>
+    </message>
+    <message>
+      <source>{} boxes of other things left aside.</source>
+      <translation>{} cadres d'autres choses laissés de côté.</translation>
+    </message>
+    <message>
+      <source>One picture only. Click the same object in the picture on the right, along the orange band, or keep its position on the ground.</source>
+      <translation>Une seule photo. Cliquez le même objet dans la photo de droite, le long de la bande orange, ou gardez sa position au sol.</translation>
+    </message>
+    <message>
+      <source>1 aim, {}</source>
+      <translation>1 visée, {}</translation>
+    </message>
+    <message>
+      <source>Object {0} of {1} is waiting: finish or cancel the current one.</source>
+      <translation>L'objet {0} sur {1} attend : terminez ou annulez celui en cours.</translation>
+    </message>
+    <message>
+      <source>plate: {}</source>
+      <translation>plaquette : {}</translation>
+    </message>
+    <message>
+      <source>(detected {})</source>
+      <translation>(détecté {})</translation>
+    </message>
+    <message>
+      <source>Position to check, {}</source>
+      <translation>Position à vérifier, {}</translation>
+    </message>
+    <message>
+      <source>{0} aims, {1}</source>
+      <translation>{0} visées, {1}</translation>
+    </message>
+  </context>
+  <context>
+    <name>ObjectsPage</name>
+    <message>
+      <source>Click foot and top · Enter</source>
+      <translation>Cliquer pied et sommet · Entrée</translation>
+    </message>
+    <message>
+      <source>Click it on the ground · Enter</source>
+      <translation>Saisir au sol · Entrée</translation>
+    </message>
+    <message>
+      <source>Then click it in the pictures: it is recorded where you click, with the attributes of the panel.</source>
+      <translation>Cliquez-le ensuite dans les photos : il est enregistré là où vous cliquez, avec les attributs du volet.</translation>
+    </message>
+    <message>
+      <source>Set aside ({}): bring them back</source>
+      <translation>Écartés ({}) : les revoir</translation>
+    </message>
+    <message>
+      <source>Object {0} of {1}</source>
+      <translation>Objet {0} sur {1}</translation>
+    </message>
+    <message>
+      <source>Annotated by hand in the pictures</source>
+      <translation>Annoté à la main dans les photos</translation>
+    </message>
+    <message>
+      <source>Detected by Panoramax</source>
+      <translation>Détecté par Panoramax</translation>
+    </message>
+    <message>
+      <source>Load the annotations</source>
+      <translation>Charger les annotations</translation>
+    </message>
+    <message>
+      <source>Reload the annotations</source>
+      <translation>Recharger les annotations</translation>
+    </message>
+    <message>
+      <source>Already recorded</source>
+      <translation>Déjà relevé</translation>
+    </message>
+    <message>
+      <source>False detection</source>
+      <translation>Fausse détection</translation>
+    </message>
+    <message>
+      <source>No longer there</source>
+      <translation>N'existe plus</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Annuler</translation>
+    </message>
+    <message>
+      <source>Add it to the layer with the attributes of the panel</source>
+      <translation>L'ajoute à la couche avec les attributs du volet</translation>
+    </message>
+    <message>
+      <source>Click the object on one more picture to place it better.</source>
+      <translation>Cliquer l'objet sur une photo de plus pour mieux le placer.</translation>
+    </message>
+    <message>
+      <source>Add it, and go on in the form of the layer: height, checks...</source>
+      <translation>Ajoute l'objet et poursuit dans la fiche de la couche : hauteur, contrôles...</translation>
+    </message>
+    <message>
+      <source>Open the full form</source>
+      <translation>Ouvrir la fiche complète</translation>
+    </message>
+    <message>
+      <source>Next object (right arrow)</source>
+      <translation>Objet suivant (flèche droite)</translation>
+    </message>
+    <message>
+      <source>Previous object (left arrow)</source>
+      <translation>Objet précédent (flèche gauche)</translation>
+    </message>
+    <message>
+      <source>Road signs detected by Panoramax and objects boxed by hand in the pictures of the area shown on the map, to check one after the other.</source>
+      <translation>Les panneaux détectés par Panoramax et les objets encadrés à la main dans les photos de la zone affichée, à vérifier l'un après l'autre.</translation>
+    </message>
+    <message>
+      <source>Click on a {} picture</source>
+      <translation>Cliquer sur une {} photo</translation>
+    </message>
+    <message>
+      <source>{}th</source>
+      <translation>{}e</translation>
+    </message>
+    <message>
+      <source>{}rd</source>
+      <translation>{}e</translation>
+    </message>
+    <message>
+      <source>{}nd</source>
+      <translation>{}e</translation>
+    </message>
+    <message>
+      <source>New object</source>
+      <translation>Nouvel objet</translation>
+    </message>
+    <message>
+      <source>Anything you see, framed or not: click it in a picture, then in another one, and say what it is.</source>
+      <translation>Tout ce que vous voyez, encadré ou non : cliquez-le dans une photo, puis dans une autre, et dites ce que c'est.</translation>
+    </message>
+    <message>
+      <source>Back to the objects found</source>
+      <translation>Revenir aux objets repérés</translation>
+    </message>
+    <message>
+      <source>Find the objects of the pictures</source>
+      <translation>Chercher les objets des photos</translation>
+    </message>
+    <message>
+      <source>Road signs and street furniture boxed in the pictures of the area shown on the map, to check one after the other.</source>
+      <translation>Panneaux et mobiliers encadrés dans les photos de la zone affichée par la carte, à vérifier un à un.</translation>
+    </message>
+    <message>
+      <source>3 pictures at least</source>
+      <translation>3 photos au moins</translation>
+    </message>
+    <message>
+      <source>Only the detected signs seen in at least 3 pictures</source>
+      <translation>Seulement les panneaux détectés vus sur au moins 3 photos</translation>
+    </message>
+    <message>
+      <source>List</source>
+      <translation>Liste</translation>
+    </message>
+    <message>
+      <source>Calibrate the height</source>
+      <translation>Étalonner la hauteur</translation>
+    </message>
+    <message>
+      <source>Fix the position</source>
+      <translation>Recaler la position</translation>
+    </message>
+    <message>
+      <source>Choose the code</source>
+      <translation>Choisissez le code</translation>
+    </message>
+    <message>
+      <source>The detection does not always see the plate under a sign.</source>
+      <translation>La détection ne voit pas toujours la plaquette sous un panneau.</translation>
+    </message>
+    <message>
+      <source>Choose the type</source>
+      <translation>Choisissez le type</translation>
+    </message>
+    <message>
+      <source>Validate · Enter</source>
+      <translation>Valider · Entrée</translation>
+    </message>
+    <message>
+      <source>Add it to the layer</source>
+      <translation>L'ajouter à la couche</translation>
+    </message>
+    <message>
+      <source>Dismiss · X</source>
+      <translation>Écarter · X</translation>
+    </message>
+    <message>
+      <source>Nothing to record there</source>
+      <translation>Rien à relever là</translation>
+    </message>
+    <message>
+      <source>Pass · →</source>
+      <translation>Passer · →</translation>
+    </message>
+    <message>
+      <source>Decide later, the left arrow comes back</source>
+      <translation>Décider plus tard, la flèche gauche y revient</translation>
+    </message>
+    <message>
+      <source>Complete the form</source>
+      <translation>Compléter la fiche</translation>
+    </message>
+    <message>
+      <source>Capture it and describe its material, condition...</source>
+      <translation>Le saisir et décrire son matériau, son état...</translation>
+    </message>
+    <message>
+      <source>Back to the object</source>
+      <translation>Revenir à l'objet</translation>
+    </message>
+    <message>
+      <source>The picture on screen does not show it: show its pictures.</source>
+      <translation>La photo à l'écran ne le montre pas : afficher les siennes.</translation>
+    </message>
+    <message>
+      <source>Undo · Ctrl+Z</source>
+      <translation>Annuler · Ctrl+Z</translation>
+    </message>
+    <message>
+      <source>Later</source>
+      <translation>Plus tard</translation>
+    </message>
+    <message>
+      <source>Code</source>
+      <translation>Code</translation>
+    </message>
+    <message>
+      <source>Plate</source>
+      <translation>Plaquette</translation>
+    </message>
+    <message>
+      <source>Speed hump</source>
+      <translation>Ralentisseur</translation>
+    </message>
+    <message>
+      <source>Distance</source>
+      <translation>Distance</translation>
+    </message>
+    <message>
+      <source>Reminder</source>
+      <translation>Rappel</translation>
+    </message>
+    <message>
+      <source>Except residents</source>
+      <translation>Sauf riverains</translation>
+    </message>
+    <message>
+      <source>Type</source>
+      <translation>Type</translation>
+    </message>
+    <message>
+      <source>Object</source>
+      <translation>Objet</translation>
+    </message>
+    <message>
+      <source>Pictures</source>
+      <translation>Photos</translation>
+    </message>
+    <message>
+      <source>Taken</source>
+      <translation>Prise de vue</translation>
+    </message>
+    <message>
+      <source>Searching...</source>
+      <translation>Recherche en cours...</translation>
+    </message>
+    <message>
+      <source>Trace · Enter</source>
+      <translation>Tracer · Entrée</translation>
+    </message>
+    <message>
+      <source>See this picture in large</source>
+      <translation>Voir cette photo en grand</translation>
+    </message>
+    <message>
+      <source>All types ({})</source>
+      <translation>Tous les types ({})</translation>
+    </message>
+    <message>
+      <source>{0} of {1}</source>
+      <translation>{0} sur {1}</translation>
+    </message>
+  </context>
+  <context>
+    <name>DetectObjectsAlgorithm</name>
+    <message>
+      <source>Propose objects from Panoramax annotations</source>
+      <translation>Proposer des objets à partir des annotations Panoramax</translation>
+    </message>
+    <message>
+      <source>Reads the boxes published with the pictures of an area, road signs detected by the instance and objects framed by the contributors with whatever tags they chose, and crosses the aims of several pictures to place each object. Nothing is detected on this computer. The result is a list of proposals to check: an object hidden, unread or seen too few times is missing, and positions carry the error of the shooting positions. An object framed in one picture only is placed by its foot, approximately. Give a capture GeoPackage to use the camera height, heading correction and position fix of its campaigns.</source>
+      <translation>Lit les cadres publiés avec les photos d'une zone, panneaux détectés par l'instance et objets encadrés par les contributeurs avec les tags de leur choix, et croise les visées de plusieurs photos pour placer chaque objet. Rien n'est détecté sur cet ordinateur. Le résultat est une liste de propositions à vérifier : un objet masqué, non lu ou vu trop peu de fois manque, et les positions portent l'erreur des positions de prise de vue. Un objet encadré sur une seule photo est placé par son pied, de façon approchée. Indiquez un GeoPackage de saisie pour utiliser la hauteur de caméra, la correction de cap et le recalage de ses campagnes.</translation>
+    </message>
+    <message>
+      <source>Area</source>
+      <translation>Zone</translation>
+    </message>
+    <message>
+      <source>Panoramax instance</source>
+      <translation>Instance Panoramax</translation>
+    </message>
+    <message>
+      <source>Capture GeoPackage, for the settings of its campaigns</source>
+      <translation>GeoPackage de saisie, pour les réglages de ses campagnes</translation>
+    </message>
+    <message>
+      <source>Camera height, when the campaign has none (m)</source>
+      <translation>Hauteur de caméra, quand la campagne n'en a pas (m)</translation>
+    </message>
+    <message>
+      <source>Pictures which must agree on a detected object</source>
+      <translation>Photos devant concorder pour un objet détecté</translation>
+    </message>
+    <message>
+      <source>Lowest confidence of a detection (0 to 1)</source>
+      <translation>Confiance minimale d'une détection (0 à 1)</translation>
+    </message>
+    <message>
+      <source>Objects to leave aside (osm|key=value;osm|key=*)</source>
+      <translation>Objets à laisser de côté (osm|clé=valeur;osm|clé=*)</translation>
+    </message>
+    <message>
+      <source>Proposed objects</source>
+      <translation>Objets proposés</translation>
+    </message>
+    <message>
+      <source>Pictures read</source>
+      <translation>Photos lues</translation>
+    </message>
+    <message>
+      <source>Boxes used</source>
+      <translation>Cadres utilisés</translation>
+    </message>
+    <message>
+      <source>Boxes left aside</source>
+      <translation>Cadres laissés de côté</translation>
+    </message>
+    <message>
+      <source>Road signs without a code</source>
+      <translation>Panneaux sans code</translation>
+    </message>
+    <message>
+      <source>Too many pictures at one place: some were not read.</source>
+      <translation>Trop de photos au même endroit : certaines n'ont pas été lues.</translation>
+    </message>
+    <message>
+      <source>The area is empty.</source>
+      <translation>La zone est vide.</translation>
+    </message>
+    <message>
+      <source>{} pictures read.</source>
+      <translation>{} photos lues.</translation>
+    </message>
+    <message>
+      <source>{} boxes of objects.</source>
+      <translation>{} cadres d'objets.</translation>
+    </message>
+    <message>
+      <source>{} objects proposed.</source>
+      <translation>{} objets proposés.</translation>
+    </message>
+    <message>
+      <source>The area is {:.1f} km wide: zoom in, {:.1f} km at most.</source>
+      <translation>La zone fait {:.1f} km de large : zoomez, {:.1f} km au plus.</translation>
+    </message>
+    <message>
+      <source>{} pictures could not be read.</source>
+      <translation>{} photos n'ont pas pu être lues.</translation>
+    </message>
+  </context>
+  <context>
+    <name>PointsList</name>
+    <message>
+      <source>Point {0} · {1} click out of 2</source>
+      <translation>Point {0} · {1} clic sur 2</translation>
+    </message>
+    <message>
+      <source>Point {0} · {1}, ± {2:.1f} m</source>
+      <translation>Point {0} · {1}, ± {2:.1f} m</translation>
+    </message>
+    <message>
+      <source>seen on {} pictures</source>
+      <translation>vu sur {} photos</translation>
+    </message>
+    <message>
+      <source>seen on 1 picture</source>
+      <translation>vu sur 1 photo</translation>
+    </message>
+    <message>
+      <source>Click on a {} picture</source>
+      <translation>Cliquer sur une {} photo</translation>
+    </message>
+    <message>
+      <source>{}th</source>
+      <translation>{}e</translation>
+    </message>
+    <message>
+      <source>{}rd</source>
+      <translation>{}e</translation>
+    </message>
+    <message>
+      <source>{}nd</source>
+      <translation>{}e</translation>
+    </message>
+  </context>
+  <context>
+    <name>CompleteSurfacesAlgorithm</name>
+    <message>
+      <source>The input layer must hold surfaces.</source>
+      <translation>La couche en entrée doit contenir des surfaces.</translation>
+    </message>
+    <message>
+      <source>{} surface(s) closed.</source>
+      <translation>{} surface(s) fermée(s).</translation>
+    </message>
+    <message>
+      <source>{}: the three corners are on a line.</source>
+      <translation>{} : les trois coins sont alignés.</translation>
+    </message>
+    <message>
+      <source>Closed surfaces</source>
+      <translation>Surfaces fermées</translation>
+    </message>
+    <message>
+      <source>Parallelogram</source>
+      <translation>Parallélogramme</translation>
+    </message>
+    <message>
+      <source>Rectangle</source>
+      <translation>Rectangle</translation>
+    </message>
+    <message>
+      <source>Shape</source>
+      <translation>Forme</translation>
+    </message>
+    <message>
+      <source>Surfaces</source>
+      <translation>Surfaces</translation>
+    </message>
+    <message>
+      <source>Adds the fourth corner of the polygons which have three, as a rectangle (right angles, the first side is kept) or as a parallelogram. Other polygons are copied as they are. The input layer is not changed.</source>
+      <translation>Ajoute le quatrième coin des polygones qui en ont trois, en rectangle (angles droits, le premier côté est conservé) ou en parallélogramme. Les autres polygones sont recopiés tels quels. La couche d'entrée n'est pas modifiée.</translation>
+    </message>
+    <message>
+      <source>Close surfaces from three corners</source>
+      <translation>Fermer les surfaces à partir de trois coins</translation>
+    </message>
+  </context>
 </TS>

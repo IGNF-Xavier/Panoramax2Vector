@@ -13,7 +13,7 @@ from qgis.testing import start_app
 
 from panoramax.gui.wdg_model_editor import ModelEditor
 from panoramax.gui.wdg_models import ModelsPage, read_content
-from panoramax.gui.wdg_settings import SettingsPage, has_ortho
+from panoramax.gui.wdg_settings import has_ortho
 from panoramax.logic import data_model
 from panoramax.logic.calibration import CalibrationLibrary, context_from_picture
 from panoramax.logic.campaigns import (
@@ -31,7 +31,6 @@ from panoramax.logic.height_calibration import (
 )
 from panoramax.model.picture import _camera_height
 from panoramax.processing.runner import run_algorithm
-from panoramax.toolbelt import PlgOptionsManager
 from tests.qgis.test_journey import ONE, TWO, TestJourney
 
 start_app()
@@ -221,7 +220,8 @@ class TestCampaigns(TestJourney):
         self.controller.refresh_camera_height()
 
     def asked(self) -> bool:
-        return self.panel.campaign_box.isVisibleTo(self.panel)
+        # the band has left the panel for the top of the pictures
+        return not self.panel.campaign_box.isHidden()
 
     def test_a_new_campaign_asks_to_calibrate(self) -> None:
         self.show("2024-08-18")
@@ -444,14 +444,14 @@ class TestTabs(TestJourney):
         self.panel.settings.tabRequested.emit("capture")
         self.assertEqual(self.panel.tab(), "capture")
 
-    def test_a_waiting_question_is_one_link_away(self) -> None:
+    def test_a_question_stays_in_sight_from_the_other_tabs(self) -> None:
         self.controller.show_models()
         self.panel.models.duplicate()
         self.panel.ask_calibration("A new campaign")
-        self.assertFalse(self.panel.lbl_waiting.isHidden())
-        self.panel.lbl_waiting.linkActivated.emit("capture")
-        self.assertEqual(self.panel.tab(), "capture")
-        self.assertTrue(self.panel.lbl_waiting.isHidden())
+        # above the pictures, outside the tabs: the edit of a model keeps its own
+        self.assertFalse(self.panel.tabs.isAncestorOf(self.panel.campaign_box))
+        self.assertFalse(self.panel.campaign_box.isHidden())
+        self.assertEqual(self.panel.tab(), "models")
         self.assertIsNotNone(self.panel.models.editor())
         self.panel.models.editor().done.emit(False)
         self.panel.ask_calibration("")

@@ -4,9 +4,9 @@
 
 from __future__ import annotations
 
-from qgis.core import QgsBlockingNetworkRequest
+from qgis.core import QgsNetworkAccessManager
 from qgis.PyQt.QtCore import QUrl
-from qgis.PyQt.QtNetwork import QNetworkRequest
+from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
 #: One small request per IGN service: Notre-Dame de Paris.
 ALTIMETRY_URL = (
@@ -18,11 +18,22 @@ GEOCODING_URL = (
 )
 
 
-def answers(url: str, timeout_ms: int = 8000) -> bool:
-    """Whether a GET on ``url`` succeeds in time."""
+#: requests not yet answered: left to the garbage collector, they crash QGIS
+_in_flight: dict = {}
+
+
+def ask(url: str, done, timeout_ms: int = 8000) -> None:
+    """GET ``url`` without blocking; ``done`` is told whether it succeeded."""
     request = QNetworkRequest(QUrl(url))
     request.setTransferTimeout(timeout_ms)
-    return (
-        QgsBlockingNetworkRequest().get(request, True)
-        == QgsBlockingNetworkRequest.ErrorCode.NoError
-    )
+    reply = QgsNetworkAccessManager.instance().get(request)
+    token = object()
+
+    def finished() -> None:
+        _in_flight.pop(token, None)
+        answered = reply.error() == QNetworkReply.NetworkError.NoError
+        reply.deleteLater()
+        done(answered)
+
+    _in_flight[token] = (request, reply, finished)
+    reply.finished.connect(finished)

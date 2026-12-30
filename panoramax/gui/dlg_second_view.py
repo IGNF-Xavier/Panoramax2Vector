@@ -14,9 +14,17 @@ picture of the sequence, so both aims can be taken side by side.
 
 from __future__ import annotations
 
-from qgis.PyQt.QtCore import QCoreApplication
-from qgis.PyQt.QtWidgets import QLabel, QVBoxLayout, QWidget
+from qgis.PyQt.QtCore import QCoreApplication, Qt, pyqtSignal
+from qgis.PyQt.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
+from panoramax.gui.style import SECONDARY
 from panoramax.gui.panoramax_widget import PanoramaxWidget
 
 HINT_STYLE = (
@@ -31,6 +39,9 @@ class DlgSecondView(QWidget):
     Shown beside the main viewer, inside the same panel.
     """
 
+    #: the user leafs through the pictures of the object: -1 or 1
+    stepped = pyqtSignal(int)
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("PanoramaxSecondView")
@@ -41,19 +52,82 @@ class DlgSecondView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
 
+        self.pano_widget = PanoramaxWidget()
+        layout.addWidget(self.pano_widget, 1)
+
+        # said over the picture, which keeps the height of the other one
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         self.hint.setStyleSheet(HINT_STYLE)
         self.hint.setVisible(False)
-        layout.addWidget(self.hint)
+        self.hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        over = QVBoxLayout(self.pano_widget)
+        over.setContentsMargins(6, 6, 6, 6)
+        over.addWidget(self.hint)
+        over.addStretch(1)
 
-        self.pano_widget = PanoramaxWidget()
-        layout.addWidget(self.pano_widget, 1)
-
+        #: the row of this picture, which the viewer puts beside the one of the
+        #: main picture
+        self.under = QWidget()
+        self.bar = QHBoxLayout(self.under)
+        self.bar.setContentsMargins(0, 0, 0, 0)
+        self.bar.setSpacing(4)
+        layout.addWidget(self.under)
+        #: given by the viewer: the button which lets go of the picture
+        self.unpin_holder = QWidget()
         self.header = QLabel()
+        self.header.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
         self.header.setWordWrap(True)
+        self.header.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         self.header.setText(self.tr("No picture pinned yet."))
-        layout.addWidget(self.header)
+
+        self.object_row = QWidget()
+        row = QHBoxLayout(self.object_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.btn_object_previous = QToolButton()
+        self.btn_object_previous.setStyleSheet(SECONDARY)
+        self.btn_object_previous.setText("\u2039")
+        self.btn_object_previous.setToolTip(self.tr("Previous photo of this object"))
+        self.btn_object_previous.clicked.connect(lambda: self.stepped.emit(-1))
+        self.lbl_object = QLabel()
+        self.lbl_object.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.btn_object_next = QToolButton()
+        self.btn_object_next.setStyleSheet(SECONDARY)
+        self.btn_object_next.setText("\u203a")
+        self.btn_object_next.setToolTip(self.tr("Next photo of this object"))
+        self.btn_object_next.clicked.connect(lambda: self.stepped.emit(1))
+        row.addWidget(self.btn_object_previous)
+        row.addWidget(self.lbl_object, 1)
+        row.addWidget(self.btn_object_next)
+        self.object_row.setVisible(False)
+        self.bar.addStretch(0)  # keeps the row to the right without the header
+        self.bar.addWidget(self.header, 1)
+        self.bar.addWidget(self.object_row)
+
+    def take_unpin(self, holder: QWidget) -> None:
+        """Put the button which lets go of the picture under it."""
+        self.unpin_holder = holder
+        holder.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        self.bar.addWidget(holder)
+
+    def set_object_pictures(self, position: int, count: int) -> None:
+        """Offer the other pictures of the object looked at.
+
+        :param position: rank of the one shown here, 0 when this view shows
+            something else
+        :param count: how many there are besides the main picture
+        """
+        # the only one there is, and it is already here: nothing to leaf through
+        self.object_row.setVisible(count > 1 or (count == 1 and not position))
+        if position:
+            text = self.tr("Other photo of the object: {0}/{1}").format(position, count)
+        else:
+            text = self.tr("Photos of this object: {}").format(count)
+        self.lbl_object.setText(text)
 
     # ------------------------------------------------------------------
 
@@ -76,12 +150,19 @@ class DlgSecondView(QWidget):
         )
         self.header.setVisible(False)
 
-    def show_neighbour(self, picture, pixmap, field_of_view, heading) -> None:
-        """Show the picture that follows the one in the main viewer."""
+    def show_neighbour(
+        self, picture, pixmap, field_of_view, heading, of_object: bool = False
+    ) -> None:
+        """Show the picture beside the one of the main viewer.
+
+        :param of_object: it is another picture of the object looked at, not the
+            one which follows
+        """
         self.pin(picture, pixmap, field_of_view, heading)
-        self.pano_widget.set_title(
-            self.tr("Next: photo {}").format(self._name(picture))
+        title = (
+            self.tr("Same object: photo {}") if of_object else self.tr("Next: photo {}")
         )
+        self.pano_widget.set_title(title.format(self._name(picture)))
 
     @staticmethod
     def _name(picture) -> str:

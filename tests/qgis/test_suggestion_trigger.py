@@ -33,6 +33,7 @@ class TestSuggestionTrigger(unittest.TestCase):
             pano_widget=SimpleNamespace(
                 aimed=_Signal(),
                 command=_Signal(),
+                frameClicked=_Signal(),
                 set_heading_offset=lambda offset: None,
                 set_tilt=lambda pitch, roll: None,
                 set_lens=lambda lens: None,

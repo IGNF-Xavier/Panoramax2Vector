@@ -5,13 +5,13 @@
 from __future__ import annotations
 
 import urllib.parse
+from functools import partial
 
 import qgis.utils
 from qgis.core import QgsProject, QgsRasterLayer
-from qgis.PyQt.QtCore import QCoreApplication, Qt, QUrl, pyqtSignal
+from qgis.PyQt.QtCore import QCoreApplication, QUrl, pyqtSignal
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
-    QApplication,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -227,29 +227,36 @@ class SettingsPage(QWidget):
             self.status["services"].setText(self.tr("not checked"))
 
     def check_services(self) -> None:
+        """Ask each service, without holding QGIS while they answer."""
         instance = PlgOptionsManager().get_plg_settings().instance_url.rstrip("/")
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            missing = [
-                name
-                for name, url in (
-                    ("Panoramax", f"{instance}/api"),
-                    (self.tr("IGN altimetry"), health.ALTIMETRY_URL),
-                    (self.tr("IGN geocoding"), health.GEOCODING_URL),
-                )
-                if not health.answers(url)
-            ]
-        finally:
-            QApplication.restoreOverrideCursor()
-        self._set(
-            "services",
-            not missing,
-            (
-                self.tr("all answer")
-                if not missing
-                else self.tr("no answer: {}").format(", ".join(missing))
-            ),
+        services = (
+            ("Panoramax", f"{instance}/api"),
+            (self.tr("IGN altimetry"), health.ALTIMETRY_URL),
+            (self.tr("IGN geocoding"), health.GEOCODING_URL),
         )
+        answers: dict = {}
+        self.btn_check.setEnabled(False)
+        self.status["services"].setStyleSheet(IDLE_STYLE)
+        self.status["services"].setText(self.tr("checking..."))
+
+        def told(name: str, answered: bool) -> None:
+            answers[name] = answered
+            if len(answers) < len(services):
+                return
+            self.btn_check.setEnabled(True)
+            missing = [name for name, _ in services if not answers[name]]
+            self._set(
+                "services",
+                not missing,
+                (
+                    self.tr("all answer")
+                    if not missing
+                    else self.tr("no answer: {}").format(", ".join(missing))
+                ),
+            )
+
+        for name, url in services:
+            health.ask(url, partial(told, name))
 
     def _add_ortho(self) -> None:
         if not add_ortho(QgsProject.instance()):

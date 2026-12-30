@@ -30,6 +30,19 @@ class TestAiming(unittest.TestCase):
         self.aims = []
         self.widget.aimed.connect(lambda az, el: self.aims.append((az, el)))
 
+    def test_a_flat_picture_stays_in_sight_when_turned_slightly_left(self) -> None:
+        pixmap = QPixmap(IMAGE_WIDTH, IMAGE_HEIGHT)
+        pixmap.fill()
+        self.widget.setPixmap(pixmap, 90)
+        self.widget.initial_heading = 359.0
+        self.widget.center_on_heading(358.0)
+        # just left of the middle of the picture, not in the black beside it
+        self.assertAlmostEqual(
+            self.widget.center.x(), IMAGE_WIDTH * (1.5 - 1.0 / 90), delta=1
+        )
+        self.widget.center_on_heading(179.0)  # behind: kept on the picture
+        self.assertTrue(IMAGE_WIDTH <= self.widget.center.x() <= 2 * IMAGE_WIDTH)
+
     def _click(self, drift: int) -> None:
         """Press, drift by a few pixels, release."""
         start = QPoint(self.widget.width() // 2, self.widget.height() // 2)

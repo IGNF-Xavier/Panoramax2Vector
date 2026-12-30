@@ -1,6 +1,15 @@
 import math
 
-from qgis.PyQt.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
+from qgis.PyQt.QtCore import (
+    QEvent,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    QSizeF,
+    Qt,
+    pyqtSignal,
+)
 from qgis.PyQt.QtGui import (
     QBrush,
     QColor,
@@ -52,6 +61,12 @@ MARKER_COLORS = {
     "expected": QColor(255, 214, 0),
 }
 
+#: The frame around an object looked at: its colour, the room left around the
+#: object and its smallest side, in pixels.
+FRAME_COLOUR = QColor(255, 214, 0)
+FRAME_MARGIN_PX = 6.0
+FRAME_MIN_PX = 34.0
+
 
 class PanoramaxWidget(QWidget):
     """Widget to display a selected geolocated panoramic picture"""
@@ -64,6 +79,9 @@ class PanoramaxWidget(QWidget):
 
     #: a key of ``KEY_COMMANDS`` was pressed on the picture
     command = pyqtSignal(str)
+
+    #: the frame of another object was clicked: its number
+    frameClicked = pyqtSignal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -100,10 +118,16 @@ class PanoramaxWidget(QWidget):
         self._aim_markers = []
         self._epipolar_samples = []
         self._plumb_lines = []
+        #: boxes of the objects: ((left, top, right, bottom), label, number),
+        #: a number below 0 for a frame which cannot be clicked
+        self._frames = []
+        #: what to say while there is no picture
+        self.placeholder = ""
 
     def setPixmap(self, pixmap, field_of_view: int):
         if pixmap is None:
             return
+        self._frames = []  # they belong to the picture replaced
         self.source = pixmap
         self.field_of_view = field_of_view if field_of_view else 80
         self.is_360 = self.field_of_view == 360
@@ -368,8 +392,71 @@ class PanoramaxWidget(QWidget):
         self._epipolar_samples = list(samples or [])
         self.update()
 
+    def set_frames(self, frames) -> None:
+        """Frame objects in the picture.
+
+        :param frames: ((left, top, right, bottom), label) of each, the sides
+            as parts of the picture: where a box was drawn, whatever the heading
+            or the lens. A third value numbers a frame which can be clicked.
+        """
+        self._frames = list(frames or [])
+        self.update()
+
+    def frame_rects(self) -> list:
+        """(rectangle on screen, label) of each framed object, per copy shown."""
+        return [(rect, label) for rect, label, _number in self._placed_frames()]
+
+    def frame_at(self, position) -> int:
+        """Number of the clickable frame at a position, -1 when there is none.
+
+        Only its name answers: a click inside a frame stays an aim, something
+        else may stand there.
+        """
+        metrics = self.fontMetrics()
+        for rect, label, number in self._placed_frames():
+            if number >= 0 and label:
+                if self._tag_rect(rect, label, metrics).contains(QPointF(position)):
+                    return number
+        return -1
+
+    @staticmethod
+    def _tag_rect(rect: QRectF, label: str, metrics) -> QRectF:
+        """Where the name of a frame is written."""
+        size = QSizeF(
+            max(FRAME_MIN_PX, metrics.horizontalAdvance(label) + 10),
+            metrics.height() + 2,
+        )
+        above = rect.top() - size.height() - 2
+        return QRectF(
+            QPointF(rect.left(), above if above >= 0 else rect.bottom() + 2), size
+        )
+
+    def _placed_frames(self) -> list:
+        if self.source is None or not self._frames:
+            return []
+        width, height = self.source.width(), self.source.height()
+        found = []
+        for frame in self._frames:
+            (left, top, right, bottom), label = frame[:2]
+            number = frame[2] if len(frame) > 2 else -1
+            # a panorama is painted three times side by side, a flat one once
+            for turn in (0, 1, 2) if self.is_360 else (1,):
+                first = self.pano_to_widget((turn + left) * width, top * height)
+                last = self.pano_to_widget((turn + right) * width, bottom * height)
+                if first is None or last is None:
+                    continue
+                rect = QRectF(first, last)
+                # around the object, and large enough to catch the eye
+                wider = max(FRAME_MARGIN_PX, (FRAME_MIN_PX - rect.width()) / 2)
+                taller = max(FRAME_MARGIN_PX, (FRAME_MIN_PX - rect.height()) / 2)
+                rect.adjust(-wider, -taller, wider, taller)
+                if rect.intersects(QRectF(self.rect())):
+                    found.append((rect, label, number))
+        return found
+
     def clear_overlay(self) -> None:
         """Remove every digitizing decoration from the picture."""
+        self._frames = []
         self._aim_markers = []
         self._epipolar_samples = []
         self._plumb_lines = []
@@ -460,6 +547,11 @@ class PanoramaxWidget(QWidget):
             self._is_panning = False
 
     def mouseMoveEvent(self, event):
+        if not event.buttons() and self._frames:
+            if self.frame_at(event.pos()) >= 0:
+                self.setCursor(Qt.CursorShape.PointingHandCursor)
+            else:
+                self.unsetCursor()
         if (
             self.mousePos is None
             or event.buttons() != Qt.MouseButton.LeftButton
@@ -492,6 +584,15 @@ class PanoramaxWidget(QWidget):
         self._press_pos = None
         self._is_panning = False
         if (
+            press_pos is not None
+            and not was_panning
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            number = self.frame_at(press_pos)
+            if number >= 0:  # another object: show it, this is not an aim
+                self.frameClicked.emit(number)
+                return
+        if (
             not self.aiming_enabled
             or press_pos is None
             or was_panning
@@ -511,6 +612,14 @@ class PanoramaxWidget(QWidget):
 
     def paintEvent(self, event):
         if self.pano is None:
+            if self.placeholder:
+                qp = QPainter(self)
+                qp.setPen(self.palette().color(self.foregroundRole()))
+                qp.drawText(
+                    self.rect().adjusted(16, 16, -16, -16),
+                    Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+                    self.placeholder,
+                )
             return
         qp = QPainter(self)
         qp.drawPixmap(self.rect(), self.pano, self.sourceRect)
@@ -518,10 +627,35 @@ class PanoramaxWidget(QWidget):
             self._paint_epipolar_guide(qp)
         if self._plumb_lines:
             self._paint_plumb_lines(qp)
+        if self._frames:
+            self._paint_frames(qp)
         if self._aim_markers:
             self._paint_markers(qp)
         if self.title:
             self._paint_title(qp)
+
+    def _paint_frames(self, qp: QPainter) -> None:
+        """Surround the framed objects, their name above."""
+        qp.save()
+        qp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        font = QFont(qp.font())
+        font.setBold(True)
+        qp.setFont(font)
+        metrics = qp.fontMetrics()
+        for rect, label in self.frame_rects():
+            qp.setBrush(Qt.BrushStyle.NoBrush)
+            for thickness, colour in ((6, QColor(0, 0, 0, 190)), (3, FRAME_COLOUR)):
+                qp.setPen(QPen(colour, thickness))
+                qp.drawRect(rect)
+            if not label:
+                continue
+            tag = self._tag_rect(rect, label, metrics)
+            qp.setPen(Qt.PenStyle.NoPen)
+            qp.setBrush(QBrush(FRAME_COLOUR))
+            qp.drawRect(tag)
+            qp.setPen(QColor(0, 0, 0))
+            qp.drawText(tag, Qt.AlignmentFlag.AlignCenter, label)
+        qp.restore()
 
     def _paint_title(self, qp: QPainter) -> None:
         """Label of the picture, bottom left, out of the way of the guide."""
@@ -602,7 +736,9 @@ class PanoramaxWidget(QWidget):
             qp.setBrush(QBrush(QColor(245, 124, 0, 35)))
             qp.drawPolygon(QPolygonF(left + right[::-1]))
 
-            # distance graduations
+            # distance graduations, nearest first: a far one whose label would
+            # cover another keeps its line and loses its figure
+            labelled: list = []
             for distance, line in lines:
                 qp.setPen(QPen(QColor(245, 124, 0, 110), 1))
                 qp.drawPolyline(QPolygonF(line))
@@ -610,6 +746,11 @@ class PanoramaxWidget(QWidget):
                 if not -20 < point.x() < self.width() + 20:
                     continue
                 label = f"{distance:g}m"
+                left_px = point.x() + 2
+                right_px = left_px + qp.fontMetrics().horizontalAdvance(label) + 4
+                if any(left_px < end and start < right_px for start, end in labelled):
+                    continue
+                labelled.append((left_px, right_px))
                 qp.setPen(QPen(QColor(255, 255, 255), 3))
                 qp.drawText(QPointF(point.x() + 2, 22), label)
                 qp.setPen(QPen(QColor(230, 81, 0), 1))
@@ -674,6 +815,7 @@ class PanoramaxWidget(QWidget):
         font = QFont(qp.font())
         font.setBold(True)
         qp.setFont(font)
+        framed = [rect for rect, _label in self.frame_rects()]
 
         for marker in self._aim_markers:
             role = marker[2]
@@ -685,6 +827,13 @@ class PanoramaxWidget(QWidget):
                 if position is None:
                     continue
                 if not (-40 < position.x() < self.width() + 40):
+                    continue
+                # on a framed object the reticle of its point would hide it
+                if (
+                    role == "vertex"
+                    and label.isdigit()
+                    and any(rect.contains(position) for rect in framed)
+                ):
                     continue
                 self._draw_crosshair(qp, position, color, label, role == "expected")
         qp.restore()
@@ -747,9 +896,17 @@ class PanoramaxWidget(QWidget):
         if self.source is None:
             return
         # Calculate the horizontal position corresponding to the heading
-        center_x = compute_center_x_for_heading(
-            self.source.width(), self.initial_heading, heading
-        )
+        width = self.source.width()
+        if self.is_360:
+            center_x = compute_center_x_for_heading(
+                width, self.initial_heading, heading
+            )
+        else:
+            # a flat picture only spans its field of view, either side of its
+            # heading: just left of it is not a whole turn to the right
+            offset = (heading - self.initial_heading + 180) % 360 - 180
+            center_x = width * (1.5 + offset / self.field_of_view)
+            center_x = min(max(center_x, width), 2 * width)
         self.center.setX(int(center_x))
         self.sourceRect.moveCenter(self.center.toPoint())
         self.update()

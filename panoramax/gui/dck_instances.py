@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from qgis.core import QgsApplication
+from qgis.core import QgsApplication, QgsTask
 from qgis.PyQt.QtCore import QCoreApplication, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
@@ -203,8 +203,23 @@ class InstancesPane(QWidget):
             self.tbl_instances.setRowHidden(row, needle not in haystack)
 
     def refresh(self) -> None:
-        """Re-download the federated list."""
-        self.populate(force_refresh=True)
+        """Re-download the federated list, in the background."""
+        self.btn_refresh.setEnabled(False)
+        self.lbl_status.setText(self.tr("Reading the list of instances..."))
+        registry = self.registry
+
+        def read(_task):
+            return registry.instances(force_refresh=True)
+
+        def done(_error, _result=None) -> None:
+            self._task = None
+            self.btn_refresh.setEnabled(True)
+            self.populate()  # the registry now holds the new list
+
+        self._task = QgsTask.fromFunction(
+            self.tr("Panoramax instances"), read, on_finished=done
+        )
+        QgsApplication.taskManager().addTask(self._task)
 
     def current_instance(self) -> Instance | None:
         """Instance selected in the table."""

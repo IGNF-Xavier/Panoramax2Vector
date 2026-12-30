@@ -3,13 +3,12 @@ from __future__ import annotations
 from enum import StrEnum, auto
 from pathlib import Path
 
-from qgis.core import QgsApplication
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import QSize, Qt
-from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QPushButton
 from qgis.PyQt.QtWidgets import QHBoxLayout
 from qgis.PyQt.QtWidgets import QComboBox
+from qgis.PyQt.QtWidgets import QGridLayout
 from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFrame,
@@ -17,13 +16,25 @@ from qgis.PyQt.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSplitter,
+    QTabBar,
     QVBoxLayout,
     QWidget,
 )
 
+from panoramax.gui.style import BAR_PX, SECONDARY, Message, dress
 from panoramax.gui.panoramax_widget import PanoramaxWidget
 from panoramax.model.picture import Picture
 from panoramax.toolbelt import PlgLogger
+
+
+
+def _holder(button: QWidget) -> QWidget:
+    """A place for a button the capture shows and hides by itself."""
+    holder = QWidget()
+    layout = QHBoxLayout(holder)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(button)
+    return holder
 
 
 class DlgImageViewer(QDockWidget):
@@ -41,23 +52,32 @@ class DlgImageViewer(QDockWidget):
         # toolbelt
         self.log = PlgLogger().log
 
-        self.btn_center_map.setIcon(
-            QIcon(QgsApplication.iconPath("mActionPanToSelected.svg"))
-        )
-        self.btn_center_map.setIconSize(QSize(18, 18))
+        for button, name in (
+            (self.btn_previous, "mActionArrowLeft"),
+            (self.btn_next, "mActionArrowRight"),
+            (self.btn_center_map, "mActionPanToSelected"),
+        ):
+            button.setText("")
+            dress(button, SECONDARY, name)
+            button.setMinimumSize(0, 0)
+            button.setFixedSize(40, 28)
+        #: True once the capture panel is under the pictures
+        self.embedded = False
 
         self.pano_widget = PanoramaxWidget()
+        self.pano_widget.placeholder = self.tr(
+            "No picture yet.\n\n"
+            "1. Say what you survey, in the Survey tab.\n"
+            "2. Click on the map, on a Panoramax street.\n"
+            "3. Click on an object in the picture,\n"
+            "or find the objects the pictures already show."
+        )
         self.frame_layout.addWidget(self.pano_widget)
         self._orientation = 0.0
         self.initial_orientation = 0.0
 
         # instruction banner used by the digitizing workflow
-        self.digitizing_hint = QLabel()
-        self.digitizing_hint.setWordWrap(True)
-        self.digitizing_hint.setStyleSheet(
-            "QLabel {background-color: #fff3e0; color: #e65100; border: 1px "
-            "solid #ffcc80; border-radius: 3px; padding: 4px;}"
-        )
+        self.digitizing_hint = Message("step", plain=True)
         self.digitizing_hint.setVisible(False)
         self.verticalLayout.insertWidget(0, self.digitizing_hint)
 
@@ -107,26 +127,71 @@ class DlgImageViewer(QDockWidget):
         self.digitizing_panel = panel
         self.second_view = second_view
 
+        self.embedded = True
+        # under the pictures: moving along and keeping in the middle of both,
+        # leafing through the pictures of the object on the right
+        under = QWidget()
+        under.setFixedHeight(BAR_PX)
+        lines = QGridLayout(under)
+        lines.setContentsMargins(0, 0, 0, 0)
+        lines.setVerticalSpacing(1)
+        lines.setColumnStretch(0, 1)
+        lines.setColumnStretch(2, 1)
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(self.btn_center_map)
+        row.addWidget(self.btn_previous)
+        self.lbl_rank = QLabel()
+        self.lbl_rank.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_rank.setStyleSheet("font-weight: bold;")
+        self.lbl_rank.setMinimumWidth(100)
+        row.addWidget(self.lbl_rank)
+        row.addWidget(self.btn_next)
+        self.pin_holder = _holder(panel.btn_pin)
+        row.addWidget(self.pin_holder)
+        lines.addLayout(row, 0, 1)
+        lines.addWidget(second_view.under, 0, 2, Qt.AlignmentFlag.AlignVCenter)
+        second_view.under.setVisible(False)
+        self.verticalLayout.removeItem(self.gridLayout)
+        lines.addWidget(self.header_label, 1, 0, 1, 3)
+        self.header_label.setWordWrap(False)
+        self.header_label.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
+        self.header_label.setStyleSheet("QLabel {color: #757575; font-size: 11px;}")
+        self.header_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.verticalLayout.removeWidget(self.image_frame)
+
         # top row: main picture, and the pinned one beside it when shown
         self.view_splitter = QSplitter(Qt.Orientation.Horizontal)
         self.view_splitter.setChildrenCollapsible(False)
-        self.verticalLayout.removeWidget(self.image_frame)
         self.view_splitter.addWidget(self.image_frame)
         self.view_splitter.addWidget(second_view)
         self.view_splitter.setStretchFactor(0, 2)
         self.view_splitter.setStretchFactor(1, 1)
         second_view.setVisible(False)
+        second_view.take_unpin(_holder(panel.btn_unpin))
 
-        # the pictures and the navigation buttons travel together
+        # the pictures, then what to do with them
+        self.action_bar = panel.action_bar
+        self.action_bar.messages.insertWidget(0, self.digitizing_hint)
         top = QWidget()
-        top_layout = QVBoxLayout(top)
+        top_layout = self.top_layout = QVBoxLayout(top)
         top_layout.setContentsMargins(0, 0, 0, 0)
-        top_layout.addWidget(self.digitizing_hint)
         self.verticalLayout.removeWidget(self.around_row)
         top_layout.addWidget(self.around_row)
+        # what the campaign on screen needs: _place_head moves it with the tabs
+        top_layout.insertWidget(0, panel.band)
         top_layout.addWidget(self.view_splitter, 10)
-        self.verticalLayout.removeItem(self.gridLayout)
-        top_layout.addLayout(self.gridLayout)
+        top_layout.addWidget(under)
+        top_layout.addWidget(self.action_bar)
+        for widget in (
+            self.action_bar,
+            self.pin_holder,
+            second_view.unpin_holder,
+            panel.band,
+        ):
+            widget.setVisible(False)
 
         self.main_splitter = QSplitter(Qt.Orientation.Vertical)
         self.main_splitter.setChildrenCollapsible(False)
@@ -136,13 +201,32 @@ class DlgImageViewer(QDockWidget):
         self.digitizing_scroll.setWidgetResizable(True)
         self.digitizing_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.digitizing_scroll.setWidget(panel)
-        self.main_splitter.addWidget(self.digitizing_scroll)
+        self.panel_column = QWidget()
+        column_layout = QVBoxLayout(self.panel_column)
+        column_layout.setContentsMargins(0, 0, 0, 0)
+        column_layout.setSpacing(2)
+        column_layout.addWidget(self.digitizing_scroll)
+        self.main_splitter.addWidget(self.panel_column)
         self.main_splitter.setStretchFactor(0, 3)
         self.main_splitter.setStretchFactor(1, 2)
         self.digitizing_scroll.setVisible(False)
+        self.panel_column.setVisible(False)
 
         # every spare pixel of height belongs to the pictures and the panel
         self.verticalLayout.addWidget(self.main_splitter, 10)
+
+        # the tabs on the right, where what they hold is filled in
+        self.tab_bar = QTabBar()
+        self.tab_bar.setDocumentMode(True)
+        self.tab_bar.setExpanding(False)
+        for index in range(panel.tabs.count()):
+            self.tab_bar.addTab(panel.tabs.tabText(index))
+        self.tab_bar.currentChanged.connect(panel.tabs.setCurrentIndex)
+        panel.tabShown.connect(self._mirror_tabs)
+        panel.tabs.tabBar().hide()
+        self._place_head()
+        self.tab_bar.setVisible(False)
+        self._mirror_tabs()
 
     def apply_dock_area(self, area) -> None:
         """Lay the panel out to suit where it is docked."""
@@ -160,9 +244,54 @@ class DlgImageViewer(QDockWidget):
             self.main_splitter.setOrientation(
                 Qt.Orientation.Horizontal if self.wide else Qt.Orientation.Vertical
             )
+            self._place_head()
             self._share_space()
         if self._infos:
             self.set_content_infos(*self._infos)
+
+    def _place_head(self) -> None:
+        """Place the tabs, and what the campaign needs.
+
+        Over the panel when it stands beside the pictures, which then get the
+        whole height and where the operator answers; above the pictures when
+        the panel is under them.
+        """
+        if getattr(self, "tab_bar", None) is None:
+            return
+        band = self.digitizing_panel.band
+        column = self.panel_column.layout()
+        beside = self.main_splitter.orientation() == Qt.Orientation.Horizontal
+        if (column.indexOf(self.tab_bar) == 0) == beside and (
+            self.verticalLayout.indexOf(self.tab_bar) == 0
+        ) != beside:
+            return
+        for layout in (column, self.verticalLayout):
+            layout.removeWidget(self.tab_bar)
+        for layout in (column, self.top_layout):
+            layout.removeWidget(band)
+        if beside:
+            column.insertWidget(0, self.tab_bar, 0, Qt.AlignmentFlag.AlignRight)
+            column.insertWidget(1, band)
+        else:
+            self.verticalLayout.insertWidget(
+                0, self.tab_bar, 0, Qt.AlignmentFlag.AlignRight
+            )
+            self.top_layout.insertWidget(0, band)
+
+    def _mirror_tabs(self) -> None:
+        """The tabs of the panel, shown across the whole dock."""
+        panel = self.digitizing_panel
+        self.tab_bar.blockSignals(True)
+        self.tab_bar.setCurrentIndex(panel.tabs.currentIndex())
+        for index in range(panel.tabs.count()):
+            self.tab_bar.setTabIcon(index, panel.tabs.tabIcon(index))
+        self.tab_bar.blockSignals(False)
+        self._show_band(not self.panel_column.isHidden())
+
+    def _show_band(self, digitizing: bool) -> None:
+        """The questions about the campaign belong to the capture tab only."""
+        panel = self.digitizing_panel
+        panel.band.setVisible(digitizing and panel.tab() == "capture")
 
     def _share_space(self) -> None:
         """Split the room between the pictures and the digitizing panel."""
@@ -198,6 +327,7 @@ class DlgImageViewer(QDockWidget):
             return
         appearing = visible and not self.second_view.isVisibleTo(self)
         self.second_view.setVisible(visible)
+        self.second_view.under.setVisible(visible)
         if appearing:
             width = max(self.view_splitter.width(), 600)
             self.view_splitter.setSizes([width // 2, width // 2])
@@ -206,7 +336,16 @@ class DlgImageViewer(QDockWidget):
         """Show or hide the lower digitizing pane."""
         if getattr(self, "digitizing_panel", None) is None:
             return
+        self.panel_column.setVisible(visible)
         self.digitizing_scroll.setVisible(visible)
+        for widget in (
+            self.action_bar,
+            self.pin_holder,
+            self.second_view.unpin_holder,
+            self.tab_bar,
+        ):
+            widget.setVisible(visible)
+        self._show_band(visible)
         if visible:
             self._share_space()
 
@@ -223,6 +362,15 @@ class DlgImageViewer(QDockWidget):
             return
         self.digitizing_hint.setText(message)
         self.digitizing_hint.setVisible(True)
+
+    def set_loading(self, loading: bool) -> None:
+        """Say that a picture is on its way, without moving anything."""
+        if loading:
+            self.pano_widget.set_title(self.tr("Loading the picture..."))
+        elif self._infos:
+            self.set_content_infos(*self._infos)
+        else:
+            self.pano_widget.set_title("")
 
     def set_pixmap(self, pixmap, field_of_view: int):
         """
@@ -267,13 +415,19 @@ class DlgImageViewer(QDockWidget):
 
         self._infos = (picture_infos, pictures_count)
         item_rank = picture_infos.get_rank_in_sequence()
-        self.pano_widget.set_title(
-            self.tr("Photo {} / {}").format(item_rank, pictures_count)
-            if item_rank
-            else ""
+        rank = (
+            f"{item_rank} / {pictures_count}" if pictures_count else str(item_rank)
         )
-        rank_str = f"({item_rank} / {pictures_count})" if item_rank else ""
-        if self.wide:
+        self.pano_widget.set_title(
+            self.tr("Photo {}").format(rank) if item_rank else ""
+        )
+        rank_str = f"({rank})" if item_rank else ""
+        if self.embedded:
+            self.lbl_rank.setText(
+                self.tr("Photo {}").format(rank) if item_rank else ""
+            )
+            self.lbl_rank.setVisible(bool(item_rank))
+        if self.wide or self.embedded:
             # one line: every pixel of height goes to the pictures
             link = f"https://explore.panoramax.fr?pic={picture_infos.get_id()}"
             parts = [
@@ -283,7 +437,9 @@ class DlgImageViewer(QDockWidget):
                 picture_infos.get_license(),
                 picture_infos.get_instance(),
             ]
-            self.header_label.setText(" &middot; ".join(str(p) for p in parts if p))
+            text = " &middot; ".join(str(p) for p in parts if p)
+            self.header_label.setText(" &middot; ".join(str(p) for p in parts[:4] if p))
+            self.header_label.setToolTip(text)  # with the instance, and whole
             self.header_label.setOpenExternalLinks(True)
             return
 

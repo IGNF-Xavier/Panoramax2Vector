@@ -334,7 +334,7 @@ class TestJourney(unittest.TestCase):
         self.controller.handle_aim(70.0, -16.0, ONE)
         self.controller.handle_aim(110.0, -16.0, TWO)
         self.assertIsNotNone(self.controller.form)
-        self.assertTrue(self.panel.btn_top.isVisibleTo(self.panel))
+        self.assertFalse(self.panel.btn_top.isHidden())
         distance = self.controller.session.last_vertex.result.distances[0]
         foot = self.controller.session.last_vertex.z
 

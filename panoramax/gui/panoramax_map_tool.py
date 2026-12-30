@@ -108,6 +108,12 @@ class PanoramaxMapTool(QgsMapToolPan):
         self.drag_start_position = None
         #: given the next click instead of opening a picture there
         self.pick = None
+        #: told of each click, True when it had something under it
+        self.hit = None
+        #: number of the last picture asked for: late answers are ignored
+        self._asked_picture = 0
+        self.loading = False
+        self._sequences: dict = {}
 
         # toolbelt
         self.log = PlgLogger().log
@@ -221,6 +227,8 @@ class PanoramaxMapTool(QgsMapToolPan):
         if hasattr(self, "_api_client"):
             del self._api_client
         self.pixmaps.clear()
+        self._sequences.clear()
+        self.stop_loading()
         self.current_picture = None
         self.current_sequence = None
         self.current_heading = None
@@ -300,6 +308,15 @@ class PanoramaxMapTool(QgsMapToolPan):
 
         self.api_client.request_picture_by_id(picture_id, done, cached=self.pixmaps.get)
 
+    def preload_picture(self, picture_id: str, callback) -> None:
+        """Fetch a picture which may be shown soon.
+
+        It does not take the place of the pictures kept for the views.
+        """
+        self.api_client.request_picture_by_id(
+            picture_id, callback, cached=self.pixmaps.get
+        )
+
     def on_image_viewer_visibility_changed(self, visible):
         """Hide picture markers when the image viewer is closed."""
         if not visible:
@@ -371,13 +388,14 @@ class PanoramaxMapTool(QgsMapToolPan):
             self.drag_start_position = None
             self.pick(self.toMapCoordinates(event.pos()))
             return
+        if self.hit is not None and self.hit(self.toMapCoordinates(event.pos())):
+            self.drag_start_position = None
+            return
 
-        # add waiting marker during image download
-        prev_cursor = self.iface.mapCanvas().cursor()
-        self.iface.mapCanvas().setCursor(Qt.CursorShape.WaitCursor)
+        self.open_at(self.toMapCoordinates(event.pos()))
 
-        # Handle mouse release events
-        point = self.toMapCoordinates(event.pos())
+    def open_at(self, point) -> None:
+        """Look for a picture around a point of the map and show it."""
         point_geom = QgsGeometry.fromPointXY(point)
 
         # Convert the point to metric coordinates
@@ -394,29 +412,34 @@ class PanoramaxMapTool(QgsMapToolPan):
         search_area = search_buffer_geom.boundingBox().asWktCoordinates()
         search_area_param = search_area.replace(" ", ",").replace(",,", ",")
 
-        # Get picture infos from API
-        try:
-            self.log(
-                message=self.tr(f"Searching picture with area: {search_area_param}"),
-                log_level=Qgis.MessageLevel.Info,
-            )
-            found_picture = self.api_client.search_picture(search_area_param)
-            if found_picture:
-                self.current_picture = found_picture
-            else:
+        self.log(
+            message=self.tr(f"Searching picture with area: {search_area_param}"),
+            log_level=Qgis.MessageLevel.Info,
+        )
+        ticket = self._start_loading()
+
+        def found(picture, answered: bool) -> None:
+            if ticket != self._asked_picture:
                 return
-        except Exception as e:
-            self.log(
-                message=self.tr(f"Error while searching picture: {str(e)}"),
-                log_level=Qgis.MessageLevel.Info,
-                push=True,
-                duration=5,
-            )
-            return
-        # Get image from url info
-        self.display_image()
-        self.iface.mapCanvas().setCursor(prev_cursor)
-        self.iface.mainWindow().setCursor(Qt.CursorShape.ArrowCursor)
+            if picture is None:
+                self.stop_loading()
+                self.log(
+                    message=(
+                        self.tr("No pictures found in the area")
+                        if answered
+                        else self.tr(
+                            "Error while searching picture: check the instance "
+                            "and your network connection."
+                        )
+                    ),
+                    log_level=Qgis.MessageLevel.Info,
+                    push=True,
+                    duration=5,
+                )
+                return
+            self.show_picture(picture)
+
+        self.api_client.request_newest(search_area_param, found)
 
     def canvas_to_metric_coordinates(self, geometry):
         """
@@ -506,60 +529,104 @@ class PanoramaxMapTool(QgsMapToolPan):
                 push=True,
             )
 
-    def display_image(self):
-        """
-        Displays the current image in the image viewer dialog, updates sequence information,
-        and creates map markers for the image location.
+    # -- pictures are read without blocking QGIS ------------------------------
 
-        Handles errors during image and sequence retrieval, and returns early if self.current_picture is None.
+    def _start_loading(self) -> int:
+        """Say that a picture is on its way; return the number of the request."""
+        self._asked_picture += 1
+        if not self.loading:
+            self.loading = True
+            self.iface.mainWindow().setCursor(Qt.CursorShape.BusyCursor)
+        self.dlg_image_viewer.set_loading(True)
+        return self._asked_picture
+
+    def stop_loading(self) -> None:
+        """Nothing is expected any more: what still arrives is ignored."""
+        if not self.loading:
+            return
+        self._asked_picture += 1
+        self._loaded()
+
+    def _loaded(self) -> None:
+        self.loading = False
+        self.iface.mainWindow().setCursor(Qt.CursorShape.ArrowCursor)
+        self.dlg_image_viewer.set_loading(False)
+
+    def _failed(self, message: str) -> None:
+        self._loaded()
+        self.log(
+            message=message,
+            log_level=Qgis.MessageLevel.Critical,
+            push=True,
+            duration=5,
+        )
+
+    def show_picture(self, picture, then=None) -> None:
+        """Show a picture, at once when its image is already there.
+
+        :param then: called when it is on screen
         """
-        try:
-            self.log(
-                message=self.tr(
-                    f"Getting image from URL: {self.current_picture.get_url()}"
-                ),
-                log_level=Qgis.MessageLevel.Info,
-            )
-            image_pixmap = self.pixmaps.get(self.current_picture.get_url())
-            if image_pixmap is None:
-                image_pixmap = self.api_client.get_image_by_url(
-                    self.current_picture.get_url()
+        ticket = self._start_loading()
+        url = picture.get_url()
+
+        def with_image(pixmap) -> None:
+            if ticket != self._asked_picture:
+                return
+            if pixmap is None:
+                self._failed(
+                    self.tr(
+                        "The picture could not be loaded: check the instance and "
+                        "your network connection."
+                    )
                 )
-            self.remember_pixmap(self.current_picture.get_url(), image_pixmap)
-        except Exception as e:
-            self.log(
-                message=self.tr(f"Error while getting image from API: {str(e)}"),
-                log_level=Qgis.MessageLevel.Critical,
-                push=False,
-            )
-            return
+                return
+            self.remember_pixmap(url, pixmap)
+            self._loaded()
+            self.display_image(picture, pixmap)
+            if then is not None:
+                then()
 
-        # Get Sequence infos
-        if not self.current_picture.get_sequence_id():
-            self.log(
-                message=self.tr("No sequence found for the picture"),
-                log_level=Qgis.MessageLevel.Critical,
-                push=True,
-            )
-            return
-        try:
-            sequence = self.api_client.get_sequence(
-                self.current_picture.get_sequence_id()
-            )
-        except Exception as e:
-            self.log(
-                message=self.tr(f"Error while getting sequence from API: {str(e)}"),
-                log_level=Qgis.MessageLevel.Critical,
-                push=True,
-            )
-            raise
+        self.log(
+            message=self.tr(f"Getting image from URL: {url}"),
+            log_level=Qgis.MessageLevel.Info,
+        )
+        pixmap = self.pixmaps.get(url)
+        if pixmap is not None:
+            with_image(pixmap)
+        else:
+            self.api_client.request_image(url, with_image)
 
+    def _count_pictures(self, picture) -> int:
+        """Pictures of the sequence, 0 until it has been read."""
+        sequence_id = picture.get_sequence_id()
+        if not sequence_id:
+            return 0
+        known = self._sequences.get(sequence_id)
+        if known is not None:
+            return known.get_pictures_count()
+
+        def read(sequence) -> None:
+            if sequence is None:
+                return
+            self._sequences[sequence_id] = sequence
+            shown = self.current_picture
+            if shown is not None and shown.get_sequence_id() == sequence_id:
+                self.dlg_image_viewer.set_content_infos(
+                    shown, sequence.get_pictures_count()
+                )
+
+        self.api_client.request_sequence(sequence_id, read)
+        return 0
+
+    def display_image(self, picture, image_pixmap) -> None:
+        """
+        Displays a picture in the image viewer, updates sequence information,
+        and creates map markers for the image location.
+        """
+        # the picture and its pixmap change together: aims are read from both
+        self.current_picture = picture
         self._show_image_viewer()
-        pictures_count = sequence.get_pictures_count()
-        if self.current_picture is not None:
-            self.dlg_image_viewer.set_content_infos(
-                self.current_picture, pictures_count
-            )
+        self.dlg_image_viewer.set_content_infos(picture, self._count_pictures(picture))
 
         # keep the decoded picture around: the digitizing second view needs it
         self.current_pixmap = image_pixmap
@@ -719,10 +786,6 @@ class PanoramaxMapTool(QgsMapToolPan):
             return None
         return ahead(self.nearby, current, travel)
 
-    def show_picture(self, picture) -> None:
-        self.current_picture = picture
-        self.display_image()
-
     def open_picture(self, picture_id: str, azimuth=None, elevation=None) -> None:
         """Show a picture by its id, turned towards what is asked about."""
 
@@ -733,10 +796,13 @@ class PanoramaxMapTool(QgsMapToolPan):
                 return
             self.dlg_image_viewer.show()
             self.dlg_image_viewer.raise_()
-            self.show_picture(picture)
-            if azimuth is not None:
-                view = self.dlg_image_viewer.pano_widget
-                view.center_on_direction(azimuth, elevation)
+            if azimuth is None:
+                self.show_picture(picture)
+                return
+            view = self.dlg_image_viewer.pano_widget
+            self.show_picture(
+                picture, lambda: view.center_on_direction(azimuth, elevation)
+            )
 
         self.request_picture_by_id(picture_id, done)
 
@@ -844,24 +910,30 @@ class PanoramaxMapTool(QgsMapToolPan):
                 self.jump(further)
             return
 
-        self.iface.mainWindow().setCursor(Qt.CursorShape.WaitCursor)
-        if new_picture_id:
-            try:
-                self.current_picture = self.api_client.get_picture(
-                    new_picture_id, self.current_picture.get_sequence_id()
-                )
-                self.display_image()
-            except Exception as e:
-                self.log(
-                    message=self.tr(
-                        f"Error while getting {direction} picture from API: {str(e)}"
-                    ),
-                    log_level=Qgis.MessageLevel.Critical,
-                    push=True,
-                    duration=5,
-                )
+        if getattr(self, "loading", False):
+            return  # the arrow is pressed faster than the pictures arrive
+        ticket = self._start_loading()
 
-        self.iface.mainWindow().setCursor(Qt.CursorShape.ArrowCursor)
+        def read(picture, pixmap) -> None:
+            if ticket != self._asked_picture:
+                return
+            if picture is None:
+                self._failed(
+                    self.tr(
+                        "The picture could not be loaded: check the instance and "
+                        "your network connection."
+                    )
+                )
+                return
+            self.remember_pixmap(picture.get_url(), pixmap)
+            self.show_picture(picture)
+
+        self.api_client.request_picture(
+            new_picture_id,
+            self.current_picture.get_sequence_id(),
+            read,
+            cached=self.pixmaps.get,
+        )
 
     def _show_image_viewer(self) -> None:
         """Add the image viewer to the dock area and display it"""
@@ -909,5 +981,6 @@ class PanoramaxMapTool(QgsMapToolPan):
 
     def cleanup(self):
         """Release resources used by the map tool."""
+        self._asked_picture += 1  # what still arrives is for nobody
         if self.dlg_image_viewer:
             self.iface.removeDockWidget(self.dlg_image_viewer)
