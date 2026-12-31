@@ -67,7 +67,11 @@ from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
 from panoramax2vector.gui.wdg_survey import ModelRow
 from panoramax2vector.logic import aims as kept_aims
 from panoramax2vector.logic import calibration_tags, position_fix, shapes
-from panoramax2vector.logic.aimed_pixel import attitude_source, model_of
+from panoramax2vector.logic.aimed_pixel import (
+    attitude_source,
+    model_of,
+    heading_established,
+)
 from panoramax2vector.logic.catalogue import kinds_of, table_name, type_field
 from panoramax2vector.logic.capture_layers import (
     OWN_COLOUR,
@@ -1046,6 +1050,8 @@ class DigitizingController(QObject):
         The one of the panel for the campaign on screen; the second view may
         show another campaign, which has its own.
         """
+        if heading_established(picture):
+            return 0.0
         context = context_from_picture(picture)
         shown = context_from_picture(self.current_picture)
         if picture is None or campaign_code(context) == campaign_code(shown):
@@ -1071,7 +1077,7 @@ class DigitizingController(QObject):
         return self._records[key]
 
     def _apply_heading(self) -> None:
-        self.viewer.pano_widget.set_heading_offset(self.heading_offset)
+        self.viewer.pano_widget.set_heading_offset(self.offset_of(self.current_picture))
         self.second_view.pano_widget.set_heading_offset(
             self.offset_of(self.second_view.picture)
         )
@@ -1744,6 +1750,16 @@ class DigitizingController(QObject):
             self.set_heading_offset(kept if stored is None else float(stored))
 
         offset = self.heading_offset
+
+        if heading_established(self.current_picture):
+            self.panel.set_calibration_status(
+                self.tr(
+                    "The heading of this picture was set before it was sent: "
+                    "no correction is added."
+                ),
+                "info",
+            )
+            return
 
         if recorded is not None:
             self.panel.set_calibration_status(

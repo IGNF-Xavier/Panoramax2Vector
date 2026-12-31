@@ -89,14 +89,14 @@ Deux chantiers sont décidés en plus.
 
 | Chantier | Contenu |
 |---|---|
-| Publier les corrections de Panoramax2Vector | sur ses propres photos, à la demande : tags de calibration, tangage et roulis. Le contrat, qui dit aujourd'hui que Panoramax2Vector n'écrit rien sur l'instance, est à modifier |
-| Mouvement de la caméra | exploiter l'accéléromètre (`ACCL`), le gyroscope (`GYRO`) et la rotation (`CORI`) de la vidéo (stabilité du cap, vibrations, flou) ; le tag se définit après mesure sur des vidéos réelles |
+| Publier les corrections de Panoramax2Vector | sur ses propres photos, à la demande : tags de calibration, tangage et roulis, selon les règles du contrat d'échange |
+| Mouvement de la caméra | gyroscope (`GYRO`) pour le flou : tag `camera:motion`, au contrat. Le cap tiré de `CORI` reste à confirmer sur des points connus |
 
 ## 4. Modèle de tags
 
 Chaque valeur est un objet JSON compact avec `v` égal à 1, de 2048 caractères au plus.
 
-### En service (contrat d'échange, version 2)
+### Au contrat d'échange (version 2)
 
 | Tag | Porté par | Champs |
 |---|---|---|
@@ -106,30 +106,18 @@ Chaque valeur est un objet JSON compact avec `v` égal à 1, de 2048 caractères
 | `pers:pitch`, `pers:roll` | propriétés de la photo | mêmes angles, pour la visionneuse |
 | `camera:height` | chaque photo | `m`, `methode` (`ruban`, `bande_pietonne`, `objet_connu`, `saisie`), `statut`, `mesures`, `ecart` |
 | `position:shift` | chaque photo recalée | `e`, `n` (mètres), `ref`, `origine` (`repere`, `interpole`), `jeu` |
-| `position:landmark` | photo recalée, un tag par repère | `id`, `photo`, `heure`, `calcule`, `vrai`, `ref`, `jeu`, `pixel` |
-| `position:skipped` | photo d'un jalon sans repère | `photo`, `heure` |
+| `position:landmark` | photo recalée, un tag par repère | `id`, `photo`, `heure`, `calcule`, `vrai`, `ref`, `jeu`, `pixel`, `picture` (identifiant Panoramax de la photo pointée) |
+| `position:skipped` | photo d'un jalon sans repère | `photo`, `heure`, `picture` |
+| `position:accuracy` | chaque photo | `h_m` (précision horizontale en mètres), `origine` (`gps`, `recalage`), `dop`, `fixe` (0, 2 ou 3), `residu_m` après recalage |
+| `camera:video` | chaque photo | `largeur`, `hauteur` (pixels de la vidéo), `ips`, `champ` (réglage de la caméra), `stabilisation` (`non` si coupée), `lecture_ms` |
+| `capture:frame` | chaque photo | `video` (nom du fichier), `t` (secondes depuis le début) |
+| `camera:motion` | chaque photo | `rotation_dps` (rotation pendant la pose), `flou_px` (déplacement correspondant) |
+| `camera:heading` | chaque photo au cap établi avant l'envoi | `source` ; le cap reste dans la photo |
 
 Les règles de validité, de priorité et les cas d'erreur sont dans le
 [contrat d'échange](https://ignf-xavier.github.io/Panoramax2Vector/contrat.html), qui fait référence.
 
-### Proposés
-
-| Tag | Porté par | Champs |
-|---|---|---|
-| `camera:video` | chaque photo | `largeur`, `hauteur` (pixels de la vidéo), `ips`, `champ` (réglage de la caméra), `stabilisation` (texte, `non` si coupée), `lecture_ms` (temps de lecture du capteur, s'il est connu) |
-| `position:accuracy` | chaque photo | `dop`, `fixe` (0, 2 ou 3), `h_m` (précision horizontale en mètres), `origine` (`gps`, `recalage`), `residu_m` après recalage |
-| `capture:frame` | chaque photo | `video` (nom du fichier), `t` (secondes depuis le début) |
-
-```json
-camera:video       {"v":1,"largeur":1920,"hauteur":1080,"ips":30,"champ":"Large","stabilisation":"non"}
-position:accuracy  {"v":1,"dop":1.1,"fixe":3,"h_m":3.3,"origine":"gps"}
-capture:frame      {"v":1,"video":"GX011654.MP4","t":12.4}
-```
-
-Deux champs s'ajoutent à des tags existants : `picture` (identifiant Panoramax de la photo pointée) dans
-`position:landmark` et `position:skipped`.
-
-| Annotation proposée | Forme | Tags |
+| Annotation | Forme | Tags |
 |---|---|---|
 | Repère de recalage | petit carré autour du pixel pointé | `photogrammetry:role=landmark`, `photogrammetry:landmark=r1` |
 | Mesure de hauteur | cadre autour de la bande ou de l'objet mesuré | `photogrammetry:role=height_reference` |

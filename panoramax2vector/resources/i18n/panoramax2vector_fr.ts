@@ -287,6 +287,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>DigitizingController</name>
     <message>
+        <source>The heading of this picture was set before it was sent: no correction is added.</source>
+        <translation>Le cap de cette photo a été établi avant l'envoi : aucune correction n'est ajoutée.</translation>
+    </message>
+    <message>
       <source>Correction of {0:+.1f}° kept in the GeoPackage for this campaign.</source>
       <translation>Correction de {0:+.1f}° gardée dans le GeoPackage pour cette campagne.</translation>
     </message>

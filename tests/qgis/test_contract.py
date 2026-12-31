@@ -45,13 +45,52 @@ def read_lens(name: str, kind: str):
     return load_lenses(path)[0]
 
 
+def new_values(read) -> dict:
+    """The expected keys which are there only when something was read."""
+    said: dict = {}
+    if read.video:
+        video = read.video
+        said["video"] = {
+            "largeur": video.width,
+            "hauteur": video.height,
+            "ips": video.fps,
+            "champ": video.field,
+            "stabilisation": video.stabilisation,
+            "lecture_ms": video.readout_ms,
+        }
+    if read.accuracy:
+        accuracy = read.accuracy
+        said["precision"] = {
+            "h_m": accuracy.meters,
+            "origine": accuracy.origin,
+            "dop": accuracy.dop,
+            "fixe": accuracy.fix,
+            "residu_m": accuracy.residual,
+        }
+    if read.frame:
+        said["image_video"] = {"video": read.frame.video, "t": read.frame.seconds}
+    if read.motion:
+        said["mouvement"] = {
+            "rotation_dps": read.motion.rotation_dps,
+            "flou_px": read.motion.blur_px,
+        }
+    if read.heading_source:
+        said["cap_etabli"] = read.heading_source
+    pictures = {mark.id: mark.picture for mark in read.landmarks if mark.picture}
+    if pictures:
+        said["photos_reperes"] = pictures
+    if read.skipped_pictures:
+        said["photos_passees"] = list(read.skipped_pictures)
+    return said
+
+
 class TestContract(unittest.TestCase):
     def test_the_manifest_matches_the_files(self) -> None:
         listed = content("MANIFESTE.json")["sha256"]
         found = {
-            p.relative_to(CONTRACT).as_posix(): hashlib.sha256(
-                p.read_bytes().replace(b"\r\n", b"\n")
-            ).hexdigest()
+            p.relative_to(CONTRACT)
+            .as_posix(): hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n"))
+            .hexdigest()
             for p in CONTRACT.rglob("*")
             if p.is_file()
             and p.name != "MANIFESTE.json"
@@ -75,7 +114,18 @@ class TestContract(unittest.TestCase):
                 self.assertIn(word, text)
 
     def test_tags(self) -> None:
-        for name in ("attitude", "hauteur", "recalage"):
+        names = (
+            "attitude",
+            "hauteur",
+            "recalage",
+            "video",
+            "precision",
+            "image_video",
+            "mouvement",
+            "cap",
+            "identifiants",
+        )
+        for name in names:
             for case in content(f"tags/{name}.json")["cas"]:
                 with self.subTest(f"{name}: {case['nom']}"):
                     read = calibration_tags.read(case["properties"])
@@ -99,6 +149,7 @@ class TestContract(unittest.TestCase):
                                 for problem in read.problems
                             ],
                             **({"passe": True} if read.skipped else {}),
+                            **new_values(read),
                             **(
                                 {"visees_reperes": seen}
                                 if (
@@ -113,6 +164,41 @@ class TestContract(unittest.TestCase):
                         },
                         case["attendu"],
                     )
+
+    def test_annotations_of_measures(self) -> None:
+        reference = content("annotations/cas.json")
+        for case in reference["lecture"]:
+            with self.subTest(case["nom"]):
+                found = calibration_tags.annotation_role(case["annotation"])
+                self.assertEqual(
+                    found and {"role": found[0], "repere": found[1]}, case["attendu"]
+                )
+        for case in reference["carres"]:
+            with self.subTest(case["nom"]):
+                self.assertEqual(
+                    calibration_tags.landmark_square(
+                        case["pixel"], case["largeur"], case["hauteur"]
+                    ),
+                    case["attendu"],
+                )
+
+    def test_what_a_correction_sends(self) -> None:
+        for case in content("publication/cas.json")["cas"]:
+            with self.subTest(case["nom"]):
+                self.assertEqual(
+                    calibration_tags.tag_changes(case["actuels"], case["voulus"]),
+                    case["envoi"],
+                )
+
+    def test_the_picture_a_landmark_was_pointed_in(self) -> None:
+        reference = content("recalage/rattachement.json")
+        pictures = [tuple(picture) for picture in reference["photos"]]
+        for case in reference["cas"]:
+            with self.subTest(case["nom"]):
+                index, found = calibration_tags.pointed_picture(
+                    case["picture"], case["heure_s"], pictures
+                )
+                self.assertEqual({"rang": index, "trouvee": found}, case["attendu"])
 
     def test_distances_to_the_ground(self) -> None:
         reference = content("sol/cas.json")

@@ -29,6 +29,7 @@ from qgis.core import QgsPointXY
 from panoramax2vector.logic import position_fix
 from panoramax2vector.logic.aimed_pixel import (
     AimedPixel,
+    heading_established,
     attitude_source,
     model_of,
 )
@@ -269,6 +270,8 @@ def detections(
         lens = lens_of(picture) if lens_of else chosen_lens(picture, {}, [])
         if picture.stretched and lens is None:
             return []
+    if heading_established(picture):
+        heading_offset = 0.0
     heading = float(picture.heading) + heading_offset
     given = tilt_of(picture) if tilt_of else None
     tilt = (

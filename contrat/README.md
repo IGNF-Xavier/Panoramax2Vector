@@ -10,6 +10,9 @@ ce script, on le relance, puis on passe les tests des deux côtés.
 | Dossier | Contenu |
 |---|---|
 | `tags/` | propriétés d'une photo (comme dans l'API) et ce qu'il faut en tirer |
+| `annotations/cas.json` | rôle d'une annotation de mesure, ou objet ; carré d'un repère, au pixel près |
+| `recalage/rattachement.json` | dans quelle photo un repère a été pointé : identifiant, puis heure |
+| `publication/cas.json` | tags d'une photo et valeurs voulues, ce qu'une correction envoie |
 | `optique/valides`, `optique/invalides` | caméras et étirements, avec le verdict dans `optique/verdicts.json` |
 | `optique/directions.json` | pixel et direction attendue, à 0,05° près |
 | `hauteur/cas.json` | visées et hauteur de caméra attendue, au millimètre |
@@ -32,6 +35,10 @@ ce script, on le relance, puis on passe les tests des deux côtés.
 - `reperes` : identifiants des repères lus ;
 - `passe` : présent, et vrai, seulement quand la photo porte `position:skipped` ;
 - `visees_reperes` : `{id: [x, y]}`, présent seulement quand un repère porte un `pixel` utilisable ;
+- `photos_reperes` : `{id: identifiant}`, présent seulement quand un repère porte un `picture` utilisable ;
+- `photos_passees` : les `picture` des tags `position:skipped`, présent seulement quand il y en a ;
+- `video`, `precision`, `image_video` : présents seulement quand `camera:video`, `position:accuracy`,
+  `capture:frame` sont lus ; un champ facultatif absent vaut vide ou `null` ;
 - `ignores` : `[clé, raison]`, avec `too_long`, `unreadable`, `unknown_version`, `missing`,
   `out_of_range` ou `conflict`.
 

@@ -59,6 +59,12 @@ class AimedPixel:
         return (heading + offset) % 360.0, elevation
 
 
+def heading_established(picture) -> bool:
+    """Whether its heading was set before it was sent: nothing is to be added."""
+    calibration = getattr(picture, "calibration", None)
+    return bool(getattr(calibration, "heading_source", ""))
+
+
 def attitude_source(picture, pitch: float, roll: float) -> str:
     """What established the tilt applied to a picture."""
     if not (pitch or roll):

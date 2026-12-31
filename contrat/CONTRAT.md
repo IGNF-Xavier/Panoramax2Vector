@@ -13,16 +13,20 @@ puis se recopie dans StreetCam2Panoramax avec les cas de référence qui l'accom
 
 | Canal | Contenu | Publie | Lit |
 |---|---|---|---|
-| Tags `camera:distortion`, `camera:warp` | modèle de l'objectif | StreetCam2Panoramax | Panoramax2Vector |
-| Tags `camera:attitude`, `pers:pitch`, `pers:roll` | inclinaison de chaque photo | StreetCam2Panoramax | les deux et la visionneuse Panoramax |
-| Tag `camera:height` | hauteur de la caméra | StreetCam2Panoramax | Panoramax2Vector |
-| Tags `position:shift`, `position:landmark`, `position:skipped` | recalage des positions | StreetCam2Panoramax | Panoramax2Vector |
+| Tags `camera:distortion`, `camera:warp` | modèle de l'objectif | StreetCam2Panoramax ; corrections : Panoramax2Vector | Panoramax2Vector |
+| Tags `camera:attitude`, `pers:pitch`, `pers:roll` | inclinaison de chaque photo | StreetCam2Panoramax ; corrections : Panoramax2Vector | les deux et la visionneuse Panoramax |
+| Tag `camera:height` | hauteur de la caméra | StreetCam2Panoramax ; corrections : Panoramax2Vector | Panoramax2Vector |
+| Tags `position:shift`, `position:landmark`, `position:skipped` | recalage des positions | StreetCam2Panoramax ; corrections : Panoramax2Vector | Panoramax2Vector |
+| Tag `position:accuracy` | précision de chaque position | StreetCam2Panoramax | Panoramax2Vector |
+| Tags `camera:video`, `capture:frame` | réglages de la vidéo, instant de la photo dans la vidéo | StreetCam2Panoramax | Panoramax2Vector |
+| Tag `camera:motion` | rotation de la caméra pendant la pose | StreetCam2Panoramax | Panoramax2Vector |
+| Tag `camera:heading` | le cap publié a été établi avant l'envoi | StreetCam2Panoramax | Panoramax2Vector |
 | Métadonnées de l'instance | position, heure, cap, appareil | StreetCam2Panoramax | Panoramax2Vector |
 | Annotations | cadres autour des objets | StreetCam2Panoramax | Panoramax2Vector |
 | Dossier des objectifs, `cameras.json`, `warp.json` | modèles d'objectif | StreetCam2Panoramax | Panoramax2Vector, qui peut les importer |
 
-Les photos, leurs coordonnées et leurs métadonnées EXIF et XMP ne sont pas modifiées : les tags ajoutent
-l'information à côté.
+Les fichiers des photos, leurs coordonnées et leurs métadonnées EXIF et XMP ne sont pas modifiés : les tags
+ajoutent l'information à côté. Seuls le tangage et le roulis publiés d'une photo peuvent être corrigés (§ 4.1).
 
 ## 2. Objectif
 
@@ -80,8 +84,13 @@ vaut 1. Une autre version est ignorée, avec un message. Une clé peut être pr�
 | `camera:attitude` | chaque photo | `tangage`, `roulis` (degrés, 45 au plus), `source` (`gopro`, `image`, `saisie`, `exif`), `incertitude` (absente avec `exif`) |
 | `camera:height` | chaque photo du montage | `m` (de 0,5 à 5,0), `methode` (`ruban`, `bande_pietonne`, `objet_connu`, `saisie`), `statut`, `mesures`, `ecart` |
 | `position:shift` | chaque photo recalée | `e`, `n` (mètres, norme de 30 au plus), `ref`, `origine` (`repere` ou `interpole`), `jeu` (identifiant du recalage) |
-| `position:landmark` | toute photo qui porte `position:shift`, un tag par repère dont vient son décalage | `id`, `photo` (nom du fichier d'origine), `heure`, `calcule` [lon, lat], `vrai` [lon, lat], `ref`, `jeu`, et `pixel` [x, y] (facultatif) |
-| `position:skipped` | la photo d'un jalon accepté sans repère | `photo` (nom du fichier d'origine), `heure` |
+| `position:landmark` | toute photo qui porte `position:shift`, un tag par repère dont vient son décalage | `id`, `photo` (nom du fichier d'origine), `heure`, `calcule` [lon, lat], `vrai` [lon, lat], `ref`, `jeu`, et `pixel` [x, y], `picture` (facultatifs) |
+| `position:skipped` | la photo d'un jalon accepté sans repère | `photo` (nom du fichier d'origine), `heure`, et `picture` (facultatif) |
+| `position:accuracy` | chaque photo | `h_m` (précision horizontale en mètres, de 0,01 à 100), `origine` (`gps` ou `recalage`) ; facultatifs : `dop` (0 à 100), `fixe` (0, 2 ou 3), `residu_m` (écart restant après recalage, 0 à 30 m) |
+| `camera:video` | chaque photo | `largeur`, `hauteur` (pixels de la vidéo, entiers de 16 à 16384), `ips` (images par seconde, de 1 à 1000) ; facultatifs : `champ` (réglage de la caméra), `stabilisation` (texte, `non` si coupée, vide si inconnue), `lecture_ms` (temps de lecture du capteur, 0 à 200 ms) |
+| `capture:frame` | chaque photo | `video` (nom du fichier), `t` (secondes depuis le début de la vidéo, de 0 à 86400) |
+| `camera:heading` | chaque photo dont le cap a été établi autrement que par la direction du déplacement | `source` (texte obligatoire : ce qui l'a établi, par exemple `cori` ou `repere`) |
+| `camera:motion` | chaque photo dont la vidéo a les flux gyroscope et temps de pose | `rotation_dps` (vitesse de rotation moyenne pendant la pose, de 0 à 2000 °/s), `flou_px` (déplacement dû à cette rotation, de 0 à 1000 pixels de la photo publiée) |
 
 ```json
 camera:attitude    {"v":1,"tangage":6.2,"roulis":-0.8,"source":"gopro","incertitude":0.5}
@@ -89,16 +98,49 @@ camera:height      {"v":1,"m":1.20,"methode":"bande_pietonne","statut":"etalonne
 position:shift     {"v":1,"e":1.42,"n":-0.85,"ref":"PCRS","origine":"interpole","jeu":"a1f3"}
 position:landmark  {"v":1,"id":"r1","photo":"img_000001.jpg","heure":"2026-12-07T09:15:02Z","calcule":[2.4272800,48.8478000],"vrai":[2.4272993,48.8477924],"ref":"PCRS","jeu":"a1f3","pixel":[0.5123,0.7312]}
 position:skipped   {"v":1,"photo":"img_000115.jpg","heure":"2026-12-07T09:18:40Z"}
+position:accuracy  {"v":1,"dop":1.1,"fixe":3,"h_m":3.3,"origine":"gps"}
+camera:video       {"v":1,"largeur":1920,"hauteur":1080,"ips":30,"champ":"Large","stabilisation":"non"}
+capture:frame      {"v":1,"video":"GX011654.MP4","t":12.4}
+camera:motion      {"v":1,"rotation_dps":24.0,"flou_px":15.6}
+camera:heading     {"v":1,"source":"cori"}
 ```
 
 `position:shift` donne le décalage de chaque photo sans recalculer toute la séquence ;
-`position:landmark` dit d'où il vient. L'identifiant Panoramax n'existant pas encore à l'envoi, la photo
-pointée est désignée par son nom et son heure. `pixel` dit où la marque est vue dans cette photo, en fractions
-de sa largeur et de sa hauteur depuis le coin haut gauche : la visée se redessine sur la photo.
+`position:landmark` dit d'où il vient.
+
+**La photo pointée.** StreetCam2Panoramax choisit l'identifiant Panoramax de chaque photo à l'envoi
+(`picture_id`) et l'écrit dans `picture` (UUID). Il l'emporte sur le nom et l'heure : le repère se rattache à la
+photo de la campagne qui a cet identifiant ; si aucune ne l'a (envoi refait, identifiant illisible ou absent), à
+celle prise à l'heure `heure`, à moins d'une seconde. `photo` reste le nom lisible. Dans `position:skipped`,
+`picture` désigne de même la photo du jalon, quand elle est envoyée ; sinon la photo porteuse dit l'endroit.
+
+`pixel` dit où la marque est vue dans cette photo, en fractions de sa largeur et de sa hauteur depuis le coin
+haut gauche : la visée se redessine sur la photo.
 
 `position:skipped` dit qu'à cet endroit rien n'était reconnaissable : le jalon n'est plus réclamé. Il ne donne
 aucun décalage. Il est porté par la photo du jalon ou, si elle n'est pas envoyée, par la photo envoyée la plus
 proche dans la même portion.
+
+`flou_px` est une estimation : seule la rotation est comptée, pas l'avancée du véhicule.
+
+### Cap
+
+Le cap d'une visée est celui de la photo publiée (`GPSImgDirection`). Quand StreetCam2Panoramax saura établir
+un meilleur cap, confirmé sur des points connus, il l'écrira là, avant l'envoi, et le dira par `camera:heading`.
+Le tag ne porte pas le cap lui-même. Panoramax2Vector n'ajoute alors aucune correction de cap à ces photos, même
+si une correction avait été réglée pour le même jour et la même caméra.
+
+### Annotations de mesure
+
+Une annotation qui porte `photogrammetry:role` encadre une mesure : ce n'est jamais un objet de la rue. Elle aide
+à contrôler dans la visionneuse ; les valeurs, elles, viennent des tags.
+
+| Annotation | Forme, en pixels de la photo | Tags |
+|---|---|---|
+| Repère de recalage | carré centré sur le pixel pointé, de côté 1 % de la largeur et 8 px au moins, tenu dans l'image | `photogrammetry:role=landmark`, `photogrammetry:landmark=r1` (l'`id` de `position:landmark`) |
+| Mesure de hauteur | cadre autour de la bande ou de l'objet mesuré | `photogrammetry:role=height_reference` |
+
+Elle est posée à l'envoi, sur la photo pointée ou mesurée. Un rôle inconnu écarte aussi l'annotation des objets.
 
 ### Angles
 
@@ -113,6 +155,9 @@ dans la visionneuse Panoramax. `pers:pitch` et `pers:roll` portent les mêmes va
 |---|---|
 | Illisible, trop long, version inconnue, champ manquant, valeur hors bornes | ignoré, avec le motif |
 | Clé à valeur unique portée deux fois avec des valeurs différentes | ignorée (`position:landmark` et `position:skipped` admettent plusieurs valeurs) |
+| Champ obligatoire absent ou d'un autre type ; texte obligatoire vide | tag ignoré, `missing` |
+| Champ obligatoire hors bornes, nombre non entier là où un entier est attendu, `origine` inconnue | tag ignoré, `out_of_range` |
+| Champ facultatif illisible ou hors bornes, `picture` qui n'est pas un UUID | le champ seul est tenu pour absent |
 | Hauteur dont le `statut` n'est ni `etalonnee` ni `saisie` | appliquée et signalée à vérifier |
 
 Mesurer une hauteur et recaler : [guide de StreetCam2Panoramax](https://ignf-xavier.github.io/StreetCam2Panoramax/guide/calage/).
@@ -123,7 +168,7 @@ L'usage qu'en fait la saisie : [inclinaison](https://ignf-xavier.github.io/Panor
 ## 4. Qui l'emporte
 
 StreetCam2Panoramax écrit les tags à l'envoi : les calibrations se font avant de publier. Une valeur
-publiée se corrige dans Panoramax2Vector, qui n'écrit rien sur l'instance.
+publiée se corrige dans Panoramax2Vector, qui peut ensuite publier la correction (§ 4.1).
 
 | Valeur | Ordre de priorité, le premier trouvé l'emporte, jamais de cumul |
 |---|---|
@@ -131,9 +176,23 @@ publiée se corrige dans Panoramax2Vector, qui n'écrit rien sur l'instance.
 | Inclinaison | mesure de l'opérateur, `camera:attitude`, `pers:`, champs EXIF et XMP |
 | Hauteur de caméra | étalonnée ou saisie, puis vérifiée dans le GeoPackage, tag, métadonnée, valeur d'un autre jour, 2,00 m |
 | Recalage | les repères posés dans Panoramax2Vector remplacent les tags pour toute la campagne ; une position RTK fixée n'est pas décalée |
+| Précision d'une position | `position:accuracy`, sinon `quality:horizontal_accuracy`, sinon la valeur réglée. Une précision d'`origine` `recalage` ne vaut plus quand des repères posés dans Panoramax2Vector remplacent les tags |
 
 Champs EXIF et XMP lus pour l'inclinaison, chaque angle séparément : `Xmp.Camera.Pitch` et `Roll`, puis
 `Xmp.GPano.PosePitchDegrees` et `PoseRollDegrees`.
+
+### 4.1 Publier des corrections
+
+| Règle | Détail |
+|---|---|
+| Sur quelles photos | les seules photos du compte connecté |
+| Quand | à la demande, jamais automatiquement. Avant l'envoi sont montrés ce qui sera ajouté, remplacé et supprimé, et le nombre de photos concernées |
+| Quoi | `camera:height` ; `camera:distortion` ou `camera:warp` (publier l'un supprime l'autre) ; pour une inclinaison mesurée, `camera:attitude` et le tangage et le roulis de la photo (`pitch`, `roll`) ; `position:shift`, `position:landmark`, `position:skipped` |
+| Jamais | la latitude, la longitude, le cap, l'heure, les fichiers des photos |
+| Remplacer | suppression puis ajout (`PATCH`, `semantics`, actions `delete` et `add`) dans la même requête. L'instance supprime d'abord et refuse d'ajouter une valeur déjà là : seul l'écart est envoyé |
+| Portée | une clé publiée est remplacée quel que soit son préfixe d'origine (`origine\|clé`) ; les autres clés ne sont pas touchées |
+| Recalage | les repères publiés remplacent tous ceux de la photo ; une photo que plus aucun repère n'atteint perd `position:shift` |
+| Après l'envoi | les photos sont relues. Celles où la correction manque sont nommées ; relancer n'envoie que ce qui manque |
 
 ## 5. Recalage : portions, jalons, repères
 
@@ -157,6 +216,13 @@ Les deux extensions placent les jalons et jugent chaque photo de la même façon
 
 Ces données restent dans le GeoPackage de l'utilisateur. Elles sont décrites ici pour qu'un autre outil
 puisse les relire.
+
+### Tags gardés avec la campagne
+
+Tout compte connecté peut supprimer un tag sur l'instance. Panoramax2Vector garde donc, avec chaque campagne, la
+valeur des tags de ce contrat lus sur ses photos (champ `tags_photos`, `{<id de photo>: [[clé, valeur], …]}`).
+Quand une photo ne porte plus aucune valeur d'une clé, celle qui est gardée sert à sa place. Une valeur publiée
+remplace toujours la valeur gardée.
 
 ### Champ `visees` (version 2)
 
@@ -192,7 +258,8 @@ Liste des photos visées : `photo`, `url`, `campagne`, `prise_de_vue`, `azimut`,
 
 ## 7. Cas de référence
 
-Le dossier `contrat/` contient des exemples de tags, de modèles d'objectif, de hauteurs, de recalages, de
+Le dossier `contrat/` contient des exemples de tags, d'annotations de mesure, de rattachement d'un repère à sa
+photo, de corrections à publier, de modèles d'objectif, de hauteurs, de recalages, de
 parcours (portions, jalons, couverture, repères à vérifier), de points visés au sol et de croisements, avec
 le résultat attendu, ainsi que les libellés et les couleurs des écrans communs. Les deux extensions les
 exécutent dans leurs tests : voir `contrat/README.md`.

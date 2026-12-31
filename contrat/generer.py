@@ -53,8 +53,23 @@ GPANO = {"Xmp.GPano.PosePitchDegrees": "357.5", "Xmp.GPano.PoseRollDegrees": "3/
 CAMERA = {"Xmp.Camera.Pitch": "4", "Xmp.Camera.Roll": "-1"}
 
 
-def expected(attitude=None, height=None, shift=None, landmarks=(), ignored=(), skipped=False, pixels=None) -> dict:
+def expected(attitude=None, height=None, shift=None, landmarks=(), ignored=(), skipped=False, pixels=None,
+             video=None, accuracy=None, frame=None, motion=None, heading=None, landmark_pictures=None, skipped_pictures=()) -> dict:
     said = {"passe": True} if skipped else {}
+    if video:
+        said["video"] = dict(zip(("largeur", "hauteur", "ips", "champ", "stabilisation", "lecture_ms"), video))
+    if accuracy:
+        said["precision"] = dict(zip(("h_m", "origine", "dop", "fixe", "residu_m"), accuracy))
+    if frame:
+        said["image_video"] = dict(zip(("video", "t"), frame))
+    if motion:
+        said["mouvement"] = dict(zip(("rotation_dps", "flou_px"), motion))
+    if heading:
+        said["cap_etabli"] = heading
+    if landmark_pictures:
+        said["photos_reperes"] = dict(landmark_pictures)
+    if skipped_pictures:
+        said["photos_passees"] = list(skipped_pictures)
     if pixels:
         said["visees_reperes"] = {name: list(uv) for name, uv in pixels.items()}
     return {**said,
@@ -134,6 +149,194 @@ def tag_cases() -> None:
         case("décalage de plus de 30 m", expected(ignored=[("position:shift", "out_of_range")]), tag("position:shift", {**SHIFT, "e": 25, "n": 25})),
         case("est absent", expected(ignored=[("position:shift", "missing")]), tag("position:shift", {"v": 1, "n": 1})),
         case("deux décalages différents", expected(ignored=[("position:shift", "conflict")]), shift, tag("position:shift", {**SHIFT, "e": 2})),
+    ]})
+
+
+VIDEO = {"v": 1, "largeur": 1920, "hauteur": 1080, "ips": 30, "champ": "Large", "stabilisation": "non"}
+ACCURACY = {"v": 1, "dop": 1.1, "fixe": 3, "h_m": 3.3, "origine": "gps"}
+FRAME = {"v": 1, "video": "GX011654.MP4", "t": 12.4}
+PICTURE = "0b6f7d2e-5c1a-4e8b-9a3d-2f4c6e8a0b1d"
+OTHER_PICTURE = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+
+
+def without(content: dict, name: str) -> dict:
+    return {k: v for k, v in content.items() if k != name}
+
+
+def one_value_cases(key: str, content: dict, result: dict, other: dict) -> list:
+    """What every single valued tag must do when it cannot be read."""
+    value = tag(key, content)
+    def left(reason):
+        return expected(ignored=[(key, reason)])
+    return [
+        case("version inconnue", left("unknown_version"), tag(key, {**content, "v": 2})),
+        case("illisible", left("unreadable"), tag(key, "{v:1")),
+        case("trop long", left("too_long"), tag(key, {**content, "note": "x" * 2100})),
+        case("deux fois la même valeur", expected(**result), value, value),
+        case("deux valeurs différentes", left("conflict"), value, tag(key, other)),
+        case("clé préfixée par sa source", expected(**result), tag("sc|" + key, content)),
+    ]
+
+
+def new_tag_cases() -> None:
+    def video(*values):
+        return {"video": values}
+
+    full = video(1920, 1080, 30.0, "Large", "non", None)
+    key = "camera:video"
+    write("tags/video.json", {"cas": [
+        case("valide", expected(**full), tag(key, VIDEO)),
+        case("avec le temps de lecture du capteur", expected(**video(1920, 1080, 30.0, "Large", "non", 15.4)), tag(key, {**VIDEO, "lecture_ms": 15.4})),
+        case("obligatoires seuls", expected(**video(3840, 2160, 29.97, "", "", None)), tag(key, {"v": 1, "largeur": 3840, "hauteur": 2160, "ips": 29.97})),
+        case("temps de lecture hors bornes : absent", expected(**full), tag(key, {**VIDEO, "lecture_ms": 900})),
+        case("largeur absente", expected(ignored=[(key, "missing")]), tag(key, without(VIDEO, "largeur"))),
+        case("images par seconde absentes", expected(ignored=[(key, "missing")]), tag(key, without(VIDEO, "ips"))),
+        case("largeur non entière", expected(ignored=[(key, "out_of_range")]), tag(key, {**VIDEO, "largeur": 1920.5})),
+        case("hauteur nulle", expected(ignored=[(key, "out_of_range")]), tag(key, {**VIDEO, "hauteur": 0})),
+        case("images par seconde hors bornes", expected(ignored=[(key, "out_of_range")]), tag(key, {**VIDEO, "ips": 5000})),
+        *one_value_cases(key, VIDEO, full, {**VIDEO, "champ": "SuperView"}),
+    ]})
+
+    def accuracy(*values):
+        return {"accuracy": values}
+
+    full = accuracy(3.3, "gps", 1.1, 3, None)
+    key = "position:accuracy"
+    write("tags/precision.json", {"cas": [
+        case("valide", expected(**full), tag(key, ACCURACY)),
+        case("après recalage, avec l'écart restant", expected(**accuracy(0.4, "recalage", None, None, 0.35)), tag(key, {"v": 1, "h_m": 0.4, "origine": "recalage", "residu_m": 0.35})),
+        case("fixe inconnu et dop illisible : absents", expected(**accuracy(3.3, "gps", None, None, None)), tag(key, {**ACCURACY, "fixe": 5, "dop": "1.1"})),
+        case("précision absente", expected(ignored=[(key, "missing")]), tag(key, without(ACCURACY, "h_m"))),
+        case("origine absente", expected(ignored=[(key, "missing")]), tag(key, without(ACCURACY, "origine"))),
+        case("origine inconnue", expected(ignored=[(key, "out_of_range")]), tag(key, {**ACCURACY, "origine": "rtk"})),
+        case("précision nulle", expected(ignored=[(key, "out_of_range")]), tag(key, {**ACCURACY, "h_m": 0})),
+        case("précision de plus de 100 m", expected(ignored=[(key, "out_of_range")]), tag(key, {**ACCURACY, "h_m": 250})),
+        *one_value_cases(key, ACCURACY, full, {**ACCURACY, "h_m": 5.0}),
+    ]})
+
+    full = {"frame": ("GX011654.MP4", 12.4)}
+    key = "capture:frame"
+    write("tags/image_video.json", {"cas": [
+        case("valide", expected(**full), tag(key, FRAME)),
+        case("début de la vidéo", expected(frame=("GX011654.MP4", 0.0)), tag(key, {**FRAME, "t": 0})),
+        case("fichier absent", expected(ignored=[(key, "missing")]), tag(key, without(FRAME, "video"))),
+        case("nom de fichier vide", expected(ignored=[(key, "missing")]), tag(key, {**FRAME, "video": ""})),
+        case("instant absent", expected(ignored=[(key, "missing")]), tag(key, without(FRAME, "t"))),
+        case("instant négatif", expected(ignored=[(key, "out_of_range")]), tag(key, {**FRAME, "t": -1})),
+        *one_value_cases(key, FRAME, full, {**FRAME, "t": 13.4}),
+    ]})
+
+    motion = {"v": 1, "rotation_dps": 24.0, "flou_px": 15.6}
+    full = {"motion": (24.0, 15.6)}
+    key = "camera:motion"
+    write("tags/mouvement.json", {"cas": [
+        case("valide", expected(**full), tag(key, motion)),
+        case("caméra immobile", expected(motion=(0.0, 0.0)), tag(key, {"v": 1, "rotation_dps": 0, "flou_px": 0})),
+        case("rotation absente", expected(ignored=[(key, "missing")]), tag(key, without(motion, "rotation_dps"))),
+        case("flou absent", expected(ignored=[(key, "missing")]), tag(key, without(motion, "flou_px"))),
+        case("rotation négative", expected(ignored=[(key, "out_of_range")]), tag(key, {**motion, "rotation_dps": -1})),
+        case("flou de plus de 1000 px", expected(ignored=[(key, "out_of_range")]), tag(key, {**motion, "flou_px": 4000})),
+        *one_value_cases(key, motion, full, {**motion, "flou_px": 3.0}),
+    ]})
+
+    key = "camera:heading"
+    heading = {"v": 1, "source": "cori"}
+    write("tags/cap.json", {"cas": [
+        case("cap établi : aucune correction à ajouter", expected(heading="cori"), tag(key, heading)),
+        case("origine absente", expected(ignored=[(key, "missing")]), tag(key, {"v": 1})),
+        *one_value_cases(key, heading, {"heading": "cori"}, {**heading, "source": "repere"}),
+    ]})
+
+    shift = tag("position:shift", SHIFT)
+    named = tag("position:landmark", {**LANDMARK, "picture": PICTURE})
+    fixed = {"shift": (1.42, -0.85), "landmarks": ["r1"]}
+    write("tags/identifiants.json", {"cas": [
+        case("repère qui désigne sa photo", expected(**fixed, landmark_pictures={"r1": PICTURE}), shift, named),
+        case("identifiant illisible : le repère reste, sans lui", expected(**fixed), shift, tag("position:landmark", {**LANDMARK, "picture": "photo-12"})),
+        case("identifiant qui n'est pas un texte", expected(**fixed), shift, tag("position:landmark", {**LANDMARK, "picture": 12})),
+        case("jalon accepté qui désigne sa photo", expected(skipped=True, skipped_pictures=[PICTURE]), tag("position:skipped", {**SKIPPED, "picture": PICTURE})),
+        case("deux jalons acceptés sur la même photo porteuse", expected(skipped=True, skipped_pictures=[PICTURE, OTHER_PICTURE]),
+             tag("position:skipped", {**SKIPPED, "picture": PICTURE}), tag("position:skipped", {**SKIPPED, "picture": OTHER_PICTURE})),
+    ]})
+
+
+def match_cases() -> None:
+    """Which picture a landmark was pointed in: identifier, then time."""
+    pictures = [[PICTURE, 100.0], [OTHER_PICTURE, 102.0], ["3f2b8c1a-9d4e-4f6a-8b7c-1a2b3c4d5e6f", None]]
+    unknown = "00000000-0000-4000-8000-000000000000"
+
+    def match(name, picture, time, index, found):
+        return {"nom": name, "picture": picture, "heure_s": time, "attendu": {"rang": index, "trouvee": found}}
+
+    write("recalage/rattachement.json", {"photos": pictures, "cas": [
+        match("par l'identifiant", OTHER_PICTURE, 100.0, 1, True),
+        match("par l'identifiant, photo sans heure", pictures[2][0], None, 2, True),
+        match("identifiant inconnu : par l'heure", unknown, 102.4, 1, True),
+        match("sans identifiant : par l'heure", "", 100.9, 0, True),
+        match("heure à plus d'une seconde : la plus proche, non trouvée", "", 110.0, 1, False),
+        match("ni identifiant ni heure", "", None, None, False),
+    ]})
+
+
+def annotation_cases() -> None:
+    def annotation(*tags):
+        return {"semantics": [tag(k, v) for k, v in tags]}
+
+    def read(name, content, expected_role):
+        return {"nom": name, "annotation": content, "attendu": expected_role}
+
+    def square(name, pixel, width, height, left, top, side):
+        right, bottom = left + side, top + side
+        outline = [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
+        return {"nom": name, "pixel": pixel, "largeur": width, "hauteur": height, "attendu": outline}
+
+    write("annotations/cas.json", {
+        "lecture": [
+            read("repère de recalage", annotation(("photogrammetry:role", "landmark"), ("photogrammetry:landmark", "r1")), {"role": "landmark", "repere": "r1"}),
+            read("mesure de hauteur", annotation(("photogrammetry:role", "height_reference")), {"role": "height_reference", "repere": ""}),
+            read("rôle inconnu : ce n'est pas un objet pour autant", annotation(("photogrammetry:role", "autre")), {"role": "autre", "repere": ""}),
+            read("clé préfixée par sa source", annotation(("sc|photogrammetry:role", "height_reference")), {"role": "height_reference", "repere": ""}),
+            read("panneau détecté : un objet", annotation(("osm|traffic_sign", "FR:B1")), None),
+        ],
+        "carres": [
+            square("au milieu d'une image 1920 x 1080", [0.5, 0.5], 1920, 1080, 951, 531, 19),
+            square("côté minimal de 8 px", [0.25, 0.5], 400, 300, 96, 146, 8),
+            square("au coin : le carré reste dans l'image", [0.0, 1.0], 1920, 1080, 0, 1061, 19),
+        ],
+    })
+
+
+def publication_cases() -> None:
+    """What a correction sends, from what the picture carries."""
+    height = {"v": 1, "m": 1.2, "methode": "ruban", "statut": "saisie"}
+    other = {**height, "m": 1.4}
+    first, second = LANDMARK, {**LANDMARK, "id": "r2"}
+
+    def send(action, key, content):
+        value = content if isinstance(content, str) else tag(key, content)["value"]
+        return {"action": action, "key": key, "value": value}
+
+    def publish(name, current, wanted, sent):
+        return {"nom": name, "actuels": current, "voulus": wanted, "envoi": sent}
+
+    key, mark = "camera:height", "position:landmark"
+    write("publication/cas.json", {"cas": [
+        publish("ajouter", [], {key: [height]}, [send("add", key, height)]),
+        publish("remplacer : supprimer puis ajouter", [tag(key, other)], {key: [height]},
+                [send("delete", key, other), send("add", key, height)]),
+        publish("déjà à jour : rien", [tag(key, height)], {key: [height]}, []),
+        publish("même contenu écrit autrement : rien", [{"key": key, "value": json.dumps(height, indent=1)}], {key: [height]}, []),
+        publish("retirer", [tag(key, height)], {key: []}, [send("delete", key, height)]),
+        publish("clé préfixée d'une autre valeur : supprimée sous son nom", [tag("sc|" + key, other)], {key: [height]},
+                [send("delete", "sc|" + key, other), send("add", key, height)]),
+        publish("valeur illisible : remplacée", [{"key": key, "value": "{v:1"}], {key: [height]},
+                [send("delete", key, "{v:1"), send("add", key, height)]),
+        publish("clé non gérée : laissée", [tag("osm|surface", "asphalt")], {key: [height]}, [send("add", key, height)]),
+        publish("plusieurs repères : seuls les écarts partent", [tag(mark, first), tag(mark, {**second, "ref": "BD ORTHO"})], {mark: [first, second]},
+                [send("delete", mark, {**second, "ref": "BD ORTHO"}), send("add", mark, second)]),
+        publish("une valeur voulue deux fois n'est envoyée qu'une", [], {key: [height, height]}, [send("add", key, height)]),
+        publish("objectif étiré à la place d'un objectif simple", [tag("camera:distortion", PERSPECTIVE)], {"camera:distortion": [], "camera:warp": [WARP]},
+                [send("delete", "camera:distortion", PERSPECTIVE), send("add", "camera:warp", WARP)]),
     ]})
 
 
@@ -554,6 +757,10 @@ def manifest() -> None:
 
 if __name__ == "__main__":
     tag_cases()
+    new_tag_cases()
+    match_cases()
+    annotation_cases()
+    publication_cases()
     optics()
     heights()
     fixes()
