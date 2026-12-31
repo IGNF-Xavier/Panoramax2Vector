@@ -295,10 +295,11 @@ class ApiClient:
 
         self._request(url, on_item)
 
-    def _send(self, url: str, answered):
+    def _send(self, url: str, answered, fresh: bool = False):
         """GET without blocking, holding the request until it is answered.
 
         :param answered: called with the reply, finished
+        :param fresh: from the server, never from the cache
         :return: the reply, which the caller may abort
         """
         request = QNetworkRequest(QUrl(url))
@@ -306,6 +307,11 @@ class ApiClient:
             QNetworkRequest.Attribute.RedirectPolicyAttribute,
             QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
         )
+        if fresh:  # the instance says "public" without saying for how long
+            request.setAttribute(
+                QNetworkRequest.Attribute.CacheLoadControlAttribute,
+                QNetworkRequest.CacheLoadControl.AlwaysNetwork,
+            )
         reply = QgsNetworkAccessManager.instance().get(request)
         token = object()
 
@@ -402,7 +408,7 @@ class ApiClient:
 
         self._request(f"{self.base_url}/api/collections/{sequence_id}", done)
 
-    def request_items(self, sequence_id: str, callback) -> None:
+    def request_items(self, sequence_id: str, callback, fresh: bool = False) -> None:
         """All the pictures of a sequence, page after page, without blocking.
 
         :param callback: called with a list of :class:`Picture` in the order of
@@ -413,9 +419,11 @@ class ApiClient:
             f"{self.base_url}/api/collections/{sequence_id}/items"
             f"?limit={ITEMS_PER_PAGE}"
         )
-        self._request_page(url, {}, 1, callback)
+        self._request_page(url, {}, 1, callback, fresh)
 
-    def _request_page(self, url: str, found: dict, page: int, callback) -> None:
+    def _request_page(
+        self, url: str, found: dict, page: int, callback, fresh: bool = False
+    ) -> None:
         def answered(reply) -> None:
             if reply.error() != QNetworkReply.NetworkError.NoError:
                 callback(None)
@@ -450,9 +458,9 @@ class ApiClient:
                 callback(None)
                 return
             encoded = bytes(link.toEncoded()).decode()
-            self._request_page(encoded, found, page + 1, callback)
+            self._request_page(encoded, found, page + 1, callback, fresh)
 
-        self._send(url, answered)
+        self._send(url, answered, fresh)
 
     def request_image(self, url: str, callback) -> None:
         """Fetch an image without blocking; ``None`` when it failed."""

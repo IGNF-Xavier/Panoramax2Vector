@@ -8,6 +8,9 @@ The password is typed in the web browser, on the instance, never in QGIS:
 2. its claim page is opened in the browser, where the user signs in;
 3. the instance is asked, with the token, who is signed in, until it can say;
 4. the token is deleted: only the name and the number of the account are kept.
+
+To publish corrections, the token is handed to the publication instead, which
+deletes it once done. It is never written to disk.
 """
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ from qgis.PyQt.QtNetwork import QNetworkRequest
 #: how often the instance is asked who is signed in, and how many times
 POLL_MS = 3000
 POLLS = 100  # five minutes to type a password
+#: requests not yet answered: collected while in flight, they take QGIS down
+_in_flight: dict = {}
 
 
 def send(verb: str, url: str, token: str, done) -> None:
@@ -38,7 +43,10 @@ def send(verb: str, url: str, token: str, done) -> None:
     else:
         reply = manager.get(request)
 
+    key = object()
+
     def answered() -> None:
+        _in_flight.pop(key, None)
         status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
         try:
             answer = json.loads(bytes(reply.readAll()) or b"null")
@@ -47,6 +55,7 @@ def send(verb: str, url: str, token: str, done) -> None:
         reply.deleteLater()
         done(status or 0, answer)
 
+    _in_flight[key] = (request, reply, answered)
     reply.finished.connect(answered)
 
 
@@ -56,6 +65,8 @@ class SignIn(QObject):
     waiting = pyqtSignal(str)  # the page to open in the browser
     signed_in = pyqtSignal(str, str, str)  # account id, name, instance
     failed = pyqtSignal(str)  # "unreachable" or "too_long"
+    #: token and its identifier, to publish with: whoever takes it deletes it
+    granted = pyqtSignal(str, str, str)  # token, token id, instance
 
     def __init__(self, parent=None, transport=send) -> None:
         super().__init__(parent)
@@ -63,12 +74,15 @@ class SignIn(QObject):
         self._turn = 0  # answers of an abandoned sign-in are ignored
         self._instance = self._token = self._token_id = ""
         self._polls = 0
+        self._publishing = False
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._poll)
 
-    def start(self, instance: str) -> None:
+    def start(self, instance: str, publishing: bool = False) -> None:
+        """:param publishing: hand the token over, by :attr:`granted`"""
         self.cancel()
+        self._publishing = publishing
         instance = instance.strip().rstrip("/")
         if not instance.startswith(("http://", "https://")):
             instance = "https://" + instance
@@ -120,6 +134,11 @@ class SignIn(QObject):
         if turn != self._turn:
             return
         if status == 200 and isinstance(answer, dict) and answer.get("id"):
+            if self._publishing:
+                token, token_id = self._token, self._token_id
+                self.cancel()
+                self.granted.emit(token, token_id, self._instance)
+                return
             if self._token_id:  # nothing of the access stays behind
                 self._send(
                     "DELETE",

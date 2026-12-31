@@ -2607,6 +2607,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>RegisterCampaignAlgorithm</name>
     <message>
+        <source>Calibration method</source>
+        <translation>Méthode de l’étalonnage</translation>
+    </message>
+    <message>
         <source>Tags read on the pictures, as JSON</source>
         <translation>Tags lus sur les photos, en JSON</translation>
     </message>

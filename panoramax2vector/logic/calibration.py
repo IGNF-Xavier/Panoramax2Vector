@@ -47,6 +47,8 @@ class CalibrationContext:
     measured: float = 0.0
     #: what the camera height was calibrated on, in words
     reference: str = ""
+    #: and in the terms of the contract: "bande_pietonne" or "objet_connu"
+    kind: str = ""
 
     @property
     def is_defined(self) -> bool:

@@ -96,6 +96,15 @@ class Picture:
         self.heading = properties.get("view:azimuth")
         self.url = properties.get("geovisio:image")
         self.author = properties.get("geovisio:producer")
+        #: account which sent it: only its owner publishes corrections
+        self.owner = next(
+            (
+                str(provider.get("id") or "")
+                for provider in picture_object.get("providers") or []
+                if "producer" in (provider.get("roles") or [])
+            ),
+            "",
+        )
         self.date = properties.get("datetime")
         # the same instant, written with the offset of where it was taken
         self.date_local = properties.get("datetimetz")

@@ -64,6 +64,20 @@ def merged(stored, seen: dict) -> str:
     return json.dumps(found, ensure_ascii=False, separators=(",", ":"))
 
 
+def forgotten(stored, removed: dict) -> str:
+    """What to keep once tags were removed on purpose: they must not come back.
+
+    :param removed: {picture: keys} published as removed
+    """
+    found = loads(stored)
+    for picture, keys in removed.items():
+        found[picture] = [one for one in found.get(picture, []) if one[0] not in keys]
+    found = {picture: kept for picture, kept in found.items() if kept}
+    if not found:
+        return ""
+    return json.dumps(found, ensure_ascii=False, separators=(",", ":"))
+
+
 def restored(properties: dict, kept: list) -> dict | None:
     """The properties with the kept tags of the keys they no longer carry,
     None when nothing is missing."""

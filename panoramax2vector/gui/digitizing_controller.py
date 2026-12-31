@@ -593,7 +593,7 @@ class DigitizingController(QObject):
             if known is not None and known.measured:
                 context.measured = known.measured
                 context.measures, context.spread = known.measures, known.spread
-                context.reference = known.reference
+                context.reference, context.kind = known.reference, known.kind
                 if abs(height - known.measured) < 0.005:
                     context.method = "calibrated"
         self.height_library.record(context)
@@ -631,6 +631,7 @@ class DigitizingController(QObject):
             method="calibrated" if row["hauteur_origine"] == CALIBRATED else "",
             measured=float(row.get("hauteur_etalonnee_m") or 0.0),
             reference=str(row.get("hauteur_reference") or ""),
+            kind=str(row.get("hauteur_methode") or ""),
             measures=int(row.get("hauteur_mesures") or 0),
             spread=float(row.get("hauteur_ecart_m") or 0.0),
         )
@@ -1149,12 +1150,20 @@ class DigitizingController(QObject):
             measures=len(self.measures_heights),
             spread=round(spread, 4),
             reference=self.reference_text(),
+            kind=self.reference_kind(),
         )
         self.write_campaign(self.panel.target_layer(), context, {})
         self.stop_calibration()
         self.panel.set_message(
             self.tr("Camera height set to {0:.2f} m.").format(height)
         )
+
+    def reference_kind(self) -> str:
+        """What most measures were taken on, in the terms of the contract."""
+        stripes = self.measures_references.count(None)
+        if 2 * stripes >= len(self.measures_references):
+            return "bande_pietonne"
+        return "objet_connu"
 
     def reference_text(self) -> str:
         """What the measures were taken on, for the record of the campaign."""
@@ -3437,6 +3446,7 @@ class DigitizingController(QObject):
             "SPREAD": known.spread if known is not None else 0.0,
             "MEASURED": (known.measured or None) if known is not None else None,
             "REFERENCE": (known.reference or None) if known is not None else None,
+            "HEIGHT_METHOD": (known.kind or None) if known is not None else None,
             "HEADING": heading.offset if heading is not None else None,
             "INSTANCE": aimed.get("instance"),
             "LICENSE": aimed.get("license"),

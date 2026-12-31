@@ -53,6 +53,7 @@ COLUMNS = (
     ("hauteur_ecart_m", DOUBLE),
     ("hauteur_etalonnee_m", DOUBLE),
     ("hauteur_reference", STRING),
+    ("hauteur_methode", STRING),
     ("correction_cap_deg", DOUBLE),
     ("decalage_est_m", DOUBLE),
     ("decalage_nord_m", DOUBLE),
