@@ -1627,7 +1627,7 @@ PAGES["developpement.html"] = (
 <p>Les messages sont en anglais dans le code ; <code>panoramax2vector_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.8.0-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.9.0-exp</code></pre>
 <p>Retours et corrections : <a href="{REPO}/issues">tickets</a>. Code : <a href="{REPO}">dépôt</a>.</p>
 """.replace("{REPO}", REPO),
 )
