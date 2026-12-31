@@ -408,6 +408,45 @@ class ApiClient:
 
         self._request(f"{self.base_url}/api/collections/{sequence_id}", done)
 
+    def request_collections(self, account_id: str, callback) -> None:
+        """The sequences of an account, without blocking.
+
+        :param callback: called with [(identifier, first day, last day)], days
+            as ``YYYY-MM-DD``, or with ``None`` when a page could not be had
+        """
+        url = f"{self.base_url}/api/users/{quote(account_id)}/collection?limit=200"
+        self._request_collections(url, [], 1, callback)
+
+    def _request_collections(self, url: str, found: list, page: int, callback) -> None:
+        def answered(reply) -> None:
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                callback(None)
+                return
+            try:
+                links = json.loads(bytes(reply.readAll()))["links"]
+                following = ""
+                for link in links:
+                    if link.get("rel") == "next":
+                        following = link["href"]
+                    elif link.get("rel") == "child":
+                        days = link["extent"]["temporal"]["interval"][0]
+                        found.append((link["id"], str(days[0])[:10], str(days[1])[:10]))
+            except (TypeError, ValueError, KeyError, IndexError, AttributeError):
+                callback(None)
+                return
+            if not following:
+                callback(found)
+                return
+            link = reply.url().resolved(QUrl(following))
+            hosts = {QUrl(self.base_url).host(), reply.url().host()}
+            if page >= MAX_PAGES or link.host() not in hosts:
+                callback(None)
+                return
+            encoded = bytes(link.toEncoded()).decode()
+            self._request_collections(encoded, found, page + 1, callback)
+
+        self._send(url, answered, fresh=True)
+
     def request_items(self, sequence_id: str, callback, fresh: bool = False) -> None:
         """All the pictures of a sequence, page after page, without blocking.
 

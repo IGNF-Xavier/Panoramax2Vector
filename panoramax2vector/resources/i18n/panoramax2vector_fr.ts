@@ -2607,6 +2607,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>RegisterCampaignAlgorithm</name>
     <message>
+        <source>Tags removed by publishing, as JSON</source>
+        <translation>Tags retirés par la publication, en JSON</translation>
+    </message>
+    <message>
         <source>Calibration method</source>
         <translation>Méthode de l’étalonnage</translation>
     </message>
@@ -4510,6 +4514,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>CampaignPage</name>
     <message>
+        <source>Publish the tags on Panoramax</source>
+        <translation>Publier les tags sur Panoramax</translation>
+    </message>
+    <message>
       <source>Open a picture to see what is known of its campaign.</source>
       <translation>Ouvrez une photo pour voir ce que l’on sait de sa campagne.</translation>
     </message>
@@ -4891,4 +4899,186 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Connecté : {0} ({1})</translation>
     </message>
   </context>
+<context>
+    <name>PublicationBox</name>
+    <message>
+        <source>See the tags which would change</source>
+        <translation>Voir les tags qui changeraient</translation>
+    </message>
+    <message>
+        <source>A replaced tag is erased from the instance. Your browser will open for you to allow the update.</source>
+        <translation>Un tag remplacé est effacé de l’instance. Votre navigateur s’ouvrira pour autoriser la mise à jour.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Your corrections stay on this computer until you publish them. Only the tags, the pitch and the roll of your pictures change: no picture is sent.</source>
+        <translation>Vos corrections restent sur ce poste tant que vous ne les publiez pas. Seuls les tags, le tangage et le roulis de vos photos changent : aucune photo n’est envoyée.</translation>
+    </message>
+</context>
+<context>
+    <name>PublicationFlow</name>
+    <message>
+        <source>Reading the pictures of the campaign…</source>
+        <translation>Lecture des photos de la campagne…</translation>
+    </message>
+    <message>
+        <source>The pictures could not all be read: try again.</source>
+        <translation>Toutes les photos n’ont pas pu être lues : réessayez.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Mettre à jour</translation>
+    </message>
+    <message>
+        <source>lens model</source>
+        <translation>modèle d’objectif</translation>
+    </message>
+    <message>
+        <source>stretch</source>
+        <translation>étirement</translation>
+    </message>
+    <message>
+        <source>tilt tag</source>
+        <translation>tag d’inclinaison</translation>
+    </message>
+    <message>
+        <source>pitch and roll of the pictures</source>
+        <translation>tangage et roulis des photos</translation>
+    </message>
+    <message>
+        <source>shift</source>
+        <translation>décalage</translation>
+    </message>
+    <message>
+        <source>landmarks</source>
+        <translation>repères</translation>
+    </message>
+    <message>
+        <source>milestones without a landmark</source>
+        <translation>jalons sans repère</translation>
+    </message>
+    <message>
+        <source>accuracy</source>
+        <translation>précision</translation>
+    </message>
+    <message>
+        <source>added to {0}</source>
+        <translation>ajout sur {0}</translation>
+    </message>
+    <message>
+        <source>replaced on {0}</source>
+        <translation>remplacement sur {0}</translation>
+    </message>
+    <message>
+        <source>removed from {0}</source>
+        <translation>retrait sur {0}</translation>
+    </message>
+    <message>
+        <source>Allow the access in your browser: nothing is sent before.</source>
+        <translation>Autorisez l’accès dans votre navigateur : rien n’est envoyé avant.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>Open a picture of the campaign to publish.</source>
+        <translation>Ouvrez une photo de la campagne à publier.</translation>
+    </message>
+    <message>
+        <source>These pictures belong to another account: only their author publishes corrections.</source>
+        <translation>Ces photos appartiennent à un autre compte : seul leur auteur publie des corrections.</translation>
+    </message>
+    <message>
+        <source>{0}: {1} picture(s) in the campaign.</source>
+        <translation>{0} : {1} photo(s) dans la campagne.</translation>
+    </message>
+    <message>
+        <source>Update the tags of one picture</source>
+        <translation>Mettre à jour les tags d’une photo</translation>
+    </message>
+    <message>
+        <source>Lens</source>
+        <translation>Objectif</translation>
+    </message>
+    <message>
+        <source>Pitch and roll given here</source>
+        <translation>Tangage et roulis donnés ici</translation>
+    </message>
+    <message>
+        <source>Position fix</source>
+        <translation>Recalage</translation>
+    </message>
+    <message>
+        <source>No access was given in five minutes: nothing was changed.</source>
+        <translation>Aucun accès n’a été donné en cinq minutes : rien n’a été modifié.</translation>
+    </message>
+    <message>
+        <source>The instance could not be reached: nothing was changed.</source>
+        <translation>L’instance n’a pas répondu : rien n’a été modifié.</translation>
+    </message>
+    <message>
+        <source>The access was not accepted: nothing was changed.</source>
+        <translation>L’accès n’a pas été accepté : rien n’a été modifié.</translation>
+    </message>
+    <message>
+        <source>Update the tags of {0} pictures</source>
+        <translation>Mettre à jour les tags de {0} photos</translation>
+    </message>
+    <message>
+        <source>Camera height: {0:.2f} m</source>
+        <translation>Hauteur de caméra : {0:.2f} m</translation>
+    </message>
+    <message>
+        <source>These pictures belong to another account than the one you signed in with: nothing was changed.</source>
+        <translation>Ces photos appartiennent à un autre compte que celui avec lequel vous vous êtes connecté : rien n’a été modifié.</translation>
+    </message>
+    <message>
+        <source>Of another account, left as they are: {0}.</source>
+        <translation>Photos d’un autre compte, laissées en l’état : {0}.</translation>
+    </message>
+    <message>
+        <source>The lens model {0} is too long for a tag: it is not published.</source>
+        <translation>Le modèle d’objectif {0} est trop long pour un tag : il n’est pas publié.</translation>
+    </message>
+    <message>
+        <source>The tags of the {0} pictures are already up to date.</source>
+        <translation>Les tags des {0} photos sont déjà à jour.</translation>
+    </message>
+    <message>
+        <source>The tags were sent but the pictures could not be read again: try again to check them.</source>
+        <translation>Les tags ont été envoyés mais les photos n’ont pas pu être relues : réessayez pour les vérifier.</translation>
+    </message>
+    <message>
+        <source>The pictures could not be read: nothing was changed.</source>
+        <translation>Les photos n’ont pas pu être lues : rien n’a été modifié.</translation>
+    </message>
+    <message>
+        <source>Updating the tags: {0} of {1} pictures.</source>
+        <translation>Mise à jour des tags : {0} photos sur {1}.</translation>
+    </message>
+    <message>
+        <source>Tags up to date on {0} picture(s), unchanged on {1}: {2}</source>
+        <translation>Tags à jour sur {0} photo(s), inchangés sur {1} : {2}</translation>
+    </message>
+    <message>
+        <source>Retry the tags of this picture</source>
+        <translation>Réessayer les tags de cette photo</translation>
+    </message>
+    <message>
+        <source>Tags up to date on {0} picture(s), checked by reading them again.</source>
+        <translation>Tags à jour sur {0} photo(s), vérifiés par relecture.</translation>
+    </message>
+    <message>
+        <source>The instance answered: {0}</source>
+        <translation>L’instance a répondu : {0}</translation>
+    </message>
+    <message>
+        <source>Retry the tags of these {0} pictures</source>
+        <translation>Réessayer les tags de ces {0} photos</translation>
+    </message>
+</context>
 </TS>

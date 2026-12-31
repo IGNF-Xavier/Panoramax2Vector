@@ -484,6 +484,7 @@ class CampaignFlow(QObject):
     def refresh(self) -> None:
         """Say what is known of the campaign of the picture on screen."""
         picture = self.c.current_picture if self.c.enabled else None
+        self.c.publication.follow(picture)
         if picture is None:
             self.page.show_campaign("")
             self.c.panel.show_missing(0)

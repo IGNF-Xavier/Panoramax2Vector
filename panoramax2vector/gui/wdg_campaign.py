@@ -30,6 +30,7 @@ from qgis.PyQt.QtWidgets import (
 from panoramax2vector.gui import ui
 from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.gui.style import Message
+from panoramax2vector.gui.wdg_publication import PublicationBox
 from panoramax2vector.logic.lens_entry import fields_of
 from panoramax2vector.logic.lens_math import PROJECTIONS
 from panoramax2vector.logic.tilt import MAX_TILT_DEG
@@ -187,6 +188,9 @@ class CampaignPage(QWidget):
         self.btn_keep.setVisible(False)
         self.btn_keep.clicked.connect(lambda _=False: self.keepRequested.emit())
         layout.addWidget(self.btn_keep)
+        layout.addWidget(_heading(self.tr("Publish the tags on Panoramax")))
+        self.publication = PublicationBox()
+        layout.addWidget(self.publication)
         layout.addStretch(1)
         ui.frame_sections(layout)
         return page

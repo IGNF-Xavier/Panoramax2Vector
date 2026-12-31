@@ -18,6 +18,7 @@ Unreleased
 ## Non publié
 
 ### Added
+- **Publier les tags** : dans l'onglet « Ce que l'on sait » de la campagne, la hauteur de caméra, l'objectif, le tangage et le roulis donnés ici et le recalage peuvent être publiés sur ses propres photos. Les tags qui changeraient sont montrés avant envoi ; les photos sont relues ensuite, et celles qui n'ont pas changé sont nommées et leurs tags peuvent être réessayés seuls. Aucune photo n'est envoyée : ni les fichiers, ni les positions ne sont modifiés.
 - **Jalon accepté sans repère** : lecture du tag `position:skipped`, ajouté au contrat. Un tel jalon n'est plus réclamé.
 - **Contrat** : tags `camera:video`, `position:accuracy`, `capture:frame`, `camera:motion` et `camera:heading` ; précision écrite après un recalage (`fixed_accuracy`) et forme des annotations de mesure ; identifiant `picture` dans `position:landmark` et `position:skipped` ; annotations de mesure `photogrammetry:role` ; règles de publication des corrections. Panoramax2Vector lit ces tags.
 - **Fiabilité des photos** : un avertissement sous les photos signale une photo probablement floue (temps de pose et vitesse, rotation de la caméra) ou des réglages vidéo qui ne correspondent pas au modèle d'objectif.

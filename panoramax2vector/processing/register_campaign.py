@@ -56,6 +56,8 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("PASSES", "recalage_passes"),
         ("TAGS", "tags_photos"),
     )
+    #: JSON {picture: keys} published as removed: not to be kept any longer
+    REMOVED_TAGS = "REMOVED_TAGS"
     NUMBERS = (
         ("HEIGHT", "hauteur_camera_m"),
         ("MEASURES", "hauteur_mesures"),
@@ -136,6 +138,13 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
                 optional=True,
             )
         )
+        self.addParameter(
+            QgsProcessingParameterString(
+                self.REMOVED_TAGS,
+                self.tr("Tags removed by publishing, as JSON"),
+                optional=True,
+            )
+        )
         for key, _column in self.NUMBERS:
             self.addParameter(
                 QgsProcessingParameterNumber(
@@ -167,9 +176,13 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         if not row.get("campagne"):
             raise QgsProcessingException(self.tr("The campaign needs a name."))
         stored = read_campaign(path, row["campagne"]) or {}
-        if "tags_photos" in row:  # added to what is kept, never in its place
+        removed = self._removed(parameters, context)
+        if "tags_photos" in row or removed:
+            # added to what is kept, never in its place, but for what was
+            # removed on purpose
+            text = kept_tags.forgotten(stored.get("tags_photos"), removed)
             row["tags_photos"] = kept_tags.merged(
-                stored.get("tags_photos"), kept_tags.loads(row["tags_photos"])
+                text, kept_tags.loads(row.get("tags_photos"))
             )
         kept = stored.get("recalage_reperes")
         if "recalage_reperes" in row and position_fix.unreadable(kept):
@@ -188,6 +201,15 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(str(error)) from error
         feedback.pushInfo(f"{TABLE}: {row['campagne']}")
         return {self.OUTPUT: table_source(path)}
+
+    def _removed(self, parameters, context) -> dict:
+        """{picture: keys} published as removed, {} when unreadable."""
+        text = self.parameterAsString(parameters, self.REMOVED_TAGS, context)
+        try:
+            found = json.loads(text or "{}")
+            return {picture: set(keys) for picture, keys in found.items()}
+        except (ValueError, TypeError, AttributeError):
+            return {}
 
     def _write_pictures(self, path, row: dict, parameters, context) -> None:
         """The pictures aimed at, fixed as the landmarks of the campaign say."""

@@ -61,6 +61,7 @@ from qgis.PyQt.QtWidgets import QFileDialog
 from panoramax2vector.gui.model_dots import dot_html
 from panoramax2vector.gui.campaign_flow import CampaignFlow
 from panoramax2vector.gui.position_fix_flow import PositionFixFlow
+from panoramax2vector.gui.publication_flow import PublicationFlow
 from panoramax2vector.gui.objects_flow import ObjectsFlow
 from panoramax2vector.gui.style import localised
 from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
@@ -405,6 +406,8 @@ class DigitizingController(QObject):
         self.found = ObjectsFlow(self)
         #: the campaign tab: what is known, tilt and lens given by the operator
         self.campaign_flow = CampaignFlow(self)
+        #: publishing the tags of the campaign, from the same tab
+        self.publication = PublicationFlow(self)
         self.panel.fixRequested.connect(self.campaign_flow.stop)
         self.panel.calibrateRequested.connect(self.campaign_flow.stop)
         map_tool.hit = self.found.mark_at
@@ -3459,6 +3462,8 @@ class DigitizingController(QObject):
             or None,
             **self.fix.campaign_fields(context),
         }
+        if aimed.get("removed_tags"):  # published as removed
+            row["REMOVED_TAGS"] = json.dumps(aimed["removed_tags"])
         # nothing known of the height: leave what the record already says
         if known is None and "height" not in aimed:
             row["HEIGHT_ORIGIN"] = row["MEASURES"] = row["SPREAD"] = None
@@ -5069,6 +5074,7 @@ class DigitizingController(QObject):
         """Release the canvas decorations."""
         self._closed = True
         self.sign_in.cancel()
+        self.publication.close()
         self.fix.stop()
         self._cancel_search()
         # a closed controller must not answer the layers removed after it

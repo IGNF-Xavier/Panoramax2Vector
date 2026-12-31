@@ -14,7 +14,7 @@ import hashlib
 import json
 import math
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from panoramax2vector.logic import calibration_tags as tags
@@ -32,6 +32,17 @@ OPTICS += ("k1", "k2", "k3", "k4", "p1", "p2", "x", "y")
 
 #: What happens to a key of a picture.
 ADDED, REPLACED, REMOVED = "added", "replaced", "removed"
+
+#: What the operator chooses to publish, and the keys it covers.
+HEIGHT_GROUP, LENS_GROUP, TILT_GROUP, FIX_GROUP = "height", "lens", "tilt", "fix"
+GROUPS = {
+    HEIGHT_GROUP: (tags.HEIGHT,),
+    LENS_GROUP: (LENS, WARP),
+    TILT_GROUP: (tags.ATTITUDE,),
+    FIX_GROUP: (tags.SHIFT, tags.LANDMARK, tags.SKIPPED, tags.ACCURACY),
+}
+#: pitch and roll of the picture, beside the tags of the tilt
+ANGLES = "pers"
 
 
 @dataclass
@@ -106,11 +117,32 @@ class Change:
         }
 
 
+def chosen(shots: list, values: Values, groups) -> tuple:
+    """The shots and values with only what the operator chose to publish."""
+    kept = [
+        replace(
+            shot,
+            lens=shot.lens if LENS_GROUP in groups else None,
+            tilt=shot.tilt if TILT_GROUP in groups else None,
+        )
+        for shot in shots
+    ]
+    fix = FIX_GROUP in groups
+    return kept, Values(
+        values.height if HEIGHT_GROUP in groups else None,
+        values.landmarks if fix else None,
+        values.passes if fix else {},
+    )
+
+
 def summary(changes: list) -> dict:
     """{key: {added, replaced, removed: number of pictures}}, in the order met."""
     found: dict = {}
     for change in changes:
-        for key, done in change.keys().items():
+        actions = change.keys()
+        if change.pitch is not None:
+            actions[ANGLES] = REPLACED
+        for key, done in actions.items():
             counts = found.setdefault(key, {ADDED: 0, REPLACED: 0, REMOVED: 0})
             counts[done] += 1
     return found
