@@ -22,6 +22,9 @@ from panoramax2vector.logic import route, shift_math
 from panoramax2vector.logic.lens_math import TAG as LENS
 from panoramax2vector.logic.lens_math import WARP_TAG as WARP
 
+#: A shift this close to the published one is the same, meters: the tags give
+#: the coordinates of the landmarks to about a centimeter.
+SAME_SHIFT_M = 0.02
 #: A tilt closer than this to the published one is the same, degrees.
 SAME_TILT_DEG = 0.05
 #: What a tilt given by the operator is worth, degrees.
@@ -229,6 +232,16 @@ def _same_but(current: list, wanted: dict, *ignored: str) -> dict:
     return next((one for one in current if bare(one) == bare(wanted)), wanted)
 
 
+def _same_meters(current: list, wanted: dict, *meters: str) -> dict:
+    """The published content when it says the same, to the rounding of a tag."""
+    for one in current:
+        if all(
+            _near(one.get(name), wanted[name], SAME_SHIFT_M + 1e-9) for name in meters
+        ) and all(one.get(name) == wanted.get(name) for name in ("ref", "origine")):
+            return one
+    return wanted
+
+
 def _iso(time: float | None) -> str:
     if time is None:
         return ""
@@ -315,7 +328,7 @@ def _position(shot: Shot, marks: list, shots: dict, set_id: str) -> dict:
     }
     current = _current(shot, tags.LANDMARK)
     wanted = {
-        tags.SHIFT: [_same_but(_current(shot, tags.SHIFT), content, "jeu")],
+        tags.SHIFT: [_same_meters(_current(shot, tags.SHIFT), content, "e", "n")],
         tags.LANDMARK: [
             _same_but(current, _mark(mark, shots, set_id), "jeu", "photo", "heure")
             for mark in used
@@ -331,7 +344,7 @@ def _position(shot: Shot, marks: list, shots: dict, set_id: str) -> dict:
         }
         for one in accuracies:  # what the GPS said of itself stays
             accuracy.update({k: one[k] for k in ("dop", "fixe") if k in one})
-        wanted[tags.ACCURACY] = [accuracy]
+        wanted[tags.ACCURACY] = [_same_meters(accuracies, accuracy, "h_m")]
     elif said_by_fix:
         wanted[tags.ACCURACY] = []
     return wanted

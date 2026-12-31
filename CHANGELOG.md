@@ -29,6 +29,7 @@ Unreleased
 
 ### Changed
 - Aucune correction de cap n'est ajoutée à une photo dont le cap a été établi avant l'envoi (`camera:heading`).
+- Un repère lu dans les tags se rattache à la photo que son identifiant désigne et prend son heure, le tag ne la donnant qu'à la seconde : le décalage recalculé est celui publié.
 - **Écran Recalage** à l'image de celui de StreetCam2Panoramax : parcours en barre avec ses jalons numérotés, tableau des jalons et des repères, repères publiés listés comme liste de départ, mires violettes et loupe sur la photo, point pointé, point calculé et écart sur la carte, clic sur la carte pour aller à un jalon, « Passer ce jalon » et « Prochain à faire ». Un repère visé sur une seule photo demande une hauteur de caméra connue.
 - **Onglet Modèles** : on coche un ou plusieurs modèles, avec leur priorité, puis on relève avec eux.
 - **Précision entre campagnes** : quand les visées d'un objet viennent de campagnes différentes, leurs erreurs de position, indépendantes, entrent dans la précision annoncée. Elle ne change pas pour une seule campagne.

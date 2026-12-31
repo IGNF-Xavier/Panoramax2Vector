@@ -14,7 +14,7 @@ from dataclasses import replace
 
 from qgis.core import QgsPointXY
 
-from panoramax2vector.logic import shift_math
+from panoramax2vector.logic import calibration_tags, shift_math
 from panoramax2vector.logic.shift_math import (
     GROUND_MARK,
     NO_SHIFT,
@@ -162,22 +162,21 @@ def measure(
 def published(pictures: list) -> list:
     """The landmarks the tags of these pictures name, as those measured here.
 
-    A tag names the picture aimed at by its time, the server not having given it
-    a number yet: its shooting position is that of the picture shot then, else of
-    the closest one in time.
+    A tag names the picture aimed at by its identifier, else by its time: see
+    ``calibration_tags.pointed_picture``. The time of a mark is that of the
+    picture found, the tag saying it to the second only.
     """
-    timed = [(shot_time(p), p) for p in pictures]
-    timed = [(time, p) for time, p in timed if time is not None]
+    times = [(p.get_id(), shot_time(p)) for p in pictures]
     found: dict = {}
     for picture in pictures:
         calibration = getattr(picture, "calibration", None)
         for tag in getattr(calibration, "landmarks", ()):
             key = (tag.set_id, tag.id)
             time = parse_time(tag.time)
-            aimed, shot_at = picture, shot_time(picture)
-            if time is not None and timed:
-                shot_at, aimed = min(timed, key=lambda one: abs(one[0] - time))
-            exact = time is not None and shot_at is not None and abs(shot_at - time) < 1
+            index, exact = calibration_tags.pointed_picture(tag.picture, time, times)
+            aimed = picture if index is None else pictures[index]
+            if exact and times[index][1] is not None:
+                time = times[index][1]
             if key in found and not exact:
                 continue
             shot = _lonlat(picture_position(aimed))

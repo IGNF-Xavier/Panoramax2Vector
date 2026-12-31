@@ -4,6 +4,8 @@ import json
 import threading
 import time
 import unittest
+from dataclasses import replace
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from qgis.PyQt.QtWidgets import QApplication
@@ -12,6 +14,7 @@ from qgis.testing import start_app
 from panoramax2vector.logic import (
     calibration_tags,
     kept_tags,
+    position_fix,
     publication,
     publication_values,
     shift_math,
@@ -442,6 +445,47 @@ class TestPositionFix(unittest.TestCase):
         self.assertEqual(read.accuracy.dop, 1.0)
         self.assertTrue(read.landmarks)
         self.assertEqual(read.landmarks[0].picture, FIRST)
+
+    def test_a_fix_read_from_its_tags_changes_nothing(self) -> None:
+        """The other extension writes the time of a landmark to the second, the
+        coordinates to about a centimeter: republishing must not rewrite that."""
+        shots = [
+            self.shot(f"00000000-0000-4000-8000-00000000000{n}", north, at)
+            for n, north, at in ((1, 0.0, 1000.4), (2, 40.0, 1050.3), (3, 80.0, 1100.7))
+        ]
+        values = Values(landmarks=self.marks(1.0, 3.0, 2.0))
+        for mark, shot in zip(values.landmarks, shots):
+            values.landmarks[values.landmarks.index(mark)] = replace(
+                mark, picture_id=shot.picture_id, time=shot.time
+            )
+        for change in publication.plan(shots, values, ME):
+            (shot,) = [s for s in shots if s.picture_id == change.picture_id]
+            shot.semantics = [
+                {"key": one["key"], "value": one["value"]} for one in change.semantics
+            ]
+        pictures = [
+            Picture(
+                {
+                    "id": shot.picture_id,
+                    "collection": "sequence",
+                    "geometry": {"coordinates": [shot.lon, shot.lat]},
+                    "providers": [{"id": ME, "roles": ["producer"]}],
+                    "properties": {
+                        "semantics": shot.semantics,
+                        "datetime": datetime.fromtimestamp(
+                            shot.time, timezone.utc
+                        ).isoformat(),
+                    },
+                }
+            )
+            for shot in shots
+        ]
+        read = position_fix.published(pictures)
+        self.assertEqual(
+            sorted((mark.picture_id, round(mark.time, 1)) for mark in read),
+            sorted((shot.picture_id, shot.time) for shot in shots),
+        )
+        self.assertEqual(publication.plan(shots, Values(landmarks=read), ME), [])
 
     def test_published_again_nothing_changes(self) -> None:
         shot = self.shot(FIRST, 0.0, 1000.0)
