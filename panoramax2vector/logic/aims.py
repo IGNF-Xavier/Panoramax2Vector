@@ -112,6 +112,10 @@ def _aim(
         if value:
             aim[key] = value
     aim.update(_pixel(sighting, models))
+    if sighting.tilt_accuracy is not None:
+        aim["incertitude_inclinaison"] = sighting.tilt_accuracy
+    if sighting.height_accuracy is not None:
+        aim["incertitude_hauteur_m"] = sighting.height_accuracy
     if sighting.position_accuracy is not None:
         aim["precision_m"] = sighting.position_accuracy
     if any(sighting.shift):
@@ -126,6 +130,11 @@ def _aim(
     return aim
 
 
+def _known(aim: dict, key: str) -> float | None:
+    value = aim.get(key)
+    return None if value is None else float(value)
+
+
 def _sighting(aim: dict, models: dict) -> Sighting:
     return Sighting(
         pixel=_read_pixel(aim),
@@ -135,6 +144,8 @@ def _sighting(aim: dict, models: dict) -> Sighting:
         azimuth=float(aim["azimut"]),
         elevation=float(aim["site"]),
         tilt_known=bool(aim.get("inclinaison_connue", True)),
+        tilt_accuracy=_known(aim, "incertitude_inclinaison"),
+        height_accuracy=_known(aim, "incertitude_hauteur_m"),
         position_accuracy=(
             None if aim.get("precision_m") is None else float(aim["precision_m"])
         ),

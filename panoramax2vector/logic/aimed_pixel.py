@@ -65,6 +65,12 @@ def heading_established(picture) -> bool:
     return bool(getattr(calibration, "heading_source", ""))
 
 
+def declared_tilt_accuracy(picture) -> float | None:
+    """Uncertainty of the attitude its metadata declare, in degrees."""
+    calibration = getattr(picture, "calibration", None)
+    return getattr(getattr(calibration, "attitude", None), "uncertainty", None)
+
+
 def attitude_source(picture, pitch: float, roll: float) -> str:
     """What established the tilt applied to a picture."""
     if not (pitch or roll):

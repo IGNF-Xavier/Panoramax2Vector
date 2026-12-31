@@ -287,6 +287,54 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>DigitizingController</name>
     <message>
+        <source>Looking for annotated crossings...</source>
+        <translation>Recherche des passages piétons annotés...</translation>
+    </message>
+    <message>
+        <source>The search for annotated crossings failed.</source>
+        <translation>La recherche des passages piétons annotés a échoué.</translation>
+    </message>
+    <message>
+        <source>No crossing is annotated in this sequence: take any one you see.</source>
+        <translation>Aucun passage piéton annoté dans cette séquence : prenez-en un que vous voyez.</translation>
+    </message>
+    <message>
+        <source>Annotated crossing {0} of {1}.</source>
+        <translation>Passage piéton annoté {0} sur {1}.</translation>
+    </message>
+    <message>
+        <source>the vehicle moved {0:.0f} cm while the shutter was open</source>
+        <translation>le véhicule a avancé de {0:.0f} cm pendant la pose</translation>
+    </message>
+    <message>
+        <source>the camera turned while the shutter was open ({0:.0f} px)</source>
+        <translation>la caméra a tourné pendant la pose ({0:.0f} px)</translation>
+    </message>
+    <message>
+        <source>Probably blurred: {0}.</source>
+        <translation>Photo probablement floue : {0}.</translation>
+    </message>
+    <message>
+        <source>shape of the picture</source>
+        <translation>format de l&apos;image</translation>
+    </message>
+    <message>
+        <source>field of view setting</source>
+        <translation>réglage du champ</translation>
+    </message>
+    <message>
+        <source>stabilisation</source>
+        <translation>stabilisation</translation>
+    </message>
+    <message>
+        <source>The video of this picture does not fit the lens model: {0}.</source>
+        <translation>La vidéo de cette photo ne correspond pas au modèle d&apos;objectif : {0}.</translation>
+    </message>
+    <message>
+        <source>Picture on the right: {0}</source>
+        <translation>Photo de droite : {0}</translation>
+    </message>
+    <message>
         <source>The heading of this picture was set before it was sent: no correction is added.</source>
         <translation>Le cap de cette photo a été établi avant l'envoi : aucune correction n'est ajoutée.</translation>
     </message>
@@ -1069,6 +1117,14 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     </context>
   <context>
     <name>DlgDigitizing</name>
+    <message>
+        <source>Show an annotated crossing</source>
+        <translation>Voir un passage piéton annoté</translation>
+    </message>
+    <message>
+        <source>Go to a picture of this sequence where the instance has framed a pedestrian crossing; click again for the next one.</source>
+        <translation>Aller à une photo de cette séquence où l&apos;instance a encadré un passage piéton ; cliquer encore pour le suivant.</translation>
+    </message>
     <message>
       <source>Keep three corners</source>
       <translation>Garder les 3 coins</translation>
@@ -2550,6 +2606,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   </context>
   <context>
     <name>RegisterCampaignAlgorithm</name>
+    <message>
+        <source>Tags read on the pictures, as JSON</source>
+        <translation>Tags lus sur les photos, en JSON</translation>
+    </message>
     <message>
       <source>Lens model chosen, as data</source>
       <translation>Modèle d'objectif choisi, en données</translation>

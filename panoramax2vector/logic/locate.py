@@ -21,6 +21,7 @@ from panoramax2vector.logic.ground import (
     radial_accuracy,
     ray_ground_distance,
 )
+from panoramax2vector.logic.picture_checks import vertical_accuracy
 from panoramax2vector.logic.photogrammetry import (
     LocalFrame,
     TriangulationError,
@@ -96,7 +97,9 @@ def vertical_disagreement(
     heights, errors = [], []
     for sighting, distance, altitude in zip(sightings, distances, ground):
         slope = math.tan(math.radians(sighting.elevation))
-        angle = angular_accuracy + (0.0 if sighting.tilt_known else UNKNOWN_TILT_DEG)
+        angle = vertical_accuracy(angular_accuracy, sighting.tilt_accuracy) + (
+            0.0 if sighting.tilt_known else UNKNOWN_TILT_DEG
+        )
         height = sighting.camera_height if mounted else 0.0
         heights.append((0.0 if flat else altitude) + height + distance * slope)
         errors.append((slope, distance * math.radians(angle) * (1 + slope * slope)))
@@ -245,7 +248,12 @@ def _on_ground(
         )
 
     radial = radial_accuracy(
-        camera_height, sighting.elevation, steps, profile, angular_accuracy
+        camera_height,
+        sighting.elevation,
+        steps,
+        profile,
+        vertical_accuracy(angular_accuracy, sighting.tilt_accuracy),
+        sighting.height_accuracy,
     )
     lateral = distance * math.radians(angular_accuracy)
     accuracy = math.hypot(radial, lateral, position_accuracy)

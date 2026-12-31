@@ -32,6 +32,32 @@ class TestRequestsInFlight(unittest.TestCase):
         self.assertEqual(got, [None, None, None])
         self.assertEqual(ApiClient._in_flight, {})
 
+    def test_the_shots_which_see_a_place(self) -> None:
+        client = ApiClient(base_url="http://127.0.0.1:9")
+        asked = []
+        client._send = lambda url, done: asked.append(url)
+        client.request_seeing(QgsPointXY(2.0, 48.0), lambda found: None)
+        self.assertEqual(
+            asked,
+            [
+                "http://127.0.0.1:9/api/search?place_position=2.0000000,48.0000000"
+                "&place_distance=3-30&limit=200"
+            ],
+        )
+
+    def test_the_annotated_crossings_of_a_sequence(self) -> None:
+        client = ApiClient(base_url="http://127.0.0.1:9")
+        asked = []
+        client._send = lambda url, done: asked.append(url)
+        client.request_crossings("abc", lambda found: None)
+        self.assertEqual(
+            asked,
+            [
+                "http://127.0.0.1:9/api/search?collections=abc&filter="
+                "%22semantics.osm%7Chighway%22%3D%27crossing%27&limit=200"
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

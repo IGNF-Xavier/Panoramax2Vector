@@ -122,6 +122,7 @@ class DlgDigitizing(QWidget):
     referenceChanged = pyqtSignal()
     objectMeasureRequested = pyqtSignal()
     calibrateRequested = pyqtSignal()
+    crossingRequested = pyqtSignal()
     calibrationApplied = pyqtSignal()
     calibrationCancelled = pyqtSignal()
     calibrationPostponed = pyqtSignal()
@@ -687,6 +688,9 @@ class DlgDigitizing(QWidget):
         # -- state banner
         #: under the pictures once the viewer has taken it there
         self.action_bar = ActionBar()
+        self.lbl_picture = Message("warning", plain=True)
+        self.lbl_picture.setVisible(False)
+        self.action_bar.messages.addWidget(self.lbl_picture)
         self.lbl_state = Message("info", plain=True)
         self.lbl_state.setVisible(False)  # until there is something to say
         self.action_bar.messages.addWidget(self.lbl_state)
@@ -927,6 +931,16 @@ class DlgDigitizing(QWidget):
         self.spin_width.setSuffix(" m")
         width_row.addWidget(self.spin_width, 1)
         box.addWidget(self.width_box)
+        self.btn_crossing = QPushButton(self.tr("Show an annotated crossing"))
+        ui.secondary(self.btn_crossing, "target")
+        self.btn_crossing.setToolTip(
+            self.tr(
+                "Go to a picture of this sequence where the instance has framed a "
+                "pedestrian crossing; click again for the next one."
+            )
+        )
+        self.btn_crossing.clicked.connect(lambda _=False: self.crossingRequested.emit())
+        box.addWidget(self.btn_crossing)
         self.object_box = QWidget()
         object_row = QHBoxLayout(self.object_box)
         object_row.setContentsMargins(0, 0, 0, 0)
@@ -1350,6 +1364,11 @@ class DlgDigitizing(QWidget):
             else self.tr("What is known of it \u203a")
         )
 
+    def set_picture_warning(self, text: str) -> None:
+        """What the pictures on screen say against aiming in them."""
+        self.lbl_picture.setText(text)
+        self.lbl_picture.setVisible(bool(text))
+
     def set_position_status(self, text: str) -> None:
         """How well the shot on screen is positioned."""
         self.lbl_position.setText(localised(text))
@@ -1424,6 +1443,7 @@ class DlgDigitizing(QWidget):
     def _show_reference(self, *_) -> None:
         on_object = self.on_object()
         self.width_box.setVisible(not on_object)
+        self.btn_crossing.setVisible(not on_object)
         self.object_box.setVisible(on_object)
         self.lbl_advice.setText(
             self.tr(

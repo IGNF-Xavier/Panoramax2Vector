@@ -740,6 +740,8 @@ class PositionFixFlow:
             if pictures is None:
                 self._routes[sequence] = FAILED
             else:
+                for picture in pictures:
+                    self.controller.keep_tags(picture)
                 self._pictures[sequence] = list(pictures)
                 self._routes[sequence] = route.walk(
                     [shot_of(picture) for picture in pictures]

@@ -428,6 +428,7 @@ def _overridden(text: str, settings: dict, wanted: str, code: str) -> str:
             )
         if height:
             aim["hauteur_m"] = round(height, 3)
+            aim.pop("incertitude_hauteur_m", None)  # of the height replaced
         if lens and not _give_lens(aim, models, lens, settings["no_lens_label"]):
             settings["refused"] += 1
     used = {

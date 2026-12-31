@@ -2,18 +2,25 @@
 
 import unittest
 from types import SimpleNamespace
+from unittest.mock import PropertyMock, patch
 
 from qgis.core import QgsPointXY
 from qgis.gui import QgsMapCanvas
 from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt
 from qgis.PyQt.QtGui import QKeyEvent, QPixmap
 
+from panoramax2vector.logic.digitizing import SessionState
+from panoramax2vector.service.api_client import Candidates
 from panoramax2vector.gui.digitizing_controller import DigitizingController
 from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
 from panoramax2vector.gui.dlg_image_viewer import DlgImageViewer
 from panoramax2vector.gui.dlg_second_view import DlgSecondView
 from panoramax2vector.gui.panoramax_widget import PanoramaxWidget
-from panoramax2vector.logic.photogrammetry import Sighting, expected_direction
+from panoramax2vector.logic.photogrammetry import (
+    LocalFrame,
+    Sighting,
+    expected_direction,
+)
 
 
 def picture(name: str, latitude: float, next_name: str | None):
@@ -56,6 +63,7 @@ class TestPairView(unittest.TestCase):
             request_neighbour=lambda *args: self.requests.append(args),
             api_client=SimpleNamespace(
                 base_url="https://example.invalid",
+                request_seeing=lambda *args: None,
                 request_candidates=lambda *args: None,
             ),
         )
@@ -95,6 +103,61 @@ class TestPairView(unittest.TestCase):
         self.display("one")
         self.deliver()
         self.assertEqual(self.shown(), "two")
+
+    def test_more_crossings_are_offered_for_a_located_point(self) -> None:
+        frame = LocalFrame(QgsPointXY(2.0, 48.0))
+        asked = []
+        self.map_tool.api_client.request_seeing = lambda *args: asked.append(args)
+        self.controller.session.start()
+        vertex = SimpleNamespace(
+            point=frame.to_wgs84(0.0, 10.0),
+            sightings=[
+                Sighting("a", frame.to_wgs84(0.0, 0.0), 0.0, -5.0),
+                Sighting("b", frame.to_wgs84(-10.0, 10.0), 90.0, -5.0),
+            ],
+        )
+        with patch.object(
+            type(self.controller.session),
+            "refined_vertex",
+            new_callable=PropertyMock,
+            return_value=vertex,
+        ):
+            self.controller.session.state = SessionState.AWAIT_REFINE
+            self.controller.refresh_suggestions()
+            self.controller.refresh_suggestions()
+            self.assertEqual(len(asked), 1)  # asked once
+            found = Candidates([("c", frame.to_wgs84(5.0, 15.0))])
+            asked[0][1](found)
+            self.assertEqual(
+                [one.picture_id for one in self.controller.suggested], ["c"]
+            )
+            self.assertFalse(self.controller.panel.btn_suggested.isHidden())
+            self.controller.session.state = SessionState.IDLE
+
+    def test_an_annotated_crossing_is_shown_then_the_next(self) -> None:
+        asked, opened = [], []
+        self.map_tool.api_client.request_crossings = lambda *args: asked.append(args)
+        self.map_tool.open_picture = lambda *args: opened.append(args)
+        self.display("one")
+        self.map_tool.current_picture.sequence_id = "sequence"
+        self.controller.panel.crossingRequested.emit()
+
+        def crossing(name: str, lat: float) -> SimpleNamespace:
+            return SimpleNamespace(
+                get_id=lambda: name,
+                get_geom=lambda: QgsPointXY(2.0, lat),
+                properties={},
+                sensor=None,
+                field_of_view=360,
+                heading=0.0,
+            )
+
+        here = self.map_tool.current_picture.get_geom().y()
+        asked[0][1]([crossing("far", here + 0.01), crossing("near", here + 0.001)])
+        for _ in range(2):
+            self.controller.panel.crossingRequested.emit()
+        self.assertEqual(len(asked), 1)
+        self.assertEqual([one[0] for one in opened], ["near", "far", "near"])
 
     def test_a_late_answer_is_ignored(self) -> None:
         self.display("one")

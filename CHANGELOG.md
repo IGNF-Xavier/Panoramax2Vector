@@ -20,6 +20,10 @@ Unreleased
 ### Added
 - **Jalon accepté sans repère** : lecture du tag `position:skipped`, ajouté au contrat. Un tel jalon n'est plus réclamé.
 - **Contrat** : tags `camera:video`, `position:accuracy`, `capture:frame`, `camera:motion` et `camera:heading` ; précision écrite après un recalage (`fixed_accuracy`) et forme des annotations de mesure ; identifiant `picture` dans `position:landmark` et `position:skipped` ; annotations de mesure `photogrammetry:role` ; règles de publication des corrections. Panoramax2Vector lit ces tags.
+- **Fiabilité des photos** : un avertissement sous les photos signale une photo probablement floue (temps de pose et vitesse, rotation de la caméra) ou des réglages vidéo qui ne correspondent pas au modèle d'objectif.
+- **Plus de croisements** : les photos qui regardent le point visé sont cherchées sur l'instance, y compris pour viser une fois de plus un point déjà placé.
+- **Passages piétons annotés** : pendant l'étalonnage de la hauteur, un bouton mène aux photos de la séquence où l'instance en a encadré un.
+- **Tags gardés avec la campagne** : ce qui a été lu sur les photos est conservé dans le GeoPackage, et sert si un tag est supprimé sur l'instance.
 - **Contrat élargi** : traitements communs (point du sol visé, croisement, hauteur) et écrans communs (objectif, hauteur, recalage), avec leurs cas de référence. Champ facultatif `pixel` du tag `position:landmark`.
 
 ### Changed
@@ -27,6 +31,9 @@ Unreleased
 - **Écran Recalage** à l'image de celui de StreetCam2Panoramax : parcours en barre avec ses jalons numérotés, tableau des jalons et des repères, repères publiés listés comme liste de départ, mires violettes et loupe sur la photo, point pointé, point calculé et écart sur la carte, clic sur la carte pour aller à un jalon, « Passer ce jalon » et « Prochain à faire ». Un repère visé sur une seule photo demande une hauteur de caméra connue.
 - **Onglet Modèles** : on coche un ou plusieurs modèles, avec leur priorité, puis on relève avec eux.
 - **Précision entre campagnes** : quand les visées d'un objet viennent de campagnes différentes, leurs erreurs de position, indépendantes, entrent dans la précision annoncée. Elle ne change pas pour une seule campagne.
+
+- **Précision des objets** : chaque photo apporte la sienne (`position:accuracy`, sinon celle de l'instance) ; à trois visées ou plus, les plus sûres pèsent davantage. Une hauteur mesurée plusieurs fois et l'incertitude d'inclinaison déclarée entrent dans le calcul.
+- Les annotations qui encadrent une mesure ne sont plus proposées comme objets.
 
 ### Removed
 - Du recalage : « Désactiver », « Repointer », « Retirer le calage » et « Terminé ». Un repère faux se retire puis se repointe.

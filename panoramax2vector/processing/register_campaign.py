@@ -15,7 +15,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication, QDateTime, Qt
 
-from panoramax2vector.logic import position_fix
+from panoramax2vector.logic import kept_tags, position_fix
 from panoramax2vector.logic.campaigns import (
     TABLE,
     read_campaign,
@@ -53,6 +53,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("LANDMARKS", "recalage_reperes"),
         ("SHIFT_REFERENCE", "recalage_reference"),
         ("PASSES", "recalage_passes"),
+        ("TAGS", "tags_photos"),
     )
     NUMBERS = (
         ("HEIGHT", "hauteur_camera_m"),
@@ -118,6 +119,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             "SHIFT_REFERENCE": self.tr("Data the landmarks were pointed on"),
             "LANDMARKS": self.tr("Landmarks of the position fix"),
             "PASSES": self.tr("Milestones accepted without a landmark"),
+            "TAGS": self.tr("Tags read on the pictures, as JSON"),
         }
         for key, _column in self.TEXTS:
             self.addParameter(
@@ -162,7 +164,12 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             row[column] = read(parameters, key, context)
         if not row.get("campagne"):
             raise QgsProcessingException(self.tr("The campaign needs a name."))
-        kept = (read_campaign(path, row["campagne"]) or {}).get("recalage_reperes")
+        stored = read_campaign(path, row["campagne"]) or {}
+        if "tags_photos" in row:  # added to what is kept, never in its place
+            row["tags_photos"] = kept_tags.merged(
+                stored.get("tags_photos"), kept_tags.loads(row["tags_photos"])
+            )
+        kept = stored.get("recalage_reperes")
         if "recalage_reperes" in row and position_fix.unreadable(kept):
             for column in FIX_COLUMNS:
                 row.pop(column, None)

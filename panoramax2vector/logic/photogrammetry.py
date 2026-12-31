@@ -121,6 +121,10 @@ class Sighting:
     picture_date: str = ""
     #: whether the picture declares how the camera was tilted
     tilt_known: bool = True
+    #: what that declaration says of its own uncertainty, in degrees
+    tilt_accuracy: float | None = None
+    #: uncertainty of ``camera_height`` when it was measured, in meters
+    height_accuracy: float | None = None
     #: accuracy published for the shooting position, in meters
     position_accuracy: float | None = None
     #: (east, north) in meters by which a position fix moved ``origin``
@@ -841,6 +845,49 @@ def suggest_second_shots(
     return suggestions
 
 
+def crossing_shots(
+    point: QgsPointXY,
+    sightings: list,
+    candidates: list,
+    views: dict | None = None,
+) -> list:
+    """Shots to aim once more from at a point already located, best first.
+
+    The best ones cross every aim already taken widely, from close by.
+
+    :param candidates: ``(picture_id, origin)`` pairs of shots which see it
+    :param views: ``picture_id -> (heading, field of view)``; a flat picture is
+        only offered when the point falls within its frame
+    """
+    frame = LocalFrame(point)
+    used = {sighting.picture_id for sighting in sightings}
+    found = []
+    for picture_id, origin in candidates:
+        if picture_id in used:
+            continue
+        east, north = frame.to_enu(origin)
+        distance = math.hypot(east, north)
+        if not MIN_SUGGESTED_BASELINE_M <= distance <= MAX_SUGGESTION_DISTANCE_M:
+            continue
+        towards = (-east / distance, -north / distance)
+        heading, field_of_view = (views or {}).get(picture_id, (0.0, 360.0))
+        bearing = math.degrees(math.atan2(*towards))
+        if abs((bearing - heading + 180.0) % 360.0 - 180.0) > field_of_view / 2.0:
+            continue
+        angle = min(
+            _angle_between_directions(sighting.direction, towards)
+            for sighting in sightings
+        )
+        if angle < WEAK_INTERSECTION_ANGLE_DEG:
+            continue
+        score = math.sin(math.radians(angle)) / (1.0 + distance / 10.0)
+        found.append(
+            (score, SecondShotSuggestion(picture_id, origin, distance, angle, distance))
+        )
+    found.sort(key=lambda item: item[0], reverse=True)
+    return [suggestion for _score, suggestion in found]
+
+
 def spread_suggestions(
     suggestions: list[SecondShotSuggestion],
     limit: int,
@@ -863,7 +910,9 @@ def spread_suggestions(
     return kept
 
 
-def position_error(sightings: list, position_accuracy: float) -> float:
+def position_error(
+    sightings: list, position_accuracy: float, weights: list | None = None
+) -> float:
     """What the shooting positions add to the accuracy of an intersection.
 
     The shots of one campaign share their error, which carries the point along
@@ -874,19 +923,24 @@ def position_error(sightings: list, position_accuracy: float) -> float:
     :param sightings: the aims which are intersected
     :param position_accuracy: of the least precise shot, and of those which
         publish none
-    :return: meters, never less than ``position_accuracy``
+    :param weights: of the aims in the intersection, all equal when None
+    :return: meters, never less than ``position_accuracy``; with weights, each
+        shot counts for its weight and a vague one no longer bounds the others
     """
+    if weights:
+        shared = _weighted_accuracies(sightings, position_accuracy, weights)
+        position_accuracy = min(shared.values())
     if len({sighting.campaign for sighting in sightings}) < 2:
         return position_accuracy
     # per campaign: sum of the projectors across its rays, and its worst shot
     across: dict = {}
     worst: dict = {}
-    for sighting in sightings:
+    for sighting, weight in zip(sightings, weights or [1.0] * len(sightings)):
         east, north = sighting.direction
         sums = across.setdefault(sighting.campaign, [0.0, 0.0, 0.0])
-        sums[0] += 1.0 - east * east
-        sums[1] -= east * north
-        sums[2] += 1.0 - north * north
+        sums[0] += weight * (1.0 - east * east)
+        sums[1] -= weight * east * north
+        sums[2] += weight * (1.0 - north * north)
         own = sighting.position_accuracy
         worst[sighting.campaign] = max(
             worst.get(sighting.campaign, 0.0),
@@ -907,8 +961,38 @@ def position_error(sightings: list, position_accuracy: float) -> float:
         )
         gain = sum((value / determinant) ** 2 for value in moves)
         # half of it along each axis
-        variance += worst[campaign] ** 2 / 2.0 * gain
+        own = shared[campaign] if weights else worst[campaign]
+        variance += own**2 / 2.0 * gain
     return max(position_accuracy, math.sqrt(variance))
+
+
+def _weighted_accuracies(
+    sightings: list, position_accuracy: float, weights: list
+) -> dict:
+    """Accuracy of the positions of each campaign, its vague shots counting less."""
+    sums: dict = {}
+    for sighting, weight in zip(sightings, weights):
+        own = sighting.position_accuracy
+        own = position_accuracy if own is None else own
+        total = sums.setdefault(sighting.campaign, [0.0, 0.0])
+        total[0] += weight * own**2
+        total[1] += weight
+    return {key: math.sqrt(value / weight) for key, (value, weight) in sums.items()}
+
+
+def _weights(
+    sightings: list, origins: list, point: tuple, angular: float, position: float
+) -> list:
+    """Weight of each aim: the inverse of its variance across the ray."""
+    sigma_angle = math.radians(angular)
+    found = []
+    for sighting, (east, north) in zip(sightings, origins):
+        own = sighting.position_accuracy
+        distance = math.hypot(point[0] - east, point[1] - north)
+        spread = math.hypot(position if own is None else own, distance * sigma_angle)
+        found.append(1.0 / max(spread, 0.01) ** 2)
+    largest = max(found)
+    return [weight / largest for weight in found]
 
 
 def triangulate_many(
@@ -981,6 +1065,24 @@ def triangulate_many(
         (a11 * b2 - a12 * b1) / determinant,
     )
 
+    # a near shot of an accurate position says more than a far or a vague one
+    weights = _weights(
+        sightings, origins, solution, angular_accuracy, position_accuracy
+    )
+    a11 = a12 = a22 = b1 = b2 = 0.0
+    for (east, north), (ue, un), weight in zip(origins, directions, weights):
+        p11, p12, p22 = 1.0 - ue * ue, -ue * un, 1.0 - un * un
+        a11 += weight * p11
+        a12 += weight * p12
+        a22 += weight * p22
+        b1 += weight * (p11 * east + p12 * north)
+        b2 += weight * (p12 * east + p22 * north)
+    determinant = a11 * a22 - a12 * a12
+    solution = (
+        (a22 * b1 - a12 * b2) / determinant,
+        (a11 * b2 - a12 * b1) / determinant,
+    )
+
     # residuals: distance from the solution to each ray, and distances along it
     residuals = []
     distances = []
@@ -1022,7 +1124,9 @@ def triangulate_many(
     sin_angle = max(0.05, math.sin(math.radians(best_angle)))
     mean_distance = sum(distances) / len(distances)
     sigma_rays = mean_distance * sigma_angle / (sin_angle * math.sqrt(len(sightings)))
-    accuracy = math.hypot(sigma_rays, position_error(sightings, position_accuracy))
+    accuracy = math.hypot(
+        sigma_rays, position_error(sightings, position_accuracy, weights)
+    )
 
     rms = math.sqrt(sum(value * value for value in residuals) / len(residuals))
     warnings: list[str] = []

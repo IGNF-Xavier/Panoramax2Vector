@@ -27,8 +27,9 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication
 
-from panoramax2vector.logic import aims, measured_tilt, position_fix
+from panoramax2vector.logic import aims, kept_tags, measured_tilt, position_fix
 from panoramax2vector.logic.calibration import context_from_picture
+from panoramax2vector.logic.calibration_tags import annotation_role
 from panoramax2vector.logic.campaigns import (
     CHECKED,
     campaign_code,
@@ -363,6 +364,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
         settings: dict = {}
         unread_fixes: set = set()  # campaigns whose landmarks cannot be read
         tagged: set = set()  # campaigns whose pictures give the camera height
+        stored: dict = {}  # tags each campaign keeps of its pictures
         shots: dict = {}
         detected = []
         unread = ignored = uncoded = left_aside = 0
@@ -370,7 +372,11 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
             if feedback.isCanceled():
                 break
             properties = feature.get("properties") or {}
-            annotations = properties.get("annotations") or []
+            annotations = [  # those framing a measure are no objects
+                one
+                for one in properties.get("annotations") or []
+                if not annotation_role(one)
+            ]
             try:
                 picture = Picture(feature)
             except (KeyError, TypeError, ValueError, AttributeError):
@@ -395,6 +401,10 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                 elif tag == SIGN_TAG and not code:
                     uncoded += 1
             code = campaign_code(context_from_picture(picture))
+            if code not in stored:
+                row = read_campaign(geopackage, code) if geopackage else None
+                stored[code] = kept_tags.loads((row or {}).get("tags_photos"))
+            kept_tags.restore(picture, stored[code])
             tag = picture.calibration.height
             if code not in settings or (tag is not None and code not in tagged):
                 row = read_campaign(geopackage, code) if geopackage else None
@@ -431,6 +441,7 @@ class DetectObjectsAlgorithm(QgsProcessingAlgorithm):
                     skipped,
                     lens_of,
                     tilt_of,
+                    replaced=bool(landmarks),
                 )
                 if detection.confidence >= confidence
             )

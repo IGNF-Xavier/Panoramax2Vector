@@ -32,6 +32,7 @@ def radial_accuracy(
     distances: list[float],
     ground: list,
     angular_accuracy: float,
+    height_accuracy: float | None = None,
 ) -> float:
     """Uncertainty along the ray, from the aim and the camera height.
 
@@ -42,9 +43,11 @@ def radial_accuracy(
     if nominal is None:
         return MAX_GROUND_DISTANCE_M
     worst = 0.0
+    if height_accuracy is None:
+        height_accuracy = CAMERA_HEIGHT_ACCURACY_M
     for height_shift, angle_shift in (
-        (CAMERA_HEIGHT_ACCURACY_M, angular_accuracy),
-        (-CAMERA_HEIGHT_ACCURACY_M, -angular_accuracy),
+        (height_accuracy, angular_accuracy),
+        (-height_accuracy, -angular_accuracy),
     ):
         other = ray_ground_distance(
             camera_height + height_shift,

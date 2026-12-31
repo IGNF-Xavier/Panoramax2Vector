@@ -66,10 +66,17 @@ from panoramax2vector.gui.style import localised
 from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
 from panoramax2vector.gui.wdg_survey import ModelRow
 from panoramax2vector.logic import aims as kept_aims
-from panoramax2vector.logic import calibration_tags, position_fix, shapes
+from panoramax2vector.logic import (
+    calibration_tags,
+    kept_tags,
+    picture_checks,
+    position_fix,
+    shapes,
+)
 from panoramax2vector.logic.aimed_pixel import (
     attitude_source,
     model_of,
+    declared_tilt_accuracy,
     heading_established,
 )
 from panoramax2vector.logic.catalogue import kinds_of, table_name, type_field
@@ -127,9 +134,11 @@ from panoramax2vector.logic.photogrammetry import (
     is_camera_height_plausible,
     is_panoramic,
     plausible_offset_range,
+    crossing_shots,
     spread_suggestions,
     suggest_second_shots,
 )
+from panoramax2vector.logic.detected import detections, is_crossing
 from panoramax2vector.logic.ground import ground_point
 from panoramax2vector.logic.height_calibration import (
     CalibrationError,
@@ -256,6 +265,14 @@ class DigitizingController(QObject):
         self.altimetry = AltimetryClient()
         #: lens models of flat pictures, the plugin's and the user's
         self.lenses = self._read_lenses()
+        #: pictures with an annotated crossing by sequence, and the one shown
+        self._crossings: dict = {}
+        self._crossing_shown: dict = {}
+        #: shots which see a place, by (instance, place), and those searched
+        self._places: dict = {}
+        self._place_keys: set = set()
+        #: {campaign: {picture: tags read on it}}, kept with the campaign
+        self._seen_tags: dict = {}
         self.suggested: list = []
         self._suggested_index = -1
         self._suggested_for = None
@@ -366,6 +383,7 @@ class DigitizingController(QObject):
         self.panel.referenceChanged.connect(self.change_reference)
         self.panel.objectMeasureRequested.connect(self.add_object_measure)
         self.panel.calibrateRequested.connect(self.start_calibration)
+        self.panel.crossingRequested.connect(self.show_crossing)
         self.panel.calibrationApplied.connect(self.apply_calibration)
         self.panel.calibrationCancelled.connect(self.stop_calibration)
         self.panel.calibrationPostponed.connect(self.postpone_calibration)
@@ -667,6 +685,90 @@ class DigitizingController(QObject):
         origin, _record, height = self._campaign_height(picture)
         return height, origin
 
+    def height_accuracy_of(self, picture, height: float) -> float | None:
+        """Uncertainty of a camera height that several measures gave."""
+        origin, record, _height = self._campaign_height(picture)
+        if origin not in ("recorded", "tag") or (record.measures or 0) < 2:
+            return None
+        measured = record.measured if origin == "recorded" else record.meters
+        if abs(height - measured) >= 0.005:  # typed since
+            return None
+        return picture_checks.height_accuracy(record.spread)
+
+    def accuracy_of(self, picture) -> float | None:
+        """Horizontal accuracy of the position used for a picture."""
+        replaced = bool(self.fix.landmarks(context_from_picture(picture)))
+        return picture_checks.position_accuracy(picture, replaced)
+
+    def picture_warnings(self, picture) -> str:
+        """Why a picture is to be aimed in with care, empty when nothing says so."""
+        found = []
+        blurred = getattr(picture, "blur", None)
+        if blurred:
+            moved, turned = blurred
+            why = []
+            if (moved or 0.0) >= picture_checks.BLUR_MOVE_M:
+                why.append(
+                    self.tr(
+                        "the vehicle moved {0:.0f} cm while the shutter was open"
+                    ).format(moved * 100)
+                )
+            if (turned or 0.0) >= picture_checks.BLUR_ROTATION_PX:
+                why.append(
+                    self.tr(
+                        "the camera turned while the shutter was open ({0:.0f} px)"
+                    ).format(turned)
+                )
+            found.append(self.tr("Probably blurred: {0}.").format(", ".join(why)))
+        video = getattr(getattr(picture, "calibration", None), "video", None)
+        lens = self.lens_of(picture) if video is not None else None
+        if lens is not None:
+            reasons = {
+                picture_checks.RATIO: self.tr("shape of the picture"),
+                picture_checks.FIELD: self.tr("field of view setting"),
+                picture_checks.STABILISATION: self.tr("stabilisation"),
+            }
+            why = picture_checks.video_mismatch(
+                video,
+                lens.name,
+                lens.width / lens.height if lens.height else 0.0,
+                isinstance(lens, Warp),
+            )
+            if why:
+                found.append(
+                    self.tr(
+                        "The video of this picture does not fit the lens model: {0}."
+                    ).format(", ".join(reasons[one] for one in why))
+                )
+        return " ".join(found)
+
+    def show_picture_warnings(self) -> None:
+        """Under the pictures: what they say against aiming in them."""
+        texts = []
+        if self.current_picture is not None:
+            texts.append(self.picture_warnings(self.current_picture))
+        other = self.second_view.picture
+        if other is not None and not self.second_view.isHidden():
+            text = self.picture_warnings(other)
+            if text:
+                texts.append(self.tr("Picture on the right: {0}").format(text))
+        self.panel.set_picture_warning(" ".join(text for text in texts if text))
+
+    def keep_tags(self, picture) -> None:
+        """Remember the tags of a picture for its campaign, and give it back
+        those its campaign keeps and the instance no longer has."""
+        if picture is None or getattr(picture, "properties", None) is None:
+            return
+        context = context_from_picture(picture)
+        code = campaign_code(context)
+        if not code:
+            return
+        read = kept_tags.pairs(picture.properties)
+        if read:
+            self._seen_tags.setdefault(code, {})[picture.get_id()] = read
+        stored = self.campaign_record(context).get("tags_photos")
+        kept_tags.restore(picture, kept_tags.loads(stored))
+
     def tag_height(self, picture, campaign: str):
         """Camera height the tags give for a picture, else for its campaign."""
         height = getattr(getattr(picture, "calibration", None), "height", None)
@@ -813,6 +915,57 @@ class DigitizingController(QObject):
         self.ask_about_campaign()
         self.show_calibration()
         self.refresh_overlay()
+
+    def show_crossing(self) -> None:
+        """Go to the next picture of the sequence where a crossing is annotated."""
+        picture = self.current_picture
+        sequence = getattr(picture, "sequence_id", "")
+        if not sequence:
+            return
+        if sequence in self._crossings:
+            self._open_crossing(sequence)
+            return
+        self.panel.set_message(self.tr("Looking for annotated crossings..."))
+        self.map_tool.api_client.request_crossings(
+            sequence, partial(self._on_crossings, sequence, picture.get_geom())
+        )
+
+    def _on_crossings(self, sequence: str, around: QgsPointXY, pictures) -> None:
+        if pictures is None:  # the next click asks again
+            self.panel.set_message(
+                self.tr("The search for annotated crossings failed."), "warning"
+            )
+            return
+        frame = LocalFrame(around)
+        self._crossings[sequence] = sorted(
+            pictures, key=lambda one: frame.distance(around, one.get_geom())
+        )
+        self._crossing_shown[sequence] = -1
+        self._open_crossing(sequence)
+
+    def _open_crossing(self, sequence: str) -> None:
+        found = self._crossings[sequence]
+        if not found:
+            self.panel.set_message(
+                self.tr(
+                    "No crossing is annotated in this sequence: take any one you see."
+                )
+            )
+            return
+        index = (self._crossing_shown[sequence] + 1) % len(found)
+        self._crossing_shown[sequence] = index
+        picture = found[index]
+        boxes = picture.properties.get("annotations") or []
+        aimed = detections(picture, [one for one in boxes if is_crossing(one)])
+        towards = (
+            (aimed[0].sighting.azimuth, aimed[0].sighting.elevation)
+            if aimed
+            else (None, None)
+        )
+        self.map_tool.open_picture(picture.get_id(), *towards)
+        self.panel.set_message(
+            self.tr("Annotated crossing {0} of {1}.").format(index + 1, len(found))
+        )
 
     def stop_calibration(self) -> None:
         if self.calibrating is None:
@@ -1139,7 +1292,7 @@ class DigitizingController(QObject):
     def show_position_accuracy(self) -> None:
         """Say how well the shot on screen is positioned."""
         picture = self.current_picture
-        value = getattr(picture, "position_accuracy", None)
+        value = None if picture is None else self.accuracy_of(picture)
         if picture is None:
             text = ""
         elif value is None:
@@ -1543,6 +1696,7 @@ class DigitizingController(QObject):
         if pending and self.enabled:  # now it is known where the survey is
             self.apply_survey(*pending)
         self.drop_suggested_view()
+        self.keep_tags(self.current_picture)
         self.apply_tilt()
         self.show_lens()
         self.show_position_accuracy()
@@ -2277,7 +2431,9 @@ class DigitizingController(QObject):
             picture_date=self.picture_date(picture),
             tilt_known=bool(measured)
             or bool(getattr(picture, "has_tilt", lambda: False)()),
-            position_accuracy=getattr(picture, "position_accuracy", None),
+            position_accuracy=self.accuracy_of(picture),
+            tilt_accuracy=None if measured else declared_tilt_accuracy(picture),
+            height_accuracy=self.height_accuracy_of(picture, height),
             time=position_fix.shot_time(picture),
             rtk=bool(getattr(picture, "rtk_fix", False)),
         )
@@ -3287,6 +3443,10 @@ class DigitizingController(QObject):
             "LENS": lens,
             "LENS_MODEL": model,
             "PICTURES": json.dumps(pictures, ensure_ascii=False) if pictures else None,
+            "TAGS": kept_tags.merged(
+                "", self._seen_tags.get(campaign_code(context), {})
+            )
+            or None,
             **self.fix.campaign_fields(context),
         }
         # nothing known of the height: leave what the record already says
@@ -4100,6 +4260,7 @@ class DigitizingController(QObject):
 
     def refresh_overlay(self) -> None:
         """Draw the aims and the epipolar guide on both views."""
+        self.show_picture_warnings()
         unpin = getattr(self.panel, "btn_unpin", None)
         if unpin is not None:
             unpin.setEnabled(self.pinned)
@@ -4459,6 +4620,7 @@ class DigitizingController(QObject):
                 self.tr("The suggested view could not be loaded.")
             )
             return
+        self.keep_tags(picture)
         self.second_view.pin(
             picture,
             pixmap,
@@ -4596,6 +4758,9 @@ class DigitizingController(QObject):
         candidate shots before the operator has even looked for one.
         """
         self.band_suggestions.reset(QgsWkbTypes.GeometryType.PointGeometry)
+        if self.enabled and self.session.state is SessionState.AWAIT_REFINE:
+            self._suggest_crossings()
+            return
         pending = self.session.pending
         if pending is None or pending is not self._suggested_for:
             self.suggested, self._suggested_index = [], -1
@@ -4623,6 +4788,14 @@ class DigitizingController(QObject):
 
         key = (self.map_tool.api_client.base_url, pending.picture_id)
         if key == self._candidates_key:
+            found = self.expected_position()
+            if found is not None and LocalFrame(pending.origin).distance(
+                pending.origin, found[0]
+            ) <= (MAX_SUGGESTION_DISTANCE_M):
+                # the shots which look at the place, some out of the area searched
+                seeing = self._seeing_shots(found[0])
+                if seeing:
+                    self._candidates = self._candidates.joined(seeing)
             self._draw_suggestions(pending)
         elif key != self._search_key:
             self._start_search(key, pending.origin)
@@ -4651,6 +4824,64 @@ class DigitizingController(QObject):
             return
         self._candidates_key, self._candidates = key, candidates
         self.refresh_suggestions()
+
+    def _seeing_shots(self, point: QgsPointXY):
+        """The shots which look at a place, None while they are searched for."""
+        key = (self.map_tool.api_client.base_url, f"{point.x():.6f},{point.y():.6f}")
+        if key in self._places:
+            return self._places[key]
+        if key not in self._place_keys:
+            self._place_keys.add(key)
+            self.map_tool.api_client.request_seeing(
+                point, partial(self._on_seeing, key)
+            )
+        return None
+
+    def _on_seeing(self, key, candidates) -> None:
+        self._place_keys.discard(key)
+        if candidates is None:  # the next refresh tries again
+            self.log(
+                message="Search for the shots which see a point failed.",
+                log_level=Qgis.MessageLevel.Info,
+            )
+            return
+        self._places[key] = candidates
+        self.refresh_suggestions()
+
+    def _suggest_crossings(self) -> None:
+        """Offer other shots to aim once more at a point already located."""
+        vertex = self.session.refined_vertex
+        if vertex is None:
+            return
+        if self._suggested_for is not vertex:
+            self.suggested, self._suggested_index = [], -1
+            self._suggested_for = vertex
+            self._seeing = []
+            self.panel.set_suggestions(0)
+            self.viewer.set_second_campaigns([])
+        seeing = self._seeing_shots(vertex.point)
+        if not seeing:
+            return
+        shift = vertex.sightings[0].shift
+        if any(shift):
+            seeing_at = [
+                (picture_id, position_fix.moved(where, shift))
+                for picture_id, where in seeing
+            ]
+        else:
+            seeing_at = seeing
+        found = crossing_shots(
+            vertex.point, vertex.sightings, seeing_at, getattr(seeing, "views", None)
+        )
+        transform = QgsCoordinateTransform(
+            QgsCoordinateReferenceSystem(WGS84),
+            self.iface.mapCanvas().mapSettings().destinationCrs(),
+            QgsProject.instance(),
+        )
+        self.suggested = spread_suggestions(found, MAX_SUGGESTIONS_SHOWN)
+        for suggestion in self.suggested:
+            self.band_suggestions.addPoint(transform.transform(suggestion.origin))
+        self.panel.set_suggestions(len(self.suggested), self._suggested_index)
 
     def _cancel_search(self) -> None:
         reply, self._search_reply, self._search_key = self._search_reply, None, None

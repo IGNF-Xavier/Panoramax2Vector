@@ -26,13 +26,15 @@ from dataclasses import dataclass, field
 
 from qgis.core import QgsPointXY
 
-from panoramax2vector.logic import position_fix
+from panoramax2vector.logic import picture_checks, position_fix
 from panoramax2vector.logic.aimed_pixel import (
     AimedPixel,
+    declared_tilt_accuracy,
     heading_established,
     attitude_source,
     model_of,
 )
+from panoramax2vector.logic.calibration_tags import annotation_role
 from panoramax2vector.logic.lens_choice import chosen_lens
 from panoramax2vector.logic.photogrammetry import (
     MIN_INTERSECTION_ANGLE_DEG,
@@ -168,6 +170,11 @@ def pairs_of(annotation: dict) -> list:
     ]
 
 
+def is_crossing(annotation: dict) -> bool:
+    """Whether a box frames a pedestrian crossing."""
+    return ("osm|highway", "crossing") in pairs_of(annotation)
+
+
 def tags_text(annotation: dict) -> str:
     """The tags of a box, as published, without the ``osm|`` prefix."""
     return "; ".join(
@@ -245,6 +252,7 @@ def detections(
     skipped=(),
     lens_of=None,
     tilt_of=None,
+    replaced: bool = False,
 ) -> list:
     """Aims at the objects boxed in a picture.
 
@@ -258,6 +266,7 @@ def detections(
     :param origin: shooting position to aim from, the published one by default
     :param lens_of: the lens of a flat picture, the one it carries by default
     :param tilt_of: the tilt the operator measured on a picture, None by default
+    :param replaced: landmarks of the campaign replace the fix of the tags
     """
     sensor = picture.sensor or []
     field_of_view = picture.field_of_view
@@ -292,6 +301,8 @@ def detections(
 
     found = []
     for annotation in annotations or []:
+        if annotation_role(annotation):  # it frames a measure, not an object
+            continue
         tag, code, confidence, drawn = read_box(annotation, skipped)
         if not tag:
             continue
@@ -327,7 +338,8 @@ def detections(
             elevation=elevation,
             picture_date=str(picture.date or "")[:10],
             tilt_known=picture.has_tilt() or given is not None,
-            position_accuracy=picture.position_accuracy,
+            position_accuracy=picture_checks.position_accuracy(picture, replaced),
+            tilt_accuracy=None if given else declared_tilt_accuracy(picture),
             shift=shift,
             tag_shift=position_fix.tag_shift(picture),
             time=time,

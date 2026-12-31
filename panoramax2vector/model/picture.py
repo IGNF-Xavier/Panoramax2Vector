@@ -3,10 +3,9 @@ from __future__ import annotations
 from qgis.core import Qgis, QgsApplication, QgsPointXY
 from qgis.PyQt.QtCore import QDateTime, QLocale, Qt
 
-from panoramax2vector.logic import calibration_tags
+from panoramax2vector.logic import calibration_tags, picture_checks
 from panoramax2vector.logic.lens import TAG, WARP_TAG
 from panoramax2vector.toolbelt.log_handler import PlgLogger
-
 
 #: EXIF/XMP keys giving the height of the camera above the ground, in meters
 CAMERA_HEIGHT_TAGS = ("Xmp.Camera.AboveGroundAltitude",)
@@ -87,6 +86,13 @@ class Picture:
 
         # get properties
         properties = picture_object.get("properties", {})
+        # the serial number of the camera is nobody's business: never kept
+        exif = properties.get("exif")
+        if exif:
+            exif = {k: v for k, v in exif.items() if "SerialNumber" not in k}
+            properties = {**properties, "exif": exif}
+        #: what the instance said of it, to read its tags again
+        self.properties = properties
         self.heading = properties.get("view:azimuth")
         self.url = properties.get("geovisio:image")
         self.author = properties.get("geovisio:producer")
@@ -105,11 +111,6 @@ class Picture:
 
         #: (width, height) of the camera sensor, which lens models depend on
         self.sensor = interior_orientation.get("sensor_array_dimensions")
-        #: lens model sent with the picture, JSON text, may be empty
-        self.lens_tag = _tag_value(properties, TAG)
-        # a stretched picture (SuperView, HyperView): no lens model can correct it
-        self.warp_tag = _tag_value(properties, WARP_TAG)
-        self.stretched = bool(self.warp_tag)
         # what helps the operator recognise the lens and the mode of the camera
         exif = properties.get("exif") or {}
         self.manufacturer = interior_orientation.get("camera_manufacturer") or ""
@@ -122,16 +123,13 @@ class Picture:
 
         # accuracy of the shooting position: centimeters with a fixed RTK
         exif = properties.get("exif") or {}
-        self.position_accuracy = _position_accuracy(properties)
+        #: the one of the instance, without what ``position:accuracy`` says
+        self.published_accuracy = _position_accuracy(properties)
         self.rtk_fix = "RTK_FIX" in str(
             exif.get("Exif.GPSInfo.GPSProcessingMethod") or ""
         )
 
-        # tilt, camera height and position fix the picture carries
-        self.calibration = calibration_tags.read(properties)
-        attitude = self.calibration.attitude
-        self.pitch = None if attitude is None else attitude.pitch
-        self.roll = None if attitude is None else attitude.roll
+        self.read_tags()
 
         # attribute not always present:
         self.rank_in_sequence = properties.get("geovisio:rank_in_collection")
@@ -142,6 +140,25 @@ class Picture:
             raise ValueError("Invalid geometry in picture object")
         coordinates = geometry["coordinates"]
         self.geom = QgsPointXY(*coordinates)
+
+    def read_tags(self) -> None:
+        """What the tags of the picture say: lens, calibrations, accuracy."""
+        #: lens model sent with the picture, JSON text, may be empty
+        self.lens_tag = _tag_value(self.properties, TAG)
+        # a stretched picture (SuperView, HyperView): no lens model can correct it
+        self.warp_tag = _tag_value(self.properties, WARP_TAG)
+        self.stretched = bool(self.warp_tag)
+        # tilt, camera height and position fix the picture carries
+        self.calibration = calibration_tags.read(self.properties)
+        attitude = self.calibration.attitude
+        self.pitch = None if attitude is None else attitude.pitch
+        self.roll = None if attitude is None else attitude.roll
+        #: ``position:accuracy``, else what the instance publishes
+        self.position_accuracy = picture_checks.position_accuracy(self)
+        #: (meters moved, pixels of rotation) when probably blurred, else None
+        self.blur = picture_checks.blur(
+            self.properties.get("exif") or {}, self.calibration.motion
+        )
 
     def get_id(self):
         return self.id

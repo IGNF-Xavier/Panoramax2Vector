@@ -22,6 +22,7 @@ class TestSuggestionTrigger(unittest.TestCase):
         canvas = QgsMapCanvas()
         client = SimpleNamespace(
             base_url="https://example.invalid",
+            request_seeing=lambda *args: None,
             request_candidates=lambda *args: requests.append(args),
         )
         map_tool = SimpleNamespace(

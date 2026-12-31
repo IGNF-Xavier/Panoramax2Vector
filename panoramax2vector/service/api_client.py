@@ -1,6 +1,7 @@
 import json
 import math
 from functools import partial
+from urllib.parse import quote
 
 from qgis.core import (
     Qgis,
@@ -30,6 +31,10 @@ def _in_sequence(pictures) -> list:
     return found
 
 
+#: how far from a place the shots which see it are looked for, in meters
+SEEING_DISTANCE_M = "3-30"
+
+
 class Candidates(list):
     """(picture_id, position) pairs, with the campaign of each picture."""
 
@@ -39,6 +44,16 @@ class Candidates(list):
         self.campaigns = {}
         #: picture_id -> (heading, horizontal field of view), in degrees
         self.views = {}
+
+    def joined(self, others) -> "Candidates":
+        """These, and those of ``others`` which are not among them."""
+        known = {picture_id for picture_id, _origin in self}
+        added = [pair for pair in others if pair[0] not in known]
+        together = Candidates([*self, *added])
+        for part in (others, self):
+            together.campaigns.update(getattr(part, "campaigns", {}))
+            together.views.update(getattr(part, "views", {}))
+        return together
 
 
 def _campaign(feature: dict) -> tuple:
@@ -327,6 +342,32 @@ class ApiClient:
         """
         url = f"{self.base_url}/api/search?bbox={bbox}&limit={limit}"
         return self._send(url, partial(self._on_candidates, callback=callback))
+
+    def request_seeing(self, point, callback):
+        """List the shots which look at a place, without blocking the interface.
+
+        The instance leaves aside flat pictures turned elsewhere.
+
+        :param callback: called as for :meth:`request_candidates`
+        """
+        url = (
+            f"{self.base_url}/api/search?place_position={point.x():.7f},"
+            f"{point.y():.7f}&place_distance={SEEING_DISTANCE_M}&limit=200"
+        )
+        return self._send(url, partial(self._on_candidates, callback=callback))
+
+    def request_crossings(self, sequence_id: str, callback):
+        """The pictures of a sequence where a pedestrian crossing is annotated.
+
+        :param callback: called with a list of :class:`Picture`, or with
+            ``None`` when the request failed
+        """
+        wanted = quote("\"semantics.osm|highway\"='crossing'")
+        url = (
+            f"{self.base_url}/api/search?collections={sequence_id}"
+            f"&filter={wanted}&limit=200"
+        )
+        return self._send(url, partial(self._on_nearby, callback=callback))
 
     def request_newest(self, bbox: str, callback):
         """The picture to open in an area, without blocking the interface.

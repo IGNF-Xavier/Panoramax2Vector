@@ -81,6 +81,7 @@ class TestJourney(unittest.TestCase):
             request_neighbour=lambda *args: None,
             api_client=SimpleNamespace(
                 base_url="https://example.invalid",
+                request_seeing=lambda *args: None,
                 request_candidates=lambda *args: None,
             ),
         )

@@ -64,6 +64,8 @@ COLUMNS = (
     ("objectif", STRING),
     #: the model chosen by the operator, whole: see lens_choice.recorded_lens
     ("objectif_modele", STRING),
+    #: tags read on the pictures, as JSON: see logic/kept_tags
+    ("tags_photos", STRING),
     ("mise_a_jour", STRING),
 )
 
