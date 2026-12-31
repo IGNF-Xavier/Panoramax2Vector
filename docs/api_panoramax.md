@@ -85,11 +85,15 @@ Elles sont classées par priorité. SC désigne StreetCam2Panoramax, P2V Panoram
 | 8 | **Identifiants choisis à l'envoi** (SC et P2V) | `picture_id`, puis `picture` dans `position:landmark` et `position:skipped` | un repère désigne sa photo sans dépendre du nom ni de l'heure |
 | 9 | **Repères visibles sur la photo** (SC et P2V) | annotation au pixel pointé, à l'envoi | le repère se contrôle dans la visionneuse et se retrouve par recherche |
 
+Au 31 décembre 2026, les propositions 2 et 3 sont dans Panoramax2Vector. Les propositions 5 à 9 sont au contrat
+d'échange, écrites par StreetCam2Panoramax et lues par Panoramax2Vector, qui signale aussi les photos probablement
+floues (4). Cet état est celui du développement : la version diffusée des extensions peut être en retard.
+
 Deux chantiers sont décidés en plus.
 
 | Chantier | Contenu |
 |---|---|
-| Publier les corrections de Panoramax2Vector | sur ses propres photos, à la demande : tags de calibration, tangage et roulis, selon les règles du contrat d'échange |
+| Publier les corrections de Panoramax2Vector (développé) | sur ses propres photos, à la demande : tags de calibration, tangage et roulis, selon les règles du contrat d'échange |
 | Mouvement de la caméra | gyroscope (`GYRO`) pour le flou : tag `camera:motion`, au contrat. Le cap tiré de `CORI` reste à confirmer sur des points connus |
 
 ## 4. Modèle de tags
