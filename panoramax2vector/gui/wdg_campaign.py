@@ -74,6 +74,7 @@ class CampaignPage(QWidget):
 
     captureRequested = pyqtSignal()
     keepRequested = pyqtSignal()
+    followRequested = pyqtSignal()  # forget the tags kept with the campaign
     fixRequested = pyqtSignal()
     fixStartRequested = pyqtSignal()
     partChanged = pyqtSignal(str)  # see PARTS
@@ -188,12 +189,36 @@ class CampaignPage(QWidget):
         self.btn_keep.setVisible(False)
         self.btn_keep.clicked.connect(lambda _=False: self.keepRequested.emit())
         layout.addWidget(self.btn_keep)
+        self.lbl_follow = _muted()
+        layout.addWidget(self.lbl_follow)
+        self.btn_follow = _button(
+            self.tr("Follow the instance"), ui.secondary, "refresh"
+        )
+        self.btn_follow.setToolTip(
+            self.tr(
+                "Forgets the tags kept with this campaign: only those the pictures "
+                "carry on the instance are used."
+            )
+        )
+        self.btn_follow.clicked.connect(lambda _=False: self.followRequested.emit())
+        layout.addWidget(self.btn_follow)
+        self.show_followed(0, [])
         layout.addWidget(_heading(self.tr("Publish the tags on Panoramax")))
         self.publication = PublicationBox()
         layout.addWidget(self.publication)
         layout.addStretch(1)
         ui.frame_sections(layout)
         return page
+
+    def show_followed(self, count: int, keys: list) -> None:
+        """Say when kept values stand in for tags, and offer to forget them."""
+        self.lbl_follow.setText(
+            self.tr(
+                "Kept values used instead of missing tags, {0} picture(s): {1}"
+            ).format(count, ", ".join(keys))
+        )
+        self.lbl_follow.setVisible(count > 0)
+        self.btn_follow.setVisible(count > 0)
 
     def _complete(self, key: str) -> None:
         if key == "position":

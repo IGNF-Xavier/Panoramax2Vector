@@ -15,7 +15,7 @@ Unreleased
 ### Removed
 
 -->
-## Non publié
+## 1.9.0-exp - 2026-12-31
 
 ### Added
 - **Publier les tags** : dans l'onglet « Ce que l'on sait » de la campagne, la hauteur de caméra, l'objectif, le tangage et le roulis donnés ici et le recalage peuvent être publiés sur ses propres photos. Les tags qui changeraient sont montrés avant envoi ; les photos sont relues ensuite, et celles qui n'ont pas changé sont nommées et leurs tags peuvent être réessayés seuls. Aucune photo n'est envoyée : ni les fichiers, ni les positions ne sont modifiés.
@@ -24,7 +24,7 @@ Unreleased
 - **Fiabilité des photos** : un avertissement sous les photos signale une photo probablement floue (temps de pose et vitesse, rotation de la caméra) ou des réglages vidéo qui ne correspondent pas au modèle d'objectif.
 - **Plus de croisements** : les photos qui regardent le point visé sont cherchées sur l'instance, y compris pour viser une fois de plus un point déjà placé.
 - **Passages piétons annotés** : pendant l'étalonnage de la hauteur, un bouton mène aux photos de la séquence où l'instance en a encadré un.
-- **Tags gardés avec la campagne** : ce qui a été lu sur les photos est conservé dans le GeoPackage, et sert si un tag est supprimé sur l'instance.
+- **Tags gardés avec la campagne** : ce qui a été lu sur les photos est conservé dans le GeoPackage, et sert si un tag est supprimé sur l'instance. C'est dit sous la photo, avec le nombre de photos concernées, et « Suivre l'instance » les oublie. Une photo qui porte un modèle d'objectif (`camera:distortion` ou `camera:warp`) n'en reprend aucun autre.
 - **Contrat élargi** : traitements communs (point du sol visé, croisement, hauteur) et écrans communs (objectif, hauteur, recalage), avec leurs cas de référence. Champ facultatif `pixel` du tag `position:landmark`.
 
 ### Changed

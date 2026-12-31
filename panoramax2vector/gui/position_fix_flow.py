@@ -746,6 +746,7 @@ class PositionFixFlow:
                 self._routes[sequence] = route.walk(
                     [shot_of(picture) for picture in pictures]
                 )
+                self.controller.show_picture_warnings()
             if self.active:
                 self._render()
                 self.controller.refresh_overlay()

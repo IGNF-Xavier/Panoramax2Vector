@@ -274,6 +274,8 @@ class DigitizingController(QObject):
         self._place_keys: set = set()
         #: {campaign: {picture: tags read on it}}, kept with the campaign
         self._seen_tags: dict = {}
+        #: {campaign: {picture: Picture}} given tags the instance no longer has
+        self._kept_pictures: dict = {}
         self.suggested: list = []
         self._suggested_index = -1
         self._suggested_for = None
@@ -751,6 +753,15 @@ class DigitizingController(QObject):
         texts = []
         if self.current_picture is not None:
             texts.append(self.picture_warnings(self.current_picture))
+        count, keys = self.kept_in_use()
+        if count:
+            texts.append(
+                self.tr(
+                    "Tags the instance no longer has are taken from those kept with "
+                    "the campaign, on {0} picture(s): {1}. “Follow the instance”, in "
+                    "the Campaign tab, forgets them."
+                ).format(count, ", ".join(keys))
+            )
         other = self.second_view.picture
         if other is not None and not self.second_view.isHidden():
             text = self.picture_warnings(other)
@@ -767,11 +778,64 @@ class DigitizingController(QObject):
         code = campaign_code(context)
         if not code:
             return
-        read = kept_tags.pairs(picture.properties)
+        given = kept_tags.taken_back(picture)
+        read = [one for one in kept_tags.pairs(picture.properties) if one not in given]
         if read:
             self._seen_tags.setdefault(code, {})[picture.get_id()] = read
         stored = self.campaign_record(context).get("tags_photos")
         kept_tags.restore(picture, kept_tags.loads(stored))
+        if kept_tags.taken_back(picture):
+            self._kept_pictures.setdefault(code, {})[picture.get_id()] = picture
+        else:
+            self._kept_pictures.get(code, {}).pop(picture.get_id(), None)
+
+    def kept_in_use(self) -> tuple:
+        """(number of pictures, keys) of the campaign on screen for which values
+        kept with it stand in for tags the instance no longer has."""
+        if self.current_picture is None:
+            return 0, []
+        code = campaign_code(context_from_picture(self.current_picture))
+        pictures = self._kept_pictures.get(code, {}).values()
+        keys = {key for one in pictures for key, _value in kept_tags.taken_back(one)}
+        return len(pictures), sorted(keys)
+
+    def forget_kept(self, identifier: str) -> None:
+        """A picture was read again: nothing kept stands in for it any more."""
+        for pictures in self._kept_pictures.values():
+            pictures.pop(identifier, None)
+
+    def follow_instance(self) -> None:
+        """Forget the tags kept with the campaign on screen: from now on its
+        pictures say what the instance says."""
+        if self.current_picture is None:
+            return
+        context = context_from_picture(self.current_picture)
+        code = campaign_code(context)
+        if not code:
+            return
+        loaded = [self.current_picture, self.second_view.picture]
+        loaded += [p for pictures in self.fix._pictures.values() for p in pictures]
+        loaded += list(self._kept_pictures.pop(code, {}).values())
+        for picture in loaded:
+            if picture and campaign_code(context_from_picture(picture)) == code:
+                kept_tags.follow_instance(picture)
+        stored = kept_tags.loads(self.campaign_record(context).get("tags_photos"))
+        removed = {
+            picture: [key for key, _value in pairs] for picture, pairs in stored.items()
+        }
+        self.write_campaign(
+            self.panel.target_layer(),
+            context,
+            {"removed_tags": removed},
+            linked_only=False,
+        )
+        self._tag_heights.pop(code, None)
+        self.apply_tilt()
+        self.show_lens()
+        self.show_position_accuracy()
+        self.refresh_camera_height()
+        self.refresh_overlay()
+        self.show_picture_warnings()
 
     def tag_height(self, picture, campaign: str):
         """Camera height the tags give for a picture, else for its campaign."""
@@ -3469,11 +3533,23 @@ class DigitizingController(QObject):
             row["HEIGHT_ORIGIN"] = row["MEASURES"] = row["SPREAD"] = None
         return {key: value for key, value in row.items() if value is not None}
 
-    def write_campaign(self, layer, context: CalibrationContext, aimed: dict) -> None:
-        """Keep the campaign beside the objects which refer to it."""
+    def write_campaign(
+        self,
+        layer,
+        context: CalibrationContext,
+        aimed: dict,
+        linked_only: bool = True,
+    ) -> None:
+        """Keep the campaign beside the objects which refer to it.
+
+        :param linked_only: nothing is written for a layer without the field
+            which would refer to the campaign
+        """
         path = geopackage_of(layer)
         code = campaign_code(context)
-        if not path or not code or layer.fields().lookupField("campagne") < 0:
+        if not path or not code:
+            return
+        if linked_only and layer.fields().lookupField("campagne") < 0:
             return
         parameters = {"DATABASE": str(path), **self.campaign_row(context, aimed)}
         try:

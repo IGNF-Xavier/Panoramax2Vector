@@ -235,7 +235,7 @@ Lancer les tests avec le Python de QGIS :
 Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
 ```powershell
-qgis-plugin-ci package 1.8.0-exp
+qgis-plugin-ci package 1.9.0-exp
 ```
 
 ## Ressources utilisées

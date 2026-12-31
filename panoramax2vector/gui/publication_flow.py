@@ -406,7 +406,9 @@ class PublicationFlow(QObject):
             fresh = self.fresh.get(picture.get_id()) if picture else None
             if fresh is not None and fresh is not picture:
                 picture.properties = fresh.properties
+                picture.kept_tags = []
                 picture.read_tags()
+                self.c.forget_kept(picture.get_id())
         seen = self.c._seen_tags.setdefault(self.code, {})
         for identifier, picture in self.fresh.items():
             said = kept_tags.pairs(picture.properties)

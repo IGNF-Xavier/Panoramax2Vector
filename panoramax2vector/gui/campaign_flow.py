@@ -72,6 +72,7 @@ class CampaignFlow(QObject):
         page = self.page
         page.captureRequested.connect(lambda: controller.panel.go_to("capture"))
         page.keepRequested.connect(self.keep)
+        page.followRequested.connect(self.follow_instance)
         page.fixRequested.connect(controller.panel.fixRequested)
         page.fixStartRequested.connect(controller.panel.fixRequested)
         page.partChanged.connect(self._on_part)
@@ -508,6 +509,7 @@ class CampaignFlow(QObject):
         self.c.panel.show_missing(missing)
         self.page.lbl_published.setVisible(bool(missing))
         self._show_kept()
+        self.page.show_followed(*self.c.kept_in_use())
         self._show_tilt(picture)
         flat = self.c._flat(picture)
         self.page.stretch_row.setVisible(flat)
@@ -662,6 +664,11 @@ class CampaignFlow(QObject):
         if picture is None:
             return
         self.c.keep_with(self.c.panel.target_layer(), context_from_picture(picture))
+        self.refresh()
+
+    def follow_instance(self) -> None:
+        """Forget what was kept of the tags of the campaign."""
+        self.c.follow_instance()
         self.refresh()
 
     def _show_tilt(self, picture) -> None:

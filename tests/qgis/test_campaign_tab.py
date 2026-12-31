@@ -17,9 +17,13 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 from qgis.PyQt.QtWidgets import QAbstractButton
 
-from panoramax2vector.logic import lens, measured_tilt
+from panoramax2vector.logic import kept_tags, lens, measured_tilt
 from panoramax2vector.logic.aimed_pixel import AimedPixel
-from panoramax2vector.logic.campaigns import read_campaign, read_shots
+from panoramax2vector.logic.campaigns import (
+    read_campaign,
+    read_shots,
+    write_campaign,
+)
 from panoramax2vector.logic.detected import detections
 from panoramax2vector.logic.lens_choice import chosen_lens, lens_setting
 from panoramax2vector.logic.lens_entry import (
@@ -461,6 +465,44 @@ class TestCampaignLink(test_campaign_tables.TestPanel):
         self.assertGreaterEqual(mine.fields().lookupField("campagne"), 0)
         self.assertEqual(read_campaign(path, self.code)["campagne"], self.code)
         self.assertEqual(len(mine.vectorJoins()), 1)
+
+
+@only_own
+class TestFollowInstance(test_campaign_tables.TestPanel):
+    """A tag deleted on the instance: said, and forgotten on request."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        lost = kept_tags.pairs(self.one.properties)
+        write_campaign(
+            self.path, {"campagne": self.code, "tags_photos": json.dumps({"one": lost})}
+        )
+        self.panel.cbo_layer.setLayer(self.layer)
+        self.panel.go_to("campaign")
+        self.bare = picture("one", 48.0)
+        self.controller.map_tool.current_picture = self.bare
+        self.controller.on_picture_displayed(self.bare)
+        self.page = self.panel.campaign
+
+    def test_kept_values_are_said_under_the_picture(self) -> None:
+        self.assertIsNotNone(self.bare.calibration.height)
+        count, keys = self.controller.kept_in_use()
+        self.assertEqual(count, 1)
+        self.assertIn("camera:height", keys)
+        self.assertIn("camera:height", self.panel.lbl_picture.text())
+        self.assertFalse(self.page.btn_follow.isHidden())
+
+    def test_following_the_instance_forgets_them(self) -> None:
+        self.page.btn_follow.click()
+        self.assertIsNone(self.bare.calibration.height)
+        self.assertEqual(self.controller.kept_in_use(), (0, []))
+        self.assertTrue(self.page.btn_follow.isHidden())
+        self.assertNotIn("camera:height", self.panel.lbl_picture.text())
+        stored = read_campaign(self.path, self.code).get("tags_photos")
+        self.assertEqual(kept_tags.loads(stored), {})
+        again = picture("one", 48.0)
+        self.controller.keep_tags(again)
+        self.assertIsNone(again.calibration.height)
 
 
 @only_own

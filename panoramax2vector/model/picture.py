@@ -93,6 +93,8 @@ class Picture:
             properties = {**properties, "exif": exif}
         #: what the instance said of it, to read its tags again
         self.properties = properties
+        #: tags its campaign gave it back: see logic/kept_tags
+        self.kept_tags: list = []
         self.heading = properties.get("view:azimuth")
         self.url = properties.get("geovisio:image")
         self.author = properties.get("geovisio:producer")

@@ -287,6 +287,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   <context>
     <name>DigitizingController</name>
     <message>
+        <source>Tags the instance no longer has are taken from those kept with the campaign, on {0} picture(s): {1}. “Follow the instance”, in the Campaign tab, forgets them.</source>
+        <translation>Des tags absents de l’instance sont repris de ceux gardés avec la campagne, sur {0} photo(s) : {1}. « Suivre l’instance », dans l’onglet Campagne, les oublie.</translation>
+    </message>
+    <message>
         <source>Looking for annotated crossings...</source>
         <translation>Recherche des passages piétons annotés...</translation>
     </message>
@@ -4513,6 +4517,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
   </context>
   <context>
     <name>CampaignPage</name>
+    <message>
+        <source>Follow the instance</source>
+        <translation>Suivre l’instance</translation>
+    </message>
+    <message>
+        <source>Forgets the tags kept with this campaign: only those the pictures carry on the instance are used.</source>
+        <translation>Oublie les tags gardés avec cette campagne : seuls ceux que les photos portent sur l’instance sont utilisés.</translation>
+    </message>
+    <message>
+        <source>Kept values used instead of missing tags, {0} picture(s): {1}</source>
+        <translation>Valeurs gardées à la place de tags absents, {0} photo(s) : {1}</translation>
+    </message>
     <message>
         <source>Publish the tags on Panoramax</source>
         <translation>Publier les tags sur Panoramax</translation>
