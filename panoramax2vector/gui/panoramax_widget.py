@@ -2,6 +2,7 @@ import math
 
 from qgis.PyQt.QtCore import (
     QEvent,
+    QPoint,
     QPointF,
     QRect,
     QRectF,
@@ -67,6 +68,10 @@ MARKER_COLORS = {
 #: The frame around an object looked at: its colour, the room left around the
 #: object and its smallest side, in pixels.
 FRAME_COLOUR = QColor(255, 214, 0)
+#: a recorded landmark and the aim in progress, as StreetCam2Panoramax draws them
+SIGHT_COLOUR = "#d500f9"
+AIM_CROSS_COLOUR = "#ffd400"
+LOUPE_FACTOR = 3.0
 FRAME_MARGIN_PX = 6.0
 FRAME_MIN_PX = 34.0
 
@@ -129,6 +134,13 @@ class PanoramaxWidget(QWidget):
         self._frames = []
         #: what to say while there is no picture
         self.placeholder = ""
+        #: recorded landmarks of this picture, (x, y, name), and the aim in
+        #: progress, (x, y): fractions of the picture from its top left corner
+        self.sights: list = []
+        self.sight = None
+        #: whether a magnifier follows the mouse, to aim finely
+        self.loupe = False
+        self._hover = None
 
     def setPixmap(self, pixmap, field_of_view: int):
         if pixmap is None:
@@ -202,8 +214,31 @@ class PanoramaxWidget(QWidget):
         self.sourceRect.setSize(
             QSize(round(self.width() / zoom), round(self.height() / zoom))
         )
-        self.sourceRect.moveCenter(self.center.toPoint())
+        self._place_view()
         self.update()
+
+    def _inside(self, x: float) -> float:
+        """The centre nearest to x which keeps a flat picture filling the view."""
+        width, half = self.source.width(), self.sourceRect.width() / 2
+        # the picture is the middle third of the tripled pixmap
+        low, high = width + half, 2 * width - half
+        return width * 1.5 if low > high else min(max(x, low), high)
+
+    def _place_view(self) -> None:
+        """Put the part on screen around the centre, within a flat picture."""
+        if self.is_360:
+            self.sourceRect.moveCenter(self.center.toPoint())
+            return
+        width, height = self.source.width(), self.source.height()
+        shown, tall = self.sourceRect.width(), self.sourceRect.height()
+        left = round(self._inside(self.center.x()) - shown / 2)
+        top = round(self.center.y() - tall / 2)
+        self.sourceRect.moveTopLeft(
+            QPoint(
+                min(max(left, width), 2 * width - shown),
+                min(max(top, 0), max(0, height - tall)),
+            )
+        )
 
     def zoom_by(self, factor: float, anchor: QPointF | None = None) -> None:
         """Zoom in (factor > 1) or out, keeping the anchored point in place."""
@@ -256,6 +291,26 @@ class PanoramaxWidget(QWidget):
         self.center = None
         self.clear_overlay()
 
+    def center_on_point(self, x: float, y: float) -> None:
+        """Turn the view to a point given as parts of the picture."""
+        if self.source is None or self.center is None:
+            return
+        pano_x = (1 + x) * self.source.width()
+        pano_y = y * self.source.height()
+        self.moveCenter(pano_x - self.center.x(), pano_y - self.center.y())
+
+    def places_of(self, x: float, y: float) -> list:
+        """Where a point of the picture shows in the view, once per copy."""
+        if self.source is None:
+            return []
+        width, height = self.source.width(), self.source.height()
+        found = []
+        for turn in (0, 1, 2) if self.is_360 else (1,):
+            place = self.pano_to_widget((turn + x) * width, y * height)
+            if place is not None and -20 <= place.x() <= self.width() + 20:
+                found.append(place)
+        return found
+
     def centre_azimuth(self) -> float | None:
         """Azimuth at the centre of the view, as ``center_on_heading`` takes it."""
         if self.source is None or self.center is None:
@@ -263,7 +318,7 @@ class PanoramaxWidget(QWidget):
         width = self.source.width()
         if self.lens is not None and not self.is_360:
             azimuth, _ = pixel_to_angles(
-                self.center.x(),
+                self._inside(self.center.x()),
                 self.center.y(),
                 width,
                 self.source.height(),
@@ -272,7 +327,8 @@ class PanoramaxWidget(QWidget):
                 self.lens,
             )
             return azimuth
-        angle = (self.center.x() - width * 1.5) / width * self.field_of_view
+        x = self.center.x() if self.is_360 else self._inside(self.center.x())
+        angle = (x - width * 1.5) / width * self.field_of_view
         return (self.initial_heading + angle) % 360.0
 
     def center_on_direction(self, azimuth: float, elevation: float | None) -> None:
@@ -302,6 +358,8 @@ class PanoramaxWidget(QWidget):
         """
         if self.source is None:
             return
+        if not self.is_360:  # from what is shown, so that a drag answers at once
+            self.center.setX(self._inside(self.center.x()))
         self.center += QPointF(dx, dy)
 
         min_y = self.sourceRect.height() * 0.5
@@ -319,15 +377,9 @@ class PanoramaxWidget(QWidget):
                 self.center.setX(max_x)
             elif self.center.x() > max_x:
                 self.center.setX(min_x)
-        else:
-            # Limit horizontal scrolling when not 360 picture
-            min_x = w
-            max_x = w * 2
-            if self.center.x() < min_x:
-                self.center.setX(min_x)
-            elif self.center.x() > max_x:
-                self.center.setX(max_x)
-        self.sourceRect.moveCenter(self.center.toPoint())
+        else:  # a flat picture stops where its edge reaches the view's
+            self.center.setX(self._inside(self.center.x()))
+        self._place_view()
         self.update()
         # compute angle between initial center (w*1.5) and actual center (center.x)
         if self.is_360:
@@ -406,6 +458,21 @@ class PanoramaxWidget(QWidget):
         self._epipolar_samples = list(samples or [])
         self.update()
 
+    def set_sights(self, sights, current=None) -> None:
+        """The landmarks seen in this picture and the one being aimed.
+
+        :param sights: (x, y, name) of each, as parts of the picture
+        :param current: (x, y) of the aim in progress
+        """
+        self.sights, self.sight = list(sights or []), current
+        self.update()
+
+    def set_loupe(self, shown: bool) -> None:
+        self.loupe = bool(shown)
+        if not shown:
+            self._hover = None
+        self.update()
+
     def set_frames(self, frames) -> None:
         """Frame objects in the picture.
 
@@ -475,6 +542,8 @@ class PanoramaxWidget(QWidget):
         self._segments = []
         self._epipolar_samples = []
         self._plumb_lines = []
+        self.sights, self.sight = [], None
+        self.loupe, self._hover = False, None
         self.update()
 
     def widget_to_pano(self, pos):
@@ -582,6 +651,9 @@ class PanoramaxWidget(QWidget):
             self._is_panning = False
 
     def mouseMoveEvent(self, event):
+        if self.loupe:
+            self._hover = QPointF(event.pos())
+            self.update()
         if not event.buttons() and self._frames:
             if self.frame_at(event.pos()) >= 0:
                 self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -669,6 +741,10 @@ class PanoramaxWidget(QWidget):
             self._paint_segments(qp)
         if self._aim_markers:
             self._paint_markers(qp)
+        if self.sights or self.sight:
+            self._paint_sights(qp)
+        if self.loupe and self._hover is not None:
+            self._paint_loupe(qp)
         if self.title:
             self._paint_title(qp)
 
@@ -732,6 +808,63 @@ class PanoramaxWidget(QWidget):
             qp.setPen(QColor(0, 0, 0))
             qp.drawText(tag, Qt.AlignmentFlag.AlignCenter, label)
         qp.restore()
+
+    def _paint_sights(self, qp: QPainter) -> None:
+        """Violet sights with their names, and the yellow cross "A"."""
+        qp.save()
+        qp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        for x, y, name in self.sights:
+            for place in self.places_of(x, y):
+                for colour, width in (("#ffffff", 5), (SIGHT_COLOUR, 3)):
+                    qp.setPen(QPen(QColor(colour), width))
+                    qp.setBrush(Qt.BrushStyle.NoBrush)
+                    qp.drawEllipse(place, 12, 12)
+                    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        qp.drawLine(
+                            place + QPointF(5 * dx, 5 * dy),
+                            place + QPointF(20 * dx, 20 * dy),
+                        )
+                box = QRectF(place.x() + 16, place.y() - 34, 36, 20)
+                qp.fillRect(box, QColor(SIGHT_COLOUR))
+                qp.setPen(QColor("#ffffff"))
+                qp.drawText(box, Qt.AlignmentFlag.AlignCenter, name)
+        if self.sight:
+            qp.setPen(QPen(QColor(AIM_CROSS_COLOUR), 2))
+            qp.setBrush(Qt.BrushStyle.NoBrush)
+            for place in self.places_of(*self.sight):
+                qp.drawEllipse(place, 9, 9)
+                qp.drawLine(place - QPointF(15, 0), place + QPointF(15, 0))
+                qp.drawLine(place - QPointF(0, 15), place + QPointF(0, 15))
+                qp.drawText(place + QPointF(12, -12), "A")
+        qp.restore()
+
+    def _paint_loupe(self, qp: QPainter) -> None:
+        """The surroundings of the mouse, magnified, in the other corner."""
+        at = self.widget_to_pano(self._hover)
+        if at is None or self.pano is None:
+            return
+        size = max(120, self.height() // 3)
+        # three times what the view shows, whatever its zoom
+        shown = self.sourceRect.width() / max(1, self.width())
+        side = max(8, round(size * shown / LOUPE_FACTOR))
+        left = 6 if self._hover.x() > self.width() / 2 else self.width() - size - 6
+        place = QRect(int(left), 6, size, size)
+        qp.drawPixmap(
+            place,
+            self.pano,
+            QRect(int(at.x() - side / 2), int(at.y() - side / 2), side, side),
+        )
+        qp.setPen(QPen(QColor(AIM_CROSS_COLOUR), 1))
+        qp.drawRect(place)
+        centre = QPointF(place.center())
+        qp.drawLine(centre - QPointF(12, 0), centre + QPointF(12, 0))
+        qp.drawLine(centre - QPointF(0, 12), centre + QPointF(0, 12))
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt name
+        if self._hover is not None:
+            self._hover = None
+            self.update()
+        super().leaveEvent(event)
 
     def _paint_title(self, qp: QPainter) -> None:
         """Label of the picture, bottom left, out of the way of the guide."""
@@ -990,5 +1123,5 @@ class PanoramaxWidget(QWidget):
             center_x = width * (1.5 + offset / self.field_of_view)
             center_x = min(max(center_x, width), 2 * width)
         self.center.setX(int(center_x))
-        self.sourceRect.moveCenter(self.center.toPoint())
+        self._place_view()
         self.update()

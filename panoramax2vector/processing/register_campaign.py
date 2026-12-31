@@ -52,6 +52,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
         ("LENS_MODEL", "objectif_modele"),
         ("LANDMARKS", "recalage_reperes"),
         ("SHIFT_REFERENCE", "recalage_reference"),
+        ("PASSES", "recalage_passes"),
     )
     NUMBERS = (
         ("HEIGHT", "hauteur_camera_m"),
@@ -116,6 +117,7 @@ class RegisterCampaignAlgorithm(QgsProcessingAlgorithm):
             "SHIFT_COUNT": self.tr("Landmarks used"),
             "SHIFT_REFERENCE": self.tr("Data the landmarks were pointed on"),
             "LANDMARKS": self.tr("Landmarks of the position fix"),
+            "PASSES": self.tr("Milestones accepted without a landmark"),
         }
         for key, _column in self.TEXTS:
             self.addParameter(

@@ -78,8 +78,11 @@ class HelpBox(QFrame):
                 self.tr("Aim at an object and say what it is."),
             ),
             "models": (
-                self.tr("A model says which layers to create, fields and lists."),
-                self.tr("Survey with a bundled one, or duplicate it to adapt it."),
+                self.tr("Tick one or several models."),
+                self.tr(
+                    "A model says which layers to create: adapt a bundled one to "
+                    "change them."
+                ),
             ),
             "editor": (
                 self.tr("Name the layers, then their fields and lists."),
@@ -105,16 +108,12 @@ class HelpBox(QFrame):
                 self.tr("Give the camera height, or calibrate it on a crossing."),
             ),
             "fix": (
+                self.tr("Choose a milestone."),
                 self.tr(
-                    "Aim at a mark of the ground in the picture, then click the same "
-                    "one on the map."
+                    "Click something on the ground in the picture, then the same on "
+                    "the map."
                 ),
-                self.tr(
-                    "Go from milestone to milestone: one landmark every 175 m or so."
-                ),
-                self.tr(
-                    "Preview, then move the objects already captured: you can undo it."
-                ),
+                self.tr("Nothing to be found there: 'Skip this milestone'."),
             ),
         }[key]
 

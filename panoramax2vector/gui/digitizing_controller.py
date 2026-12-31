@@ -389,8 +389,7 @@ class DigitizingController(QObject):
         viewer.pano_widget.frameClicked.connect(self.found.open)
         second_view.pano_widget.frameClicked.connect(self.found.open)
         self.panel.fixRequested.connect(self.fix.start)
-        self.panel.fixClosed.connect(self.fix.stop)
-        self.panel.fixRemoveRequested.connect(self.fix.remove)
+        self.panel.fixOrthoRequested.connect(self.fix.use_ortho)
         self.panel.fixApplyRequested.connect(self.fix.apply)
         self.panel.fixReferenceChanged.connect(self.fix.set_reference)
         self.panel.lensImportRequested.connect(self.ask_lens_file)
@@ -403,7 +402,8 @@ class DigitizingController(QObject):
         self.panel.survey.fileRequested.connect(self.ask_survey_file)
         self.panel.survey.modelsRequested.connect(self.show_models)
         self.panel.tabChanged.connect(self.on_tab_changed)
-        self.panel.models.surveyModel.connect(self.add_model)
+        self.panel.models.state = self.models_state
+        self.panel.models.surveyModels.connect(self.survey_with)
         self.panel.models.editing.connect(lambda wide: self.viewer.widen_panel(wide))
         #: the file picked on the page, and whether the page came by itself
         self._picked_file = None
@@ -1547,6 +1547,7 @@ class DigitizingController(QObject):
         self.refresh_overlay()
         self.turn_to_work(self.viewer.pano_widget, self.current_picture)
         self.turn_to_work(self.second_view.pano_widget, self.second_view.picture)
+        self.fix.turn_view()  # the landmark chosen wins over the work
 
     # ------------------------------------------------------------------
     # The two views
@@ -3555,7 +3556,7 @@ class DigitizingController(QObject):
         if name == "campaign":
             self.campaign_flow.refresh()
         elif name == "models" and self.panel.models.editor() is None:
-            self.panel.models.reload()
+            self.panel.models.refresh()
         elif name == "settings":
             self.panel.settings.refresh()
 
@@ -3665,27 +3666,21 @@ class DigitizingController(QObject):
             self.panel.show_tab("capture")
             self.panel.set_message(reason, "error")
 
-    def add_model(self, key_or_path: str) -> None:
-        """Survey with one more model, from the models window."""
-        model = next(
-            (
-                item
-                for item in available_models()
-                if str(key_or_path) in (item.key, item.path)
-            ),
-            None,
+    def models_state(self) -> tuple:
+        """(keys of the models surveyed, their order), for their tab."""
+        keys = [item.key for item in self.survey_models()] or self.survey_keys()
+        return keys or ["mobilier"], self.survey_order()
+
+    def survey_with(self, keys: list, order: list) -> None:
+        """Survey with exactly the models ticked in their tab."""
+        PlgOptionsManager.set_value_from_key(
+            "survey_models",
+            json.dumps({"keys": self.survey_keys(), "order": order}),
         )
-        if model is None:
-            self.survey_failed(self.tr("This model cannot be read."))
-            return
         if self.panel.survey_open():  # ticked there, started there
-            ticked = self.panel.survey.ticked()
-            if model.key not in ticked:
-                ticked.append(model.key)
-            self.show_survey(ticked)
+            self.show_survey(keys)
             return
-        keys = [item.key for item in self.survey_models()]
-        self.apply_survey(self.by_priority(keys + [model.key]), {})
+        self.apply_survey(keys, {})
 
     def ask_survey_file(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
@@ -3842,7 +3837,7 @@ class DigitizingController(QObject):
         if self._surveying:
             self.close_survey()
         if self.panel.models.editor() is None:
-            self.panel.models.reload()
+            self.panel.models.refresh()
         self.panel.show_tab("models")
 
     def create_model(self, path: str, model_file: str = "", crs=None, skip=()) -> list:
@@ -4166,6 +4161,9 @@ class DigitizingController(QObject):
             point, ground = corners[3]
             expected = self.direction_to(picture, point, ground)
             markers.append((*expected, "expected", self.tr("deduced corner")))
+
+        widget.set_sights(*self.fix.sights(picture_id))
+        widget.set_loupe(self.fix.active)
 
         traced, segments = self.campaign_flow.decorations(picture)
         markers.extend(traced)

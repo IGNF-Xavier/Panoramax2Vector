@@ -207,7 +207,7 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 - **Étalonnage** : une bande suppose la chaussée plate ; un montage modifié en cours de journée n'est pas détecté.
 - **GNSS d'une photo à l'autre** : en rue étroite, deux photos voisines peuvent se contredire de 2 à 3 m ; deux visées placent alors moins bien l'objet qu'une seule. Contrôlez avec une troisième et l'orthophoto.
 - **Images planes** : le modèle d'objectif vient de la photo (tag `camera:distortion`) ou d'un `cameras.json` importé ; quelques GoPro sont fournies. Les couches créées prennent le CRS du projet, sauf s'il est en degrés ou en Web Mercator : Lambert-93, système officiel outre-mer, sinon zone UTM. Les photos étirées (SuperView, HyperView) sont lues avec leur tag `camera:warp`. Le modèle reconnu d'après la photo est à confirmer une fois par campagne ; sans modèle, rien n'est bloqué, visez près du centre.
-- **Visées de campagnes différentes** : la précision annoncée ne cumule pas les erreurs de position des deux passages ; elle est optimiste.
+- **Visées de campagnes différentes** : les deux passages se trompent chacun de leur côté ; la précision annoncée en tient compte et grandit quand les visées se croisent sous un angle fermé.
 - **Pas d'ajustement de faisceaux** : positions et orientations sont prises telles que publiées.
 
 ## Feuille de route

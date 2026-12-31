@@ -10,13 +10,24 @@ from types import SimpleNamespace
 from qgis.core import QgsPointXY
 from qgis.testing import start_app
 
-from panoramax2vector.logic import calibration_tags, position_fix, route, shift_math
+from panoramax2vector.logic import (
+    calibration_tags,
+    ground_math,
+    position_fix,
+    route,
+    shift_math,
+)
 from panoramax2vector.logic.height_calibration import (
     CalibrationError,
     camera_height,
     camera_height_from_object,
 )
 from panoramax2vector.logic.lens import LensError, load_lenses, parse_warp
+from panoramax2vector.logic.photogrammetry import (
+    Sighting,
+    TriangulationError,
+    triangulate,
+)
 
 start_app()
 
@@ -87,9 +98,86 @@ class TestContract(unittest.TestCase):
                                 [problem.key, problem.reason]
                                 for problem in read.problems
                             ],
+                            **({"passe": True} if read.skipped else {}),
+                            **(
+                                {"visees_reperes": seen}
+                                if (
+                                    seen := {
+                                        mark.id: list(mark.pixel)
+                                        for mark in read.landmarks
+                                        if mark.pixel
+                                    }
+                                )
+                                else {}
+                            ),
                         },
                         case["attendu"],
                     )
+
+    def test_distances_to_the_ground(self) -> None:
+        reference = content("sol/cas.json")
+        steps = ground_math.profile_distances()
+        self.assertEqual(steps[1], reference["pas_m"])
+        self.assertEqual(steps[-1], reference["portee_m"])
+        for case in reference["distances"]:
+            with self.subTest(case["nom"]):
+                terrain = case["terrain"]
+                profile = [None] * len(steps)
+                if terrain is not None:
+                    at, rise = terrain.get("marche", (0.0, 0.0))
+                    profile = [
+                        100.0 + terrain["pente"] * d + (rise if d >= at else 0.0)
+                        for d in steps
+                    ]
+                if "erreur" in case:
+                    with self.assertRaises(ground_math.GroundError) as raised:
+                        ground_math.ground_distance(
+                            case["hauteur_m"], case["site"], profile
+                        )
+                    self.assertEqual(raised.exception.reason, case["erreur"])
+                    continue
+                found = ground_math.ground_distance(
+                    case["hauteur_m"], case["site"], profile
+                )
+                self.assertAlmostEqual(
+                    found,
+                    case["distance_m"],
+                    delta=reference["tolerance_distance_m"],
+                )
+
+    def test_crossings(self) -> None:
+        """The shared function, and the one this extension captures with."""
+        reference = content("sol/cas.json")
+        tolerance = reference["tolerance_position_m"]
+        for case in reference["croisements"]:
+            with self.subTest(case["nom"]):
+                shots = (case["premiere"], case["seconde"])
+                sightings = [
+                    Sighting(str(rank), QgsPointXY(*shot), azimuth, 0.0)
+                    for rank, (shot, azimuth) in enumerate(zip(shots, case["azimuts"]))
+                ]
+                if "erreur" in case:
+                    with self.assertRaises(ground_math.GroundError) as raised:
+                        ground_math.cross(
+                            tuple(shots[0]),
+                            case["azimuts"][0],
+                            tuple(shots[1]),
+                            case["azimuts"][1],
+                        )
+                    self.assertEqual(raised.exception.reason, case["erreur"])
+                    with self.assertRaises(TriangulationError):
+                        triangulate(*sightings)
+                    continue
+                shared = ground_math.cross(
+                    tuple(shots[0]),
+                    case["azimuts"][0],
+                    tuple(shots[1]),
+                    case["azimuts"][1],
+                )
+                point = triangulate(*sightings).point
+                for found in (shared, (point.x(), point.y())):
+                    east, north = shift_math.offset(tuple(case["attendu"]), found)
+                    self.assertLess(math.hypot(east, north), tolerance)
 
     def test_optics_verdicts(self) -> None:
         for case in content("optique/verdicts.json")["cas"]:
@@ -179,6 +267,7 @@ class TestContract(unittest.TestCase):
                         rtk=index in rtk,
                         tagged=str(index) in tags,
                         tag_marks=tags.get(str(index), 0),
+                        skipped=index in case.get("passes", []),
                     )
                     for index, (lon, lat, time) in enumerate(case["photos"])
                 ]
@@ -220,6 +309,14 @@ class TestContract(unittest.TestCase):
                 self.assertEqual(
                     {index: states[int(index)] for index in case["etats"]},
                     case["etats"],
+                )
+        for case in reference["jalons_passes"]:
+            with self.subTest(case["nom"]):
+                steps, set_marks = walked(case), marks(case)
+                states = route.coverage(steps, set_marks)
+                found = route.milestones(steps, states, set_marks)
+                self.assertEqual(
+                    [m.number for m in found if m.passed], case["passes_attendus"]
                 )
         for case in reference["reperes_douteux"]:
             with self.subTest(case["nom"]):

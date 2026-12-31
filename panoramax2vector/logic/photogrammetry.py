@@ -32,6 +32,13 @@ from qgis.core import (
     QgsProject,
 )
 
+# the limits of a crossing are shared with StreetCam2Panoramax
+from panoramax2vector.logic.ground_math import (
+    MAX_DISTANCE_M,
+    MIN_BASELINE_M,
+    MIN_INTERSECTION_ANGLE_DEG,
+)
+
 # ############################################################################
 # ########## Globals ###############
 # ##################################
@@ -43,20 +50,11 @@ DEFAULT_ANGULAR_ACCURACY_DEG: float = 1.5
 #: Default planimetric accuracy of the shooting positions, in meters.
 DEFAULT_POSITION_ACCURACY_M: float = 4.0
 
-#: Below this intersection angle the solution becomes numerically unstable.
-MIN_INTERSECTION_ANGLE_DEG: float = 12.0
-
 #: Intersection angle below which the result is flagged as poorly conditioned.
 WEAK_INTERSECTION_ANGLE_DEG: float = 20.0
 
 #: Distance beyond which a target is flagged as unreliable, in meters.
 WARNING_DISTANCE_M: float = 60.0
-
-#: Hard limit for a target distance, in meters.
-MAX_DISTANCE_M: float = 250.0
-
-#: Minimal distance between the two shooting positions, in meters.
-MIN_BASELINE_M: float = 0.75
 
 #: Plausible range for the height of a camera above the ground, in meters.
 PLAUSIBLE_CAMERA_HEIGHT_M: tuple[float, float] = (0.8, 4.5)
@@ -513,7 +511,9 @@ def triangulate(
         math.hypot(distance_first * sigma_angle, distance_second * sigma_angle)
         / sin_angle
     )
-    accuracy = math.hypot(sigma_rays, position_accuracy)
+    accuracy = math.hypot(
+        sigma_rays, position_error((first, second), position_accuracy)
+    )
 
     warnings: list[str] = []
     if intersection_angle < WEAK_INTERSECTION_ANGLE_DEG:
@@ -863,6 +863,54 @@ def spread_suggestions(
     return kept
 
 
+def position_error(sightings: list, position_accuracy: float) -> float:
+    """What the shooting positions add to the accuracy of an intersection.
+
+    The shots of one campaign share their error, which carries the point along
+    with them: it counts once. Two campaigns are wrong independently of one
+    another: each shifts its own rays, and the crossing amplifies the
+    difference all the more as the rays are close to parallel.
+
+    :param sightings: the aims which are intersected
+    :param position_accuracy: of the least precise shot, and of those which
+        publish none
+    :return: meters, never less than ``position_accuracy``
+    """
+    if len({sighting.campaign for sighting in sightings}) < 2:
+        return position_accuracy
+    # per campaign: sum of the projectors across its rays, and its worst shot
+    across: dict = {}
+    worst: dict = {}
+    for sighting in sightings:
+        east, north = sighting.direction
+        sums = across.setdefault(sighting.campaign, [0.0, 0.0, 0.0])
+        sums[0] += 1.0 - east * east
+        sums[1] -= east * north
+        sums[2] += 1.0 - north * north
+        own = sighting.position_accuracy
+        worst[sighting.campaign] = max(
+            worst.get(sighting.campaign, 0.0),
+            position_accuracy if own is None else own,
+        )
+    a11, a12, a22 = (sum(sums[index] for sums in across.values()) for index in range(3))
+    determinant = a11 * a22 - a12 * a12
+    if abs(determinant) < 1e-9:  # parallel rays: no point to speak of
+        return position_accuracy
+    variance = 0.0
+    for campaign, (b11, b12, b22) in across.items():
+        # how far the point follows a move of this campaign: inverse x its part
+        moves = (
+            a22 * b11 - a12 * b12,
+            a22 * b12 - a12 * b22,
+            a11 * b12 - a12 * b11,
+            a11 * b22 - a12 * b12,
+        )
+        gain = sum((value / determinant) ** 2 for value in moves)
+        # half of it along each axis
+        variance += worst[campaign] ** 2 / 2.0 * gain
+    return max(position_accuracy, math.sqrt(variance))
+
+
 def triangulate_many(
     sightings: list,
     angular_accuracy: float = DEFAULT_ANGULAR_ACCURACY_DEG,
@@ -974,7 +1022,7 @@ def triangulate_many(
     sin_angle = max(0.05, math.sin(math.radians(best_angle)))
     mean_distance = sum(distances) / len(distances)
     sigma_rays = mean_distance * sigma_angle / (sin_angle * math.sqrt(len(sightings)))
-    accuracy = math.hypot(sigma_rays, position_accuracy)
+    accuracy = math.hypot(sigma_rays, position_error(sightings, position_accuracy))
 
     rms = math.sqrt(sum(value * value for value in residuals) / len(residuals))
     warnings: list[str] = []

@@ -14,9 +14,11 @@ from panoramax2vector.logic.photogrammetry import (
     is_camera_height_plausible,
     pixel_to_angles,
     plausible_offset_range,
+    position_error,
     spread_suggestions,
     suggest_second_shots,
     triangulate,
+    triangulate_many,
 )
 
 #: A typical equirectangular Panoramax picture.
@@ -187,6 +189,80 @@ class TestTriangulation(unittest.TestCase):
         )
         self.assertGreater(weak.horizontal_accuracy, good.horizontal_accuracy)
         self.assertTrue(weak.warnings)
+
+
+class TestPositionError(unittest.TestCase):
+    """What the shooting positions add, within a campaign and between two."""
+
+    def _ray(self, azimuth: float, campaign: str, accuracy=None) -> Sighting:
+        return Sighting(
+            f"{campaign}-{azimuth}",
+            QgsPointXY(3.8767, 43.6108),
+            azimuth,
+            0.0,
+            campaign=campaign,
+            position_accuracy=accuracy,
+        )
+
+    def test_one_campaign_counts_its_error_once(self) -> None:
+        rays = [self._ray(0.0, "a"), self._ray(30.0, "a")]
+        self.assertEqual(position_error(rays, 4.0), 4.0)
+
+    def test_two_campaigns_crossing_square_add_nothing(self) -> None:
+        rays = [self._ray(0.0, "a"), self._ray(90.0, "b")]
+        self.assertAlmostEqual(position_error(rays, 4.0), 4.0)
+
+    def test_two_campaigns_crossing_closely_amplify_the_error(self) -> None:
+        rays = [self._ray(0.0, "a"), self._ray(30.0, "b")]
+        # 4 m / sin(30 degrees)
+        self.assertAlmostEqual(position_error(rays, 4.0), 8.0)
+
+    def test_a_precise_campaign_never_lowers_what_is_announced(self) -> None:
+        rays = [self._ray(0.0, "a", 0.02), self._ray(90.0, "b", 4.0)]
+        self.assertEqual(position_error(rays, 4.0), 4.0)
+
+    def test_each_campaign_brings_its_own_accuracy(self) -> None:
+        rays = [self._ray(0.0, "a", 2.0), self._ray(30.0, "b", 4.0)]
+        # sqrt((2^2 + 4^2) / 2) / sin(30 degrees)
+        self.assertAlmostEqual(position_error(rays, 4.0), math.sqrt(10.0) * 2.0)
+
+    def test_the_accuracy_of_an_intersection_says_it(self) -> None:
+        camera = QgsPointXY(3.8767, 43.6108)
+        other = _project(camera, 12.0, 90.0)
+        target = _project(camera, 30.0, 55.0)
+
+        def aimed(campaign: str):
+            return triangulate(
+                Sighting("a", camera, _azimuth(camera, target), 0.0, campaign="one"),
+                Sighting("b", other, _azimuth(other, target), 0.0, campaign=campaign),
+            )
+
+        self.assertGreater(
+            aimed("two").horizontal_accuracy, aimed("one").horizontal_accuracy + 1.0
+        )
+
+    def test_three_aims_of_two_campaigns(self) -> None:
+        camera = QgsPointXY(3.8767, 43.6108)
+        target = _project(camera, 30.0, 55.0)
+        shots = [camera, _project(camera, 6.0, 90.0), _project(camera, 12.0, 90.0)]
+
+        def aimed(last: str):
+            return triangulate_many(
+                [
+                    Sighting(
+                        str(number),
+                        shot,
+                        _azimuth(shot, target),
+                        0.0,
+                        campaign=last if number == 2 else "one",
+                    )
+                    for number, shot in enumerate(shots)
+                ]
+            )
+
+        self.assertGreater(
+            aimed("two").horizontal_accuracy, aimed("one").horizontal_accuracy
+        )
 
 
 class TestHeights(unittest.TestCase):

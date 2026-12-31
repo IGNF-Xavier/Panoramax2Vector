@@ -211,15 +211,17 @@ class CampaignPage(QWidget):
         idle.addWidget(
             _muted(
                 self.tr(
-                    "Landmarks set here replace the fix the tags of the pictures "
-                    "carry, for the whole campaign."
+                    "Open a picture of the campaign: its milestones and its "
+                    "landmarks show here."
                 )
             )
         )
         button = _button(self.tr("Set landmarks"), ui.main, "target")
         button.clicked.connect(lambda _=False: self.fixStartRequested.emit())
         idle.addWidget(button)
-        layout.addWidget(ui.boxed(self.fix_idle))
+        #: its frame goes with it
+        self.fix_idle_box = ui.boxed(self.fix_idle)
+        layout.addWidget(self.fix_idle_box)
         #: the steps of the fix, put here by the panel
         self.fix_layout = QVBoxLayout()
         layout.addLayout(self.fix_layout)

@@ -37,6 +37,7 @@ def tag(key: str, value) -> dict:
 ATTITUDE = {"v": 1, "tangage": 6.2, "roulis": -0.8, "source": "gopro", "incertitude": 2.0}
 HEIGHT = {"v": 1, "m": 1.2, "methode": "bande_pietonne", "statut": "etalonnee", "mesures": 3, "ecart": 0.03}
 SHIFT = {"v": 1, "e": 1.42, "n": -0.85, "ref": "PCRS", "origine": "interpole", "jeu": "a1f3"}
+SKIPPED = {"v": 1, "photo": "img_000115.jpg", "heure": "2026-12-07T09:18:40Z"}
 LANDMARK = {
     "v": 1,
     "id": "r1",
@@ -52,8 +53,11 @@ GPANO = {"Xmp.GPano.PosePitchDegrees": "357.5", "Xmp.GPano.PoseRollDegrees": "3/
 CAMERA = {"Xmp.Camera.Pitch": "4", "Xmp.Camera.Roll": "-1"}
 
 
-def expected(attitude=None, height=None, shift=None, landmarks=(), ignored=()) -> dict:
-    return {
+def expected(attitude=None, height=None, shift=None, landmarks=(), ignored=(), skipped=False, pixels=None) -> dict:
+    said = {"passe": True} if skipped else {}
+    if pixels:
+        said["visees_reperes"] = {name: list(uv) for name, uv in pixels.items()}
+    return {**said,
         "attitude": None if attitude is None else dict(zip(
             ("tangage", "roulis", "origine", "source", "incertitude"),
             (*attitude, "", None) if len(attitude) == 3 else attitude)),
@@ -116,7 +120,13 @@ def tag_cases() -> None:
     shift = tag("position:shift", SHIFT)
     second = tag("position:landmark", {**LANDMARK, "id": "r2"})
     first = tag("position:landmark", LANDMARK)
+    skip = tag("position:skipped", SKIPPED)
     write("tags/recalage.json", {"cas": [
+        case("jalon accepté sans repère", expected(skipped=True), skip),
+        case("deux jalons acceptés portés par la même photo", expected(skipped=True), skip, tag("position:skipped", {**SKIPPED, "photo": "img_000116.jpg"})),
+        case("jalon accepté, version inconnue", expected(ignored=[("position:skipped", "unknown_version")]), tag("position:skipped", {**SKIPPED, "v": 2})),
+        case("repère avec sa visée dans la photo", expected(shift=(1.42, -0.85), landmarks=["r1"], pixels={"r1": (0.5123, 0.7312)}), shift, tag("position:landmark", {**LANDMARK, "pixel": [0.5123, 0.7312]})),
+        case("visée hors de la photo : le repère reste, sans visée", expected(shift=(1.42, -0.85), landmarks=["r1"]), shift, tag("position:landmark", {**LANDMARK, "pixel": [1.2, 0.5]})),
         case("décalage et un repère", expected(shift=(1.42, -0.85), landmarks=["r1"]), shift, first),
         case("plusieurs repères sous la même clé", expected(shift=(1.42, -0.85), landmarks=["r1", "r2"]), shift, first, second),
         case("un repère illisible n'écarte pas les autres", expected(shift=(1.42, -0.85), landmarks=["r2"], ignored=[("position:landmark", "missing")]), shift, tag("position:landmark", {k: v for k, v in LANDMARK.items() if k != "vrai"}), second),
@@ -415,9 +425,116 @@ def routes() -> None:
         {"nom": "repères qui s'accordent", "photos": straight,
          "reperes": [near(0), near(150, 1.2), near(300), near(450, 0.8)], "a_verifier": []},
     ]
+    # the tag is on a picture, by its number; the milestones are counted from 1
+    accepted = [
+        {"nom": "le jalon le plus proche de la photo qui porte le tag", "photos": straight,
+         "reperes": [], "passes": [38], "passes_attendus": [2]},
+        {"nom": "un jalon qui a son repère est calé, pas accepté", "photos": straight,
+         "reperes": [near(175)], "passes": [36], "passes_attendus": []},
+        {"nom": "le jalon de la même portion, même si un autre est aussi près", "photos": two,
+         "reperes": [], "passes": [61], "passes_attendus": [4]},
+    ]
     write("route/cas.json", {
         "jalons_m": 175, "encadrement_m": 200, "coupure_m": 50, "coupure_s": 600, "tolerance_m": 5,
         "parcours": shapes, "couverture": covered + [tagged], "reperes_douteux": doubtful,
+        "jalons_passes": accepted,
+    })
+
+
+# -- point of the ground aimed at ------------------------------------------
+
+
+def ground() -> None:
+    """Distance of an aimed point of the ground, and crossing of two aims.
+
+    The terrain is a slope from the camera, with a step for a kerb: the expected
+    distances are those of a straight line meeting it, not of a sampled one.
+    """
+    flat = math.radians(11.402)
+    distances = [
+        {"nom": name, "hauteur_m": height, "site": site, "terrain": terrain, **result}
+        for name, height, site, terrain, result in (
+            ("sol plat", 1.2, -11.402, {"pente": 0.0}, {"distance_m": 1.2 / math.tan(flat)}),
+            ("rue qui monte de 8 %", 1.2, -11.402, {"pente": 0.08}, {"distance_m": 1.2 / (math.tan(flat) + 0.08)}),
+            ("rue qui descend de 8 %", 1.2, -11.402, {"pente": -0.08}, {"distance_m": 1.2 / (math.tan(flat) - 0.08)}),
+            ("trottoir de 15 cm à 3 m", 1.2, -11.402, {"pente": 0.0, "marche": [3.0, 0.15]},
+             {"distance_m": 1.05 / math.tan(flat)}),
+            ("2,5 degrés sous l'horizon", 1.2, -2.5, {"pente": 0.0},
+             {"distance_m": 1.2 / math.tan(math.radians(2.5))}),
+            ("moins de 2 degrés sous l'horizon", 1.2, -1.5, {"pente": 0.0}, {"erreur": "too_flat"}),
+            ("au-dessus de l'horizon", 1.2, 3.0, {"pente": 0.0}, {"erreur": "too_flat"}),
+            ("sans altitude", 1.2, -11.402, None, {"erreur": "no_altitude"}),
+            ("sol à plus de 40 m", 2.0, -2.5, {"pente": 0.0}, {"erreur": "not_reached"}),
+        )
+    ]
+    for case in distances:
+        if "distance_m" in case:
+            case["distance_m"] = round(case["distance_m"], 3)
+
+    def bearing(east: float, north: float) -> float:
+        return round(math.degrees(math.atan2(east, north)) % 360, 6)
+
+    crossings = []
+    for name, second, target, result in (
+        ("objet sur le côté", (0.0, 8.0), (5.0, 4.0), None),
+        ("objet de l'autre côté", (0.0, 8.0), (-6.0, 12.0), None),
+        ("prises de vue trop proches", (0.0, 0.5), (5.0, 4.0), "too_close"),
+        ("visées trop parallèles", (0.0, 8.0), (0.5, 60.0), "too_parallel"),
+        ("croisement à plus de 250 m", (80.0, 0.0), (40.0, 300.0), "too_far"),
+    ):
+        crossings.append({
+            "nom": name, "premiere": at(0, 0), "seconde": at(*second),
+            "azimuts": [bearing(*target), bearing(target[0] - second[0], target[1] - second[1])],
+            **({"attendu": at(*target)} if result is None else {"erreur": result}),
+        })
+    crossings.append({"nom": "visées qui s'écartent", "premiere": at(0, 0), "seconde": at(0, 8),
+                      "azimuts": [bearing(-5, 4), bearing(5, 4)], "erreur": "diverging"})
+    write("sol/cas.json", {
+        "pas_m": 0.5, "portee_m": 40.0, "tolerance_distance_m": 0.002, "tolerance_position_m": 0.05,
+        "distances": distances, "croisements": crossings,
+    })
+
+
+# -- screens ----------------------------------------------------------------
+
+
+def screens() -> None:
+    """What both extensions show alike; the layout stays free."""
+    write("ecrans/ecrans.json", {
+        "recalage": {
+            "jalons": {
+                "cale": {"libelle": "calé", "couleur": "#1f9d55"},
+                "a_faire": {"libelle": "à faire", "couleur": "#f08c00"},
+                "passe": {"libelle": "accepté sans repère", "couleur": "#8a8a8a"},
+            },
+            "parcours": {
+                "encadre": {"libelle": "encadré par deux repères", "couleur": "#1f9d55"},
+                "prolonge": {"libelle": "prolongé d'un seul côté", "couleur": "#f08c00"},
+                "non_recale": {"libelle": "non recalé", "couleur": "#d63a2f"},
+            },
+            "libelles": {
+                "un_repere": "repère posé, décalage {metres} m",
+                "plusieurs_reperes": "{nombre} repères, décalage {metres} m",
+                "par_les_voisins": "calé par les repères voisins",
+                "virage": "conseillé après un virage",
+                "a_verifier": "à vérifier",
+                "prochain": "Prochain à faire : {numero}",
+                "rien": "Rien à faire",
+                "passer": "Passer ce jalon",
+                "reprendre": "Reprendre ce jalon",
+                "retirer": "Retirer le repère",
+                "pointer": "Pointer sur la carte",
+            },
+            "couleurs": {"visee": "#d500f9", "selection": "#d500f9", "visee_en_cours": "#ffd400"},
+            "gestes": {"portee_du_clic_px": 14, "accrochage_px": 12, "demi_cote_du_zoom_m": 12.0},
+            "ecart_refuse_m": 30.0,
+        },
+        "hauteur": {
+            "methodes": ["Bande piétonne", "Objet connu", "Saisie au mètre"],
+            "largeur_bande_m": 0.5,
+            "hauteur_objet_m": 1.0,
+        },
+        "objectif": {"lignes": ["Objectif", "Tangage et roulis"]},
     })
 
 
@@ -441,5 +558,7 @@ if __name__ == "__main__":
     heights()
     fixes()
     routes()
+    ground()
+    screens()
     manifest()
     print("contrat/ written")

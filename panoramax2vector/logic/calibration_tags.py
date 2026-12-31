@@ -24,7 +24,9 @@ ATTITUDE = "camera:attitude"
 HEIGHT = "camera:height"
 SHIFT = "position:shift"
 LANDMARK = "position:landmark"
-KEYS = (ATTITUDE, HEIGHT, SHIFT, LANDMARK)
+#: a milestone accepted without a landmark, told by the picture of its place
+SKIPPED = "position:skipped"
+KEYS = (ATTITUDE, HEIGHT, SHIFT, LANDMARK, SKIPPED)
 
 #: Version of the tags read here.
 VERSION = 1
@@ -100,6 +102,8 @@ class Landmark:
     time: str = ""
     reference: str = ""
     set_id: str = ""
+    #: (x, y) of the mark in that picture, fractions from its top left corner
+    pixel: tuple | None = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +124,8 @@ class Calibration:
     shift: Shift | None = None
     landmarks: tuple = ()
     problems: tuple = ()
+    #: nothing could be pointed here: no landmark is wanted
+    skipped: bool = False
 
 
 class _Refused(Exception):
@@ -236,7 +242,27 @@ def _landmark(content: dict) -> Landmark:
         time=_text(content, "heure"),
         reference=_text(content, "ref"),
         set_id=_text(content, "jeu"),
+        pixel=_pixel(content),
     )
+
+
+def _pixel(content: dict) -> tuple | None:
+    """Optional: a landmark without a usable pixel is still a landmark."""
+    found = content.get("pixel")
+    usable = (
+        isinstance(found, list)
+        and len(found) == 2
+        and all(
+            isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1
+            for x in found
+        )
+    )
+    return tuple(float(x) for x in found) if usable else None
+
+
+def _skipped(content: dict) -> bool:
+    """A version is all it must say: the picture itself is the place."""
+    return True
 
 
 def _read_all(properties: dict, key: str, parse, problems: list) -> list:
@@ -317,5 +343,6 @@ def read(properties: dict) -> Calibration:
         height=_single(properties, HEIGHT, _height, problems),
         shift=_single(properties, SHIFT, _shift, problems),
         landmarks=tuple(_read_all(properties, LANDMARK, _landmark, problems)),
+        skipped=bool(_read_all(properties, SKIPPED, _skipped, problems)),
         problems=tuple(problems),
     )

@@ -156,13 +156,15 @@ class TestSurvey(test_journey.TestJourney):
         walls = [k for k in self.chooser.items() if k.label == "Mur"]
         self.assertEqual([k.models for k in walls], [("mobilier",)])
 
-    def test_a_model_added_later_takes_its_default_place(self) -> None:
+    def test_surveying_from_the_models_tab_keeps_the_priority(self) -> None:
         self.start("mobilier")
         self.controller.show_survey()
         self.page.model_boxes["pcrs"].setChecked(True)
         self.assertEqual(self.page.ticked(), ["pcrs", "mobilier"])
         self.page.btn_start.click()
-        self.controller.add_model("mobilier")  # from the models window
+        self.controller.show_models()
+        self.assertEqual(self.panel.models.ticked(), ["pcrs", "mobilier"])
+        self.panel.models.btn_create.click()
         models = [model.key for model in self.controller.survey_models()]
         self.assertEqual(models, ["pcrs", "mobilier"])
 

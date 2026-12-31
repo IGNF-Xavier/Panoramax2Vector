@@ -15,6 +15,23 @@ Unreleased
 ### Removed
 
 -->
+## Non publié
+
+### Added
+- **Jalon accepté sans repère** : lecture du tag `position:skipped`, ajouté au contrat. Un tel jalon n'est plus réclamé.
+- **Contrat élargi** : traitements communs (point du sol visé, croisement, hauteur) et écrans communs (objectif, hauteur, recalage), avec leurs cas de référence. Champ facultatif `pixel` du tag `position:landmark`.
+
+### Changed
+- **Écran Recalage** à l'image de celui de StreetCam2Panoramax : parcours en barre avec ses jalons numérotés, tableau des jalons et des repères, repères publiés listés comme liste de départ, mires violettes et loupe sur la photo, point pointé, point calculé et écart sur la carte, clic sur la carte pour aller à un jalon, « Passer ce jalon » et « Prochain à faire ». Un repère visé sur une seule photo demande une hauteur de caméra connue.
+- **Onglet Modèles** : on coche un ou plusieurs modèles, avec leur priorité, puis on relève avec eux.
+- **Précision entre campagnes** : quand les visées d'un objet viennent de campagnes différentes, leurs erreurs de position, indépendantes, entrent dans la précision annoncée. Elle ne change pas pour une seule campagne.
+
+### Removed
+- Du recalage : « Désactiver », « Repointer », « Retirer le calage » et « Terminé ». Un repère faux se retire puis se repointe.
+
+### Fixed
+- Une photo plane recentrée près de son bord ne laisse plus de bande noire.
+
 ## 1.8.0-exp - 2026-12-31
 
 ### Added

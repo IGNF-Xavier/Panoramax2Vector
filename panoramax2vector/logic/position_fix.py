@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 
 from qgis.core import QgsPointXY
 
@@ -56,6 +57,7 @@ __all__ = [
     "moved",
     "parse_time",
     "picture_position",
+    "published",
     "references",
     "refit",
     "shift_at",
@@ -143,11 +145,67 @@ def measure(
     picture_id: str = "",
     time: float | None = None,
     reference: str = "",
+    pixel: tuple | None = None,
 ) -> Landmark:
     """A landmark from where the picture put it and where it really is."""
     return shift_math.measure(
-        _lonlat(shot), _lonlat(computed), _lonlat(true), picture_id, time, reference
+        _lonlat(shot),
+        _lonlat(computed),
+        _lonlat(true),
+        picture_id,
+        time,
+        reference,
+        pixel,
     )
+
+
+def published(pictures: list) -> list:
+    """The landmarks the tags of these pictures name, as those measured here.
+
+    A tag names the picture aimed at by its time, the server not having given it
+    a number yet: its shooting position is that of the picture shot then, else of
+    the closest one in time.
+    """
+    timed = [(shot_time(p), p) for p in pictures]
+    timed = [(time, p) for time, p in timed if time is not None]
+    found: dict = {}
+    for picture in pictures:
+        calibration = getattr(picture, "calibration", None)
+        for tag in getattr(calibration, "landmarks", ()):
+            key = (tag.set_id, tag.id)
+            time = parse_time(tag.time)
+            aimed, shot_at = picture, shot_time(picture)
+            if time is not None and timed:
+                shot_at, aimed = min(timed, key=lambda one: abs(one[0] - time))
+            exact = time is not None and shot_at is not None and abs(shot_at - time) < 1
+            if key in found and not exact:
+                continue
+            shot = _lonlat(picture_position(aimed))
+            east, north = shift_math.offset(tag.computed, tag.true)
+            found[key] = Landmark(
+                shot[0],
+                shot[1],
+                round(east, 3),
+                round(north, 3),
+                aimed.get_id() if exact else "",
+                time,
+                tag.reference,
+                id=tag.id,
+                computed=tag.computed,
+                true=tag.true,
+                pixel=tag.pixel,
+            )
+    marks = sorted(found.values(), key=lambda mark: (mark.time or 0, mark.id))
+    # two sets may name theirs alike: the later one gets another name
+    taken: set = set()
+    for index, mark in enumerate(marks):
+        name, number = mark.id, 1
+        while not name or name in taken:
+            name, number = f"r{number}", number + 1
+        taken.add(name)
+        if name != mark.id:
+            marks[index] = replace(mark, id=name)
+    return marks
 
 
 def shift_at(

@@ -26,7 +26,11 @@ from qgis.testing import start_app
 from panoramax2vector.gui.wdg_settings import add_ortho, has_ortho
 from panoramax2vector.logic import aims, position_fix, shapes, shift_math
 from panoramax2vector.logic.calibration import context_from_picture
-from panoramax2vector.logic.campaigns import campaign_code, read_campaign, write_campaign
+from panoramax2vector.logic.campaigns import (
+    campaign_code,
+    read_campaign,
+    write_campaign,
+)
 from panoramax2vector.logic.photogrammetry import LocalFrame, Sighting
 from panoramax2vector.processing.apply_position_fix import ApplyPositionFixAlgorithm
 from panoramax2vector.processing.check_position_fix import CheckPositionFixAlgorithm
@@ -95,9 +99,7 @@ class TestPositionFix(unittest.TestCase):
         self.assertAlmostEqual(position_fix.summary(marks)[0], 2.0)
 
     def test_text_round_trip(self) -> None:
-        marks = [
-            position_fix.Landmark(2.0, 48.0, 1.25, -0.5, "one", 60.0, "PCRS")
-        ]
+        marks = [position_fix.Landmark(2.0, 48.0, 1.25, -0.5, "one", 60.0, "PCRS")]
         self.assertEqual(position_fix.loads(position_fix.dumps(marks)), marks)
         self.assertEqual(position_fix.loads(None), [])
         self.assertEqual(position_fix.loads("nonsense"), [])
@@ -136,9 +138,7 @@ class TestDistances(unittest.TestCase):
                 with self.subTest(f"{lon} {lat} {east} {north}"):
                     there = frame.to_wgs84(east, north)
                     ours = shift_math.moved((lon, lat), (east, north))
-                    self.assertLess(
-                        frame.distance(there, QgsPointXY(*ours)), 0.001
-                    )
+                    self.assertLess(frame.distance(there, QgsPointXY(*ours)), 0.001)
                     back = shift_math.offset((lon, lat), (there.x(), there.y()))
                     self.assertAlmostEqual(back[0], east, delta=0.001)
                     self.assertAlmostEqual(back[1], north, delta=0.001)
@@ -175,7 +175,9 @@ class TestInTime(unittest.TestCase):
 
     def test_the_time_of_a_landmark_is_kept(self) -> None:
         marks = [mark_at(0, 0, 1.0, position_fix.parse_time("2024-09-18T10:00:00Z"))]
-        self.assertEqual(position_fix.loads(position_fix.dumps(marks))[0].time, 1726653600)
+        self.assertEqual(
+            position_fix.loads(position_fix.dumps(marks))[0].time, 1726653600
+        )
         self.assertIsNone(position_fix.parse_time("18/09/2024"))
 
 
@@ -183,9 +185,7 @@ class TestState(unittest.TestCase):
     def test_an_object_says_what_the_fix_did_to_it(self) -> None:
         def state(*sightings):
             vertices = [
-                type(
-                    "V", (), {"sightings": [s], "top": None, "height_in_z": False}
-                )()
+                type("V", (), {"sightings": [s], "top": None, "height_in_z": False})()
                 for s in sightings
             ]
             return position_fix.status(aims.record(vertices, 2.0))
@@ -410,10 +410,7 @@ class TestAlgorithms(unittest.TestCase):
             ComparePositionsAlgorithm(),
             {
                 "INPUT": layer(
-                    [
-                        (x + dx, y + dy)
-                        for (x, y), (dx, dy) in zip(references, errors)
-                    ]
+                    [(x + dx, y + dy) for (x, y), (dx, dy) in zip(references, errors)]
                 ),
                 "REFERENCE": layer(references),
                 "OUTPUT": "memory:",
@@ -441,9 +438,7 @@ class TestFixJourney(test_journey.TestJourney):
     def setUp(self) -> None:
         for key in ("position_fixes", "camera_height_calibration"):
             test_journey.PlgOptionsManager.set_value_from_key(key, "")
-            self.addCleanup(
-                test_journey.PlgOptionsManager.set_value_from_key, key, ""
-            )
+            self.addCleanup(test_journey.PlgOptionsManager.set_value_from_key, key, "")
         super().setUp()
         for shot in (test_journey.ONE, test_journey.TWO):
             shot.author, shot.camera_model = "somebody", "Max"
@@ -502,9 +497,7 @@ class TestFixJourney(test_journey.TestJourney):
         self.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
         layer = self.captured()
         before = QgsPointXY(next(layer.getFeatures()).geometry().asPoint())
-        self.assertEqual(
-            next(layer.getFeatures())["recalage"], position_fix.NOT_FIXED
-        )
+        self.assertEqual(next(layer.getFeatures())["recalage"], position_fix.NOT_FIXED)
         fix = self.controller.fix
         fix.start()
         self.assertTrue(self.panel.fix_box.isVisibleTo(self.panel))
@@ -536,13 +529,11 @@ class TestFixJourney(test_journey.TestJourney):
 
         # removed: the shots and the objects go back
         fix.start()
-        fix.remove()
+        fix.delete(fix.landmarks(context)[0].id)
         self.wait()
         self.assertEqual(fix.movable_count, 1)
         self.apply()
-        self.assertEqual(
-            next(layer.getFeatures())["recalage"], position_fix.NOT_FIXED
-        )
+        self.assertEqual(next(layer.getFeatures())["recalage"], position_fix.NOT_FIXED)
         back = QgsPointXY(next(layer.getFeatures()).geometry().asPoint())
         self.assertAlmostEqual(back.distance(before), 0.0, 2)
 

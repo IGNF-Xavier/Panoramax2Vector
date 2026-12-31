@@ -16,7 +16,7 @@ puis se recopie dans StreetCam2Panoramax avec les cas de référence qui l'accom
 | Tags `camera:distortion`, `camera:warp` | modèle de l'objectif | StreetCam2Panoramax | Panoramax2Vector |
 | Tags `camera:attitude`, `pers:pitch`, `pers:roll` | inclinaison de chaque photo | StreetCam2Panoramax | les deux et la visionneuse Panoramax |
 | Tag `camera:height` | hauteur de la caméra | StreetCam2Panoramax | Panoramax2Vector |
-| Tags `position:shift`, `position:landmark` | recalage des positions | StreetCam2Panoramax | Panoramax2Vector |
+| Tags `position:shift`, `position:landmark`, `position:skipped` | recalage des positions | StreetCam2Panoramax | Panoramax2Vector |
 | Métadonnées de l'instance | position, heure, cap, appareil | StreetCam2Panoramax | Panoramax2Vector |
 | Annotations | cadres autour des objets | StreetCam2Panoramax | Panoramax2Vector |
 | Dossier des objectifs, `cameras.json`, `warp.json` | modèles d'objectif | StreetCam2Panoramax | Panoramax2Vector, qui peut les importer |
@@ -80,18 +80,25 @@ vaut 1. Une autre version est ignorée, avec un message. Une clé peut être pr�
 | `camera:attitude` | chaque photo | `tangage`, `roulis` (degrés, 45 au plus), `source` (`gopro`, `image`, `saisie`, `exif`), `incertitude` (absente avec `exif`) |
 | `camera:height` | chaque photo du montage | `m` (de 0,5 à 5,0), `methode` (`ruban`, `bande_pietonne`, `objet_connu`, `saisie`), `statut`, `mesures`, `ecart` |
 | `position:shift` | chaque photo recalée | `e`, `n` (mètres, norme de 30 au plus), `ref`, `origine` (`repere` ou `interpole`), `jeu` (identifiant du recalage) |
-| `position:landmark` | toute photo qui porte `position:shift`, un tag par repère dont vient son décalage | `id`, `photo` (nom du fichier d'origine), `heure`, `calcule` [lon, lat], `vrai` [lon, lat], `ref`, `jeu` |
+| `position:landmark` | toute photo qui porte `position:shift`, un tag par repère dont vient son décalage | `id`, `photo` (nom du fichier d'origine), `heure`, `calcule` [lon, lat], `vrai` [lon, lat], `ref`, `jeu`, et `pixel` [x, y] (facultatif) |
+| `position:skipped` | la photo d'un jalon accepté sans repère | `photo` (nom du fichier d'origine), `heure` |
 
 ```json
 camera:attitude    {"v":1,"tangage":6.2,"roulis":-0.8,"source":"gopro","incertitude":0.5}
 camera:height      {"v":1,"m":1.20,"methode":"bande_pietonne","statut":"etalonnee","mesures":3,"ecart":0.03}
 position:shift     {"v":1,"e":1.42,"n":-0.85,"ref":"PCRS","origine":"interpole","jeu":"a1f3"}
-position:landmark  {"v":1,"id":"r1","photo":"img_000001.jpg","heure":"2026-12-07T09:15:02Z","calcule":[2.4272800,48.8478000],"vrai":[2.4272993,48.8477924],"ref":"PCRS","jeu":"a1f3"}
+position:landmark  {"v":1,"id":"r1","photo":"img_000001.jpg","heure":"2026-12-07T09:15:02Z","calcule":[2.4272800,48.8478000],"vrai":[2.4272993,48.8477924],"ref":"PCRS","jeu":"a1f3","pixel":[0.5123,0.7312]}
+position:skipped   {"v":1,"photo":"img_000115.jpg","heure":"2026-12-07T09:18:40Z"}
 ```
 
 `position:shift` donne le décalage de chaque photo sans recalculer toute la séquence ;
 `position:landmark` dit d'où il vient. L'identifiant Panoramax n'existant pas encore à l'envoi, la photo
-pointée est désignée par son nom et son heure.
+pointée est désignée par son nom et son heure. `pixel` dit où la marque est vue dans cette photo, en fractions
+de sa largeur et de sa hauteur depuis le coin haut gauche : la visée se redessine sur la photo.
+
+`position:skipped` dit qu'à cet endroit rien n'était reconnaissable : le jalon n'est plus réclamé. Il ne donne
+aucun décalage. Il est porté par la photo du jalon ou, si elle n'est pas envoyée, par la photo envoyée la plus
+proche dans la même portion.
 
 ### Angles
 
@@ -105,7 +112,7 @@ dans la visionneuse Panoramax. `pers:pitch` et `pers:roll` portent les mêmes va
 | Cas | Effet |
 |---|---|
 | Illisible, trop long, version inconnue, champ manquant, valeur hors bornes | ignoré, avec le motif |
-| Clé à valeur unique portée deux fois avec des valeurs différentes | ignorée (`position:landmark` admet plusieurs valeurs) |
+| Clé à valeur unique portée deux fois avec des valeurs différentes | ignorée (`position:landmark` et `position:skipped` admettent plusieurs valeurs) |
 | Hauteur dont le `statut` n'est ni `etalonnee` ni `saisie` | appliquée et signalée à vérifier |
 
 Mesurer une hauteur et recaler : [guide de StreetCam2Panoramax](https://ignf-xavier.github.io/StreetCam2Panoramax/guide/calage/).
@@ -143,6 +150,7 @@ Les deux extensions placent les jalons et jugent chaque photo de la même façon
 | Photo encadrée | un repère de chaque côté, à 200 m au plus l'un de l'autre le long du parcours, dans la même portion |
 | Photo prolongée | décalée par un repère d'un seul côté |
 | Photo non recalée | hors de portée de tout repère |
+| Jalon accepté sans repère | le jalon de la même portion le plus proche, le long du parcours, d'une photo qui porte `position:skipped` ; un jalon qui a son repère, ou que les repères voisins couvrent, reste calé |
 | Repère à vérifier | écart de plus de 3 m avec ce que disent les autres, ou de plus de deux fois l'écart habituel quand il dépasse 1 m |
 
 ## 6. Ce que Panoramax2Vector garde avec les objets
@@ -184,6 +192,81 @@ Liste des photos visées : `photo`, `url`, `campagne`, `prise_de_vue`, `azimut`,
 
 ## 7. Cas de référence
 
-Le dossier `contrat/` contient des exemples de tags, de modèles d'objectif, de hauteurs, de recalages et de
-parcours (portions, jalons, couverture, repères à vérifier), avec le résultat attendu. Les deux extensions les exécutent dans leurs tests : voir
-`contrat/README.md`.
+Le dossier `contrat/` contient des exemples de tags, de modèles d'objectif, de hauteurs, de recalages, de
+parcours (portions, jalons, couverture, repères à vérifier), de points visés au sol et de croisements, avec
+le résultat attendu, ainsi que les libellés et les couleurs des écrans communs. Les deux extensions les
+exécutent dans leurs tests : voir `contrat/README.md`.
+
+## 8. Traitements communs
+
+Les deux extensions calculent de la même façon, avec le même code quand c'est un calcul pur
+(`ground_math.py`, `height_calibration.py`, `route.py`, `shift_math.py`).
+
+### 8.1 Point du sol visé dans une photo
+
+| Étape | Règle |
+|---|---|
+| Direction | pixel, puis objectif, puis tangage et roulis, puis cap de la photo et sa correction |
+| Visée refusée | moins de 2° sous l'horizon |
+| Hauteur de caméra | pour un repère, elle doit être connue : aucune valeur par défaut |
+| Terrain | raster choisi par l'opérateur, sinon [altimétrie de la Géoplateforme](https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json) : `ign_lidar_hd_mnt_mono_wld`, puis `ign_rge_alti_wld` ; une valeur de −1000 ou moins veut dire « pas de donnée » |
+| Distance | premier croisement du rayon avec le profil du terrain, pris tous les 0,5 m jusqu'à 40 m et interpolé entre deux pas |
+| Sans altitude, ou sol non atteint | pas de sol plat à la place : viser la même marque depuis une autre photo |
+| Position | prise de vue, déplacée de cette distance dans l'azimut visé, sur WGS 84 |
+
+### 8.2 Croisement de deux photos
+
+La même marque visée depuis une seconde photo se place au croisement des deux azimuts, sans terrain ni
+hauteur. Refus : prises de vue à moins de 0,75 m l'une de l'autre, visées à moins de 12° l'une de l'autre, qui
+s'écartent, ou qui se croisent à plus de 250 m. Quand le croisement est refusé, la dernière visée est prise
+seule. Un repère obtenu par croisement est rattaché à la première photo : son nom, son heure, sa position et
+son `pixel`.
+
+### 8.3 Du point calculé au repère
+
+Le décalage vaut `vrai − calcule`. Au-delà de 30 m, les deux points ne désignent sans doute pas la même chose :
+le repère est refusé.
+
+### 8.4 Hauteur de caméra
+
+Trois façons de l'obtenir : une bande de passage piéton (deux points d'un bord, un point de l'autre), le pied et
+le sommet d'un objet de hauteur connue, ou une saisie au mètre, qui remplace les mesures sur photo. La hauteur
+retenue est la médiane des mesures. Pour un objet, quand le terrain est connu (§ 8.1), le dénivelé entre son
+pied et celui de la caméra est pris en compte.
+
+## 9. Écrans communs
+
+La disposition reste libre dans chaque extension. Les libellés, les couleurs, ce qui se voit sur la photo et sur
+la carte, et les gestes sont les mêmes (`contrat/ecrans/ecrans.json`).
+
+### 9.1 Objectif
+
+Deux lignes : **Objectif** (reconnu ou absent, avec le modèle ou le motif du refus) et **Tangage et roulis** (lus
+ou absents, avec leur source).
+
+### 9.2 Hauteur
+
+Les trois façons sont proposées côte à côte : Bande piétonne (bande de 0,50 m), Objet connu (1,00 m proposé),
+Saisie au mètre. Les mesures sont listées et se retirent une à une. La hauteur retenue est écrite en grand, avec
+le nombre de mesures et leurs extrêmes. Un tangage inconnu est signalé.
+
+### 9.3 Recalage
+
+| Où | Ce qui se voit |
+|---|---|
+| Tableau et barre du parcours | les jalons numérotés, leur photo et leur état : « calé » (vert), « à faire » (orange), « accepté sans repère » (gris) ; « repère posé, décalage 3,1 m », « calé par les repères voisins », « conseillé après un virage », « à vérifier » ; la longueur recalée sur la longueur totale |
+| Sur la photo | chaque repère enregistré : une mire violette avec son nom ; la visée en cours : une croix jaune « A » ; une loupe qui suit la souris |
+| Sur la carte | le parcours coloré (vert encadré, orange prolongé, rouge non recalé), les jalons numérotés ; pour chaque repère, le point pointé (croix violette), celui où la photo le plaçait (point blanc) et l'écart en pointillés ; un anneau violet autour du choix ; pendant la visée, une croix jaune où la photo place le point |
+
+| Geste | Effet |
+|---|---|
+| Clic sur une ligne, la barre, un repère ou un jalon de la carte | la photo et la carte y vont |
+| Glisser la carte | la déplace, sans rien choisir |
+| Visée d'un point | la carte se cadre à 12 m autour du point calculé, puis revient à son cadrage |
+| Pointer près d'un sommet d'une référence vecteur (PCRS) | le point s'y accroche, à 12 pixels près |
+| « Passer ce jalon », « Reprendre ce jalon » | accepte un jalon sans repère, ou revient dessus |
+| « Retirer le repère » | le retire ; un repère faux se retire puis se repointe |
+| « Prochain à faire : N » | va au jalon suivant sans repère |
+
+Les repères publiés avec la campagne sont listés et dessinés comme les autres. Dans Panoramax2Vector, ils forment
+la liste de départ : en ajouter ou en retirer un donne une nouvelle liste, qui remplace les tags (§ 4).

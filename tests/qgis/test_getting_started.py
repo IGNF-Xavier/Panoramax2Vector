@@ -162,11 +162,11 @@ class TestModels(unittest.TestCase):
             [name for name, _ in data_model.user_models()],
             ["Mon inventaire", "Mon inventaire"],
         )
-        self.assertEqual(window.lst.count(), len(BUNDLED_MODELS) + 2)
+        self.assertEqual(len(window.boxes), len(BUNDLED_MODELS) + 2)
 
     def test_edit_and_delete_in_the_same_tab(self) -> None:
         window = ModelsPage()
-        window.duplicate()
+        window.duplicate("mobilier")
         editor = window.stack.currentWidget()
         self.assertIsInstance(editor, ModelEditor)
         self.assertFalse(editor.isWindow())
@@ -180,13 +180,14 @@ class TestModels(unittest.TestCase):
         self.assertIn("etats", editor.list_names())
         editor.save()
         self.assertEqual(window.stack.currentIndex(), 0)
-        self.assertEqual(window.current()[0].stem, "Le_mien")
-        kept = window.lst.count()
-        window.delete()  # asked
-        self.assertEqual(window.lst.count(), kept)
-        self.assertEqual(window.btn_delete.text(), "Confirm the deletion")
-        window.delete()  # confirmed
-        self.assertEqual(window.lst.count(), kept - 1)
+        key = next(key for key in window.boxes if Path(key).stem == "Le_mien")
+        self.assertIn(key, window.ticked())  # the new one is ticked
+        kept = len(window.boxes)
+        window.delete(key)  # asked
+        self.assertEqual(len(window.boxes), kept)
+        self.assertEqual(window.links[key, "delete"].text(), "Confirm the deletion")
+        window.delete(key)  # confirmed
+        self.assertEqual(len(window.boxes), kept - 1)
 
 
 def shot(day: str) -> SimpleNamespace:
@@ -384,8 +385,8 @@ class TestTabs(TestJourney):
         self.controller.show_models()
         self.assertEqual(self.panel.tab(), "models")
         self.assertFalse(self.panel.models.isWindow())
-        self.assertEqual(self.panel.models.lst.count(), len(BUNDLED_MODELS))
-        self.panel.models.duplicate()
+        self.assertEqual(len(self.panel.models.boxes), len(BUNDLED_MODELS))
+        self.panel.models.links["mobilier", "adapt"].click()
         self.assertTrue(self.visible(self.panel.models.editor()))
         # another tab and back: the model being edited is still there
         self.panel.tabs.setCurrentIndex(0)
@@ -405,6 +406,47 @@ class TestTabs(TestJourney):
             self.assertEqual(names, ["Mobilier urbain"])
             QgsProject.instance().removeAllMapLayers()
 
+    def test_several_models_are_ticked_and_ordered(self) -> None:
+        self.controller.show_models()
+        page = self.panel.models
+        self.assertEqual(page.ticked(), ["mobilier"])
+        self.assertIn("this model", page.btn_create.text())
+        page.boxes["pcrs"].setChecked(True)
+        self.assertEqual(page.ticked(), ["pcrs", "mobilier"])  # default priority
+        self.assertIn("2 models", page.btn_create.text())
+        self.assertFalse(page.up_buttons["mobilier"].isHidden())
+        self.assertTrue(page.up_buttons["pcrs"].isHidden())
+        page.up_buttons["mobilier"].click()
+        self.assertEqual(page.ticked(), ["mobilier", "pcrs"])
+        # another tab and back: what was ticked is kept
+        self.panel.tabs.setCurrentIndex(0)
+        self.panel.tabs.setCurrentIndex(3)
+        self.assertEqual(page.ticked(), ["mobilier", "pcrs"])
+        for key in ("pcrs", "mobilier"):
+            page.boxes[key].setChecked(False)
+        self.assertFalse(page.btn_create.isEnabled())
+
+    def test_a_model_of_the_user_is_ticked_then_deleted(self) -> None:
+        self.controller.show_models()
+        page = self.panel.models
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            source = Path(folder) / "velo.json"
+            content = json.loads(BUNDLED_MODELS["mobilier"].read_text(encoding="utf-8"))
+            content["name"] = "Inventaire velo de test"
+            source.write_text(json.dumps(content), encoding="utf-8")
+            path = page.import_model(source)
+        self.addCleanup(path.unlink, missing_ok=True)
+        key = str(path)
+        self.assertIn(key, page.ticked())
+        self.assertIn((key, "edit"), page.links)
+        self.assertIn((key, "export"), page.links)
+        self.assertNotIn(("mobilier", "delete"), page.links)
+        page.links[key, "delete"].click()
+        self.assertTrue(path.is_file())  # asked twice, without a window
+        page.links[key, "delete"].click()
+        self.assertFalse(path.is_file())
+        self.assertNotIn(key, page.boxes)
+
     def marked(self) -> bool:
         return not self.panel.tabs.tabIcon(0).isNull()
 
@@ -423,7 +465,7 @@ class TestTabs(TestJourney):
 
     def test_a_question_waits_for_an_edit_or_a_choice_to_end(self) -> None:
         self.controller.show_models()
-        self.panel.models.duplicate()
+        self.panel.models.duplicate("mobilier")
         self.panel.ask_calibration("A new campaign")
         self.assertEqual(self.panel.tab(), "models")
         self.assertTrue(self.marked())
@@ -446,7 +488,7 @@ class TestTabs(TestJourney):
 
     def test_a_question_stays_in_sight_from_the_other_tabs(self) -> None:
         self.controller.show_models()
-        self.panel.models.duplicate()
+        self.panel.models.duplicate("mobilier")
         self.panel.ask_calibration("A new campaign")
         # above the pictures, outside the tabs: the edit of a model keeps its own
         self.assertFalse(self.panel.tabs.isAncestorOf(self.panel.campaign_box))

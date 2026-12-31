@@ -189,6 +189,44 @@ class TestZoomAndKeys(unittest.TestCase):
         self.assertGreaterEqual(widget.zoom, 2.9)
         self.assertLessEqual(widget.zoom, 3.0)
 
+    def assert_filled(self, widget) -> None:
+        """A flat picture is the middle third of what is drawn: nothing beside."""
+        width, height = widget.source.width(), widget.source.height()
+        shown = widget.sourceRect
+        self.assertGreaterEqual(shown.left(), width)
+        self.assertLessEqual(shown.left() + shown.width(), 2 * width)
+        self.assertGreaterEqual(shown.top(), 0)
+        self.assertLessEqual(shown.top() + shown.height(), height)
+
+    def test_a_flat_picture_turned_to_its_edge_leaves_no_band(self) -> None:
+        for width, height in ((4000, 3000), (1920, 1080), (641, 481)):
+            widget = PanoramaxWidget()
+            widget.resize(400, 300)
+            widget.setPixmap(QPixmap(width, height), 90)
+            for azimuth, elevation in ((44.0, -30.0), (316.0, 30.0), (20.0, None)):
+                widget.center_on_direction(azimuth, elevation)
+                self.assert_filled(widget)
+            for heading in (44.0, 316.0, 180.0):
+                widget.center_on_heading(heading)
+                self.assert_filled(widget)
+            widget.zoom_by(0.01)
+            self.assert_filled(widget)
+            widget.zoom_by(4.0)
+            widget.moveCenter(10000, 10000)
+            self.assert_filled(widget)
+            widget.resize(900, 300)
+            widget._apply_zoom()
+            self.assert_filled(widget)
+
+    def test_a_drag_back_from_the_edge_answers_at_once(self) -> None:
+        widget = PanoramaxWidget()
+        widget.resize(400, 300)
+        widget.setPixmap(QPixmap(4000, 3000), 90)
+        widget.center_on_direction(44.0, None)
+        at_edge = widget.sourceRect.left()
+        widget.moveCenter(-50, 0)
+        self.assertEqual(widget.sourceRect.left(), at_edge - 50)
+
     def test_keys_become_commands(self) -> None:
         widget = self.widget()
         received = []

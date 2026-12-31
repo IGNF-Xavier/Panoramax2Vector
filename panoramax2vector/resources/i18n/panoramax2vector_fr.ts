@@ -1162,14 +1162,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <translation>Panneaux</translation>
     </message>
     <message>
-      <source>Put the objects back where they were ({0})</source>
-      <translation>Remettre les objets à leur place d&apos;avant ({0})</translation>
-    </message>
-    <message>
-        <source>Point on</source>
-        <translation>Pointer sur</translation>
-    </message>
-    <message>
         <source>Any layer of the project: your own PCRS or orthophotograph, added through QGIS with your own access rights. A click on a vector layer snaps to its vertices.</source>
         <translation>N'importe quelle couche du projet : votre PCRS ou votre orthophotographie, ajoutés par QGIS avec vos propres droits d'accès. Un clic sur une couche vecteur s'accroche à ses sommets.</translation>
     </message>
@@ -1686,24 +1678,8 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <translation>Visez un repère au sol puis pointez sa vraie place sur l'orthophoto : les positions de prise de vue de la campagne se décalent d'autant.</translation>
     </message>
     <message>
-        <source>Fix the position of this campaign</source>
-        <translation>Recaler la position de cette campagne</translation>
-    </message>
-    <message>
-        <source>Done</source>
-        <translation>Terminer</translation>
-    </message>
-    <message>
         <source>Calibrate the camera height</source>
         <translation>Étalonner la hauteur de caméra</translation>
-    </message>
-    <message>
-        <source>Remove the fix</source>
-        <translation>Supprimer le recalage</translation>
-    </message>
-    <message>
-        <source>Move the objects already captured ({0})</source>
-        <translation>Déplacer les objets déjà saisis ({0})</translation>
     </message>
     <message>
       <source>Campaign</source>
@@ -1748,6 +1724,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>Sign in to see your campaigns in blue ›</source>
       <translation>Se connecter pour voir vos campagnes en bleu ›</translation>
+    </message>
+    <message>
+      <source>IGN orthophotograph</source>
+      <translation>Orthophoto IGN</translation>
+    </message>
+    <message>
+      <source>Move {0} object(s)</source>
+      <translation>Déplacer {0} objet(s)</translation>
+    </message>
+    <message>
+      <source>Put {0} object(s) back where they were</source>
+      <translation>Remettre {0} objet(s) à leur place</translation>
     </message>
 </context>
   <context>
@@ -2666,6 +2654,10 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>Campaign {}: its landmarks cannot be read, they are left as they are.</source>
       <translation>Campagne {} : ses repères sont illisibles, ils sont laissés tels quels.</translation>
     </message>
+    <message>
+      <source>Milestones accepted without a landmark</source>
+      <translation>Jalons acceptés sans repère</translation>
+    </message>
 </context>
   <context>
     <name>Panoramax2VectorProvider</name>
@@ -3131,10 +3123,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <translation>Avec des repères à trois endroits, l'extension pourra dire ce que vaut le recalage entre eux.</translation>
     </message>
     <message>
-        <source>Optional, and it can wait: after capturing, the objects already captured follow the fix.</source>
-        <translation>Facultatif, et rien ne presse : fait après la saisie, les objets déjà saisis suivent le recalage.</translation>
-    </message>
-    <message>
         <source>The landmarks are too far apart to check one another.</source>
         <translation>Les repères sont trop éloignés les uns des autres pour se contrôler.</translation>
     </message>
@@ -3167,14 +3155,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <translation>Position RTK : conservée telle quelle.</translation>
     </message>
     <message>
-        <source>1/2: aim at a mark of the ground you can also see on the reference below: manhole cover, end of a crossing stripe. The closer, the better.</source>
-        <translation>1/2 : dans la photo, visez un repère au sol que vous voyez aussi sur la référence ci-dessous : plaque d'égout, bout de bande de passage piéton. Le plus proche est le meilleur.</translation>
-    </message>
-    <message>
-        <source>2/2: click on the map where this mark really is. The orange cross is where the pictures put it; aiming at the mark in the other picture first makes the cross surer.</source>
-        <translation>2/2 : sur la carte, cliquez la vraie place de ce repère. La croix orange montre où les photos le situent ; le viser d'abord aussi dans l'autre photo la rend plus sûre.</translation>
-    </message>
-    <message>
         <source>Fixed by {0:.1f} m.</source>
         <translation>Recalée de {0:.1f} m.</translation>
     </message>
@@ -3199,10 +3179,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <translation>Recalage de la campagne</translation>
     </message>
     <message>
-        <source>Not fixed here: further than {0:.0f} m from the landmarks.</source>
-        <translation>Non recalée ici : à plus de {0:.0f} m des repères.</translation>
-    </message>
-    <message>
         <source>{0} object(s) moved. Save your edits, or undo them.</source>
         <translation>{0} objet(s) déplacé(s). Enregistrez les modifications, ou annulez-les.</translation>
     </message>
@@ -3213,10 +3189,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
         <source>Fix: {0:.1f} m ({1:+.1f} m east, {2:+.1f} m north), {3} landmark(s).</source>
         <translation>Recalage : {0:.1f} m ({1:+.1f} m vers l’est, {2:+.1f} m vers le nord), {3} repère(s).</translation>
-    </message>
-    <message>
-        <source>It holds within {0:.0f} m of them.</source>
-        <translation>Il vaut à moins de {0:.0f} m d'eux.</translation>
     </message>
     <message>
         <source>The landmarks differ by up to {0:.1f} m.</source>
@@ -3243,24 +3215,8 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Lecture des photos de la séquence...</translation>
     </message>
     <message>
-      <source>{0:.0f} m, {1} picture(s): {2:.0f} % between two landmarks, {3:.0f} % from one side only, {4:.0f} % not fixed.</source>
-      <translation>{0:.0f} m, {1} photo(s) : {2:.0f} % entre deux repères, {3:.0f} % d’un seul côté, {4:.0f} % non recalé.</translation>
-    </message>
-    <message>
-      <source>Aim again at the mark of {0}.</source>
-      <translation>Visez de nouveau la marque de {0}.</translation>
-    </message>
-    <message>
-      <source>Pointing {0} again: aim at its mark, then click on the map. Point again once more to give up.</source>
-      <translation>Repointage de {0} : visez sa marque, puis cliquez sur la carte. Cliquez de nouveau sur « Repointer » pour abandonner.</translation>
-    </message>
-    <message>
       <source>The pictures of this sequence could not be had.</source>
       <translation>Les photos de cette séquence n’ont pas pu être lues.</translation>
-    </message>
-    <message>
-      <source>disabled</source>
-      <translation>désactivé</translation>
     </message>
     <message>
       <source>{0} object(s) of the campaign can be computed again from their aims.</source>
@@ -3275,36 +3231,68 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>RTK : {0:.0f} %.</translation>
     </message>
     <message>
-      <source>{0}, milestone {1}</source>
-      <translation>{0}, jalon {1}</translation>
-    </message>
-    <message>
-      <source>suspect, to be checked</source>
-      <translation>suspect, à vérifier</translation>
-    </message>
-    <message>
-      <source>used</source>
-      <translation>actif</translation>
-    </message>
-    <message>
       <source>{0} geometry(ies) retouched by hand will be left as they are.</source>
       <translation>{0} géométrie(s) retouchée(s) à la main seront laissées telles quelles.</translation>
     </message>
     <message>
-      <source>{0}, another sequence</source>
-      <translation>{0}, autre séquence</translation>
+      <source>Give the camera height first (Camera and height), or aim at the same mark from another picture.</source>
+      <translation>Renseignez d'abord la hauteur de la caméra (Caméra et hauteur), ou visez la même marque depuis une autre photo.</translation>
     </message>
     <message>
-      <source>{0:.1f} m from what the others say</source>
-      <translation>écart aux voisins {0:.1f} m</translation>
+      <source>Milestone {0}, at {1:.0f} m: {2}</source>
+      <translation>Jalon {0}, à {1:.0f} m : {2}</translation>
     </message>
     <message>
-      <source>Milestone {0}, at {1:.0f} m, after a turn: advised</source>
-      <translation>Jalon {0}, à {1:.0f} m, après un virage : conseillé</translation>
+      <source>The orthophotograph is not available.</source>
+      <translation>Orthophoto indisponible.</translation>
     </message>
     <message>
-      <source>Milestone {0}, at {1:.0f} m</source>
-      <translation>Jalon {0}, à {1:.0f} m</translation>
+      <source>The yellow cross shows where the picture puts point A: click on the map where it really is.</source>
+      <translation>La croix jaune montre où la photo place le point A : cliquez sur la carte sa vraie position.</translation>
+    </message>
+    <message>
+      <source>accepted without a landmark</source>
+      <translation>accepté sans repère</translation>
+    </message>
+    <message>
+      <source>advised after a turn</source>
+      <translation>conseillé après un virage</translation>
+    </message>
+    <message>
+      <source>another sequence</source>
+      <translation>autre parcours</translation>
+    </message>
+    <message>
+      <source>landmark set, shift {0:.1f} m</source>
+      <translation>repère posé, décalage {0:.1f} m</translation>
+    </message>
+    <message>
+      <source>set by the neighbouring landmarks</source>
+      <translation>calé par les repères voisins</translation>
+    </message>
+    <message>
+      <source>to be checked</source>
+      <translation>à vérifier</translation>
+    </message>
+    <message>
+      <source>to do</source>
+      <translation>à faire</translation>
+    </message>
+    <message>
+      <source>{0:.0f} m out of {1:.0f} m</source>
+      <translation>{0:.0f} m sur {1:.0f} m</translation>
+    </message>
+    <message>
+      <source>{0} landmarks, shift {1:.1f} m</source>
+      <translation>{0} repères, décalage {1:.1f} m</translation>
+    </message>
+    <message>
+      <source>{0} picture(s): {1:.0f} % between two landmarks, {2:.0f} % from one side only, {3:.0f} % not fixed.</source>
+      <translation>{0} photo(s) : {1:.0f} % encadrées par deux repères, {2:.0f} % prolongées d'un seul côté, {3:.0f} % non recalées.</translation>
+    </message>
+    <message>
+      <source>{0} set, shift {1:.1f} m</source>
+      <translation>{0} posé, décalage {1:.1f} m</translation>
     </message>
 </context>
 <context>
@@ -4586,16 +4574,16 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Poser des repères</translation>
     </message>
     <message>
-      <source>Landmarks set here replace the fix the tags of the pictures carry, for the whole campaign.</source>
-      <translation>Les repères posés ici remplacent le recalage des tags des photos, pour toute la campagne.</translation>
-    </message>
-    <message>
       <source>Keep them with this layer</source>
       <translation>Les enregistrer avec cette couche</translation>
     </message>
     <message>
       <source>Adds to the layer the field &apos;campagne&apos; and those of a capture, and to its GeoPackage the table of campaigns. Data already in the layer keeps an empty field.</source>
       <translation>Ajoute à la couche l’attribut « campagne » et ceux de la saisie, et à son GeoPackage la table des campagnes. Les données déjà dans la couche gardent un attribut vide.</translation>
+    </message>
+    <message>
+      <source>Open a picture of the campaign: its milestones and its landmarks show here.</source>
+      <translation>Ouvrez une photo de la campagne : ses jalons et ses repères s'affichent ici.</translation>
     </message>
   </context>
   <context>
@@ -4631,18 +4619,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>Give the camera height, or calibrate it on a crossing.</source>
       <translation>Donnez la hauteur de caméra, ou calibrez-la sur un passage piéton.</translation>
-    </message>
-    <message>
-      <source>Aim at a mark of the ground in the picture, then click the same one on the map.</source>
-      <translation>Visez une marque au sol dans la photo, puis cliquez la même sur la carte.</translation>
-    </message>
-    <message>
-      <source>Go from milestone to milestone: one landmark every 175 m or so.</source>
-      <translation>Avancez de jalon en jalon : un repère tous les 175 m environ.</translation>
-    </message>
-    <message>
-      <source>Preview, then move the objects already captured: you can undo it.</source>
-      <translation>Prévisualisez, puis déplacez les objets déjà saisis : cela s’annule.</translation>
     </message>
     <message>
       <source>How to?</source>
@@ -4736,6 +4712,18 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>Then click a street of the map to start.</source>
       <translation>Puis cliquez sur une rue de la carte pour commencer.</translation>
     </message>
+    <message>
+      <source>Choose a milestone.</source>
+      <translation>Choisissez un jalon.</translation>
+    </message>
+    <message>
+      <source>Click something on the ground in the picture, then the same on the map.</source>
+      <translation>Cliquez un élément au sol dans la photo, puis le même sur la carte.</translation>
+    </message>
+    <message>
+      <source>Nothing to be found there: 'Skip this milestone'.</source>
+      <translation>Rien de repérable : « Passer ce jalon ».</translation>
+    </message>
   </context>
   <context>
     <name>RoutePanel</name>
@@ -4744,56 +4732,60 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <translation>Réessayer</translation>
     </message>
     <message>
-      <source>Point again</source>
-      <translation>Repointer</translation>
-    </message>
-    <message>
-      <source>Disable</source>
-      <translation>Désactiver</translation>
-    </message>
-    <message>
-      <source>Delete</source>
-      <translation>Supprimer</translation>
-    </message>
-    <message>
-      <source>Preview the recompute</source>
-      <translation>Prévisualiser le recalcul</translation>
-    </message>
-    <message>
-      <source>Route of this sequence</source>
-      <translation>Parcours de cette séquence</translation>
-    </message>
-    <message>
-      <source>Landmarks</source>
-      <translation>Repères</translation>
-    </message>
-    <message>
-      <source>Milestones without a landmark</source>
-      <translation>Jalons sans repère</translation>
-    </message>
-    <message>
       <source>Objects already captured</source>
       <translation>Objets déjà saisis</translation>
     </message>
     <message>
-      <source>Enable</source>
-      <translation>Réactiver</translation>
+      <source>Fixed route</source>
+      <translation>Parcours recalé</translation>
     </message>
     <message>
-      <source>Go to milestone {0}</source>
-      <translation>Aller au jalon {0}</translation>
+      <source>Green: set. Orange: to do. Grey: accepted without a landmark.</source>
+      <translation>Vert : calé. Orange : à faire. Gris : accepté sans repère.</translation>
     </message>
     <message>
-      <source>between two landmarks</source>
-      <translation>entre deux repères</translation>
+      <source>Milestone</source>
+      <translation>Jalon</translation>
     </message>
     <message>
-      <source>from one side only</source>
-      <translation>d’un seul côté</translation>
+      <source>Picture</source>
+      <translation>Photo</translation>
     </message>
     <message>
-      <source>not fixed</source>
-      <translation>non recalé</translation>
+      <source>State</source>
+      <translation>État</translation>
+    </message>
+    <message>
+      <source>Next to do</source>
+      <translation>Prochain à faire</translation>
+    </message>
+    <message>
+      <source>Next to do: {0}</source>
+      <translation>Prochain à faire : {0}</translation>
+    </message>
+    <message>
+      <source>Nothing left to do</source>
+      <translation>Rien à faire</translation>
+    </message>
+    <message>
+      <source>Point on the map</source>
+      <translation>Pointer sur la carte</translation>
+    </message>
+    <message>
+      <source>Preview before applying</source>
+      <translation>Voir avant d'appliquer</translation>
+    </message>
+    <message>
+      <source>Remove the landmark</source>
+      <translation>Retirer le repère</translation>
+    </message>
+    <message>
+      <source>Skip this milestone</source>
+      <translation>Passer ce jalon</translation>
+    </message>
+    <message>
+      <source>Take this milestone back</source>
+      <translation>Reprendre ce jalon</translation>
     </message>
   </context>
   <context>

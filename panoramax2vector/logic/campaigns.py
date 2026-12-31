@@ -59,6 +59,8 @@ COLUMNS = (
     ("recalage_mesures", INTEGER),
     ("recalage_reperes", STRING),
     ("recalage_reference", STRING),
+    #: milestones accepted or taken back by hand, as JSON {picture: accepted}
+    ("recalage_passes", STRING),
     ("objectif", STRING),
     #: the model chosen by the operator, whole: see lens_choice.recorded_lens
     ("objectif_modele", STRING),

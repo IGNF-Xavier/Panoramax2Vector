@@ -57,6 +57,7 @@ class PlgSettingsStructure:
     heading_calibration: str = ""
     camera_height_calibration: str = ""
     position_fixes: str = ""  # landmarks measured, by campaign
+    position_passes: str = ""  # milestones accepted without one, by campaign
     fix_reference: str = ""  # layer the landmarks were last pointed on
     lens_choices: str = ""
     tilt_measures: str = ""  # tilt given by the operator, by picture

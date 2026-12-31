@@ -1,8 +1,10 @@
 #! python3  # noqa: E265
 
 """The route of a fix drawn on the map canvas, without adding any layer to the
-project: its stretches by colour, its milestones, its landmarks and, when asked,
-where the recompute would put the objects.
+project: its stretches by colour, its numbered milestones, its landmarks (where
+they were pointed, where the pictures put them, the gap between the two), the
+ring around what is chosen and, when asked, where the recompute would put the
+objects.
 """
 
 from __future__ import annotations
@@ -12,18 +14,11 @@ from qgis.gui import QgsMapCanvasItem
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QPainter, QPen, QPolygonF
 
-from panoramax2vector.gui.wdg_route import COLOURS
-from panoramax2vector.logic import route
+from panoramax2vector.gui.wdg_route import COLOURS, SEEN, STOP_COLOURS
 
-LINE_STYLES = {
-    route.FRAMED: Qt.PenStyle.SolidLine,
-    route.RTK: Qt.PenStyle.SolidLine,
-    route.EXTENDED: Qt.PenStyle.DashLine,
-    route.NOT_FIXED: Qt.PenStyle.DotLine,
-}
-DONE, TO_DO = "#1f5f99", "#5b6770"
-LANDMARK, SUSPECT, INACTIVE = "#ffd43b", "#c0392b", "#c3cad1"
 BEFORE, AFTER = "#8a949e", "#b0279b"
+#: half size of the ring around what is chosen
+RING = 17
 
 
 def _pen(colour: str, width: float, style=Qt.PenStyle.SolidLine) -> QPen:
@@ -43,17 +38,22 @@ class RouteItem(QgsMapCanvasItem):
         self.canvas = canvas
         #: [(state, [QgsPointXY])]
         self.runs: list = []
-        #: [(QgsPointXY, number, done)]
+        #: [(QgsPointXY, number, state)]
         self.milestones: list = []
-        #: [(QgsPointXY, name, suspect, active)]
+        #: [(pointed, where the picture put it or None, name)]
         self.marks: list = []
+        #: what is chosen, None when nothing
+        self.ring = None
         #: [(geometry now, geometry after the recompute)]
         self.preview: list = []
         self.setZValue(20)
 
-    def show_content(self, runs=(), milestones=(), marks=(), preview=()) -> None:
+    def show_content(
+        self, runs=(), milestones=(), marks=(), ring=None, preview=()
+    ) -> None:
         self.runs, self.milestones = list(runs), list(milestones)
-        self.marks, self.preview = list(marks), list(preview)
+        self.marks, self.ring = list(marks), ring
+        self.preview = list(preview)
         self.update()
 
     # -- QgsMapCanvasItem ---------------------------------------------------
@@ -71,6 +71,7 @@ class RouteItem(QgsMapCanvasItem):
         self._paint_preview(painter)
         self._paint_milestones(painter)
         self._paint_marks(painter)
+        self._paint_ring(painter)
 
     # -- drawing -------------------------------------------------------------
 
@@ -81,7 +82,7 @@ class RouteItem(QgsMapCanvasItem):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for state, points in self.runs:
             line = QPolygonF([self._at(point) for point in points])
-            painter.setPen(_pen(COLOURS[state], 4, LINE_STYLES[state]))
+            painter.setPen(_pen(COLOURS[state], 4))
             painter.drawPolyline(line)
 
     def _paint_shape(self, painter, geometry: QgsGeometry, pen: QPen) -> None:
@@ -100,31 +101,38 @@ class RouteItem(QgsMapCanvasItem):
             self._paint_shape(painter, after, _pen(AFTER, 2, Qt.PenStyle.DashLine))
 
     def _paint_milestones(self, painter) -> None:
-        for point, number, done in self.milestones:
+        for point, number, state in self.milestones:
             at = self._at(point)
             painter.setPen(_pen("#ffffff", 2))
-            painter.setBrush(QColor(DONE if done else TO_DO))
+            painter.setBrush(QColor(STOP_COLOURS[state]))
             painter.drawEllipse(at, 9, 9)
             painter.setPen(QColor("#ffffff"))
             box = QRectF(at.x() - 9, at.y() - 9, 18, 18)
             painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), str(number))
 
     def _paint_marks(self, painter) -> None:
-        for point, name, suspect, active in self.marks:
-            at = self._at(point)
-            painter.setPen(_pen(SUSPECT if suspect else "#3d3d3d", 3 if suspect else 1))
-            painter.setBrush(QColor(LANDMARK if active else INACTIVE))
-            painter.drawPolygon(
-                QPolygonF(
-                    [
-                        QPointF(at.x(), at.y() - 9),
-                        QPointF(at.x() + 8, at.y() + 6),
-                        QPointF(at.x() - 8, at.y() + 6),
-                    ]
-                )
-            )
+        for true, computed, name in self.marks:
+            at = self._at(true)
+            if computed is not None:
+                seen = self._at(computed)
+                painter.setPen(_pen(SEEN, 2, Qt.PenStyle.DashLine))
+                painter.drawLine(seen, at)
+                painter.setPen(_pen(SEEN, 2))
+                painter.setBrush(QColor("#ffffff"))
+                painter.drawEllipse(seen, 4, 4)
+            for colour, width in (("#ffffff", 6), (SEEN, 3)):
+                painter.setPen(_pen(colour, width))
+                painter.drawLine(at + QPointF(-6, -6), at + QPointF(6, 6))
+                painter.drawLine(at + QPointF(-6, 6), at + QPointF(6, -6))
             painter.setPen(QColor("#ffffff"))
+            beside = at + QPointF(RING + 4, 4)  # clear of the ring
             for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):  # a halo
-                painter.drawText(QPointF(at.x() + 10 + dx, at.y() + 4 + dy), name)
+                painter.drawText(beside + QPointF(dx, dy), name)
             painter.setPen(QColor("#111111"))
-            painter.drawText(QPointF(at.x() + 10, at.y() + 4), name)
+            painter.drawText(beside, name)
+
+    def _paint_ring(self, painter) -> None:
+        if self.ring is not None:
+            painter.setPen(_pen(SEEN, 4))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(self._at(self.ring), RING, RING)

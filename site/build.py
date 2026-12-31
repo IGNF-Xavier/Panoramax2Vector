@@ -39,6 +39,7 @@ MENU = [
         [
             ("methodes.html", "Méthodes"),
             ("contrat.html", "Contrat d'échange"),
+            ("api-panoramax.html", "API Panoramax"),
             ("limites.html", "Limites connues"),
             ("developpement.html", "Développement"),
         ],
@@ -347,7 +348,7 @@ CASES = [
         ("géomaticien", "adapter le modèle de données",
          "partir d'un modèle fourni et le modifier sans écrire de code", "suivre le vocabulaire de ma structure",
          "le mobilier urbain ou le PCRS 2.0",
-         ["Onglet Modèles : « Dupliquer et modifier… ».",
+         ["Onglet Modèles : « Adapter » sous un modèle fourni.",
           "Ajouter ou retirer des couches, des champs, des listes de valeurs.",
           "« Exporter… » pour le partager, « Importer un fichier… » chez un collègue."],
          "le modèle apparaît dans l'onglet Relevé. Un modèle inutilisable n'est pas enregistré, et la raison est affichée.",
@@ -929,7 +930,7 @@ type, un état et une observation. Elle n'est d'aucun modèle : elle apparaît s
 """ + video("modeles", "L'onglet Modèles : dupliquer un modèle et ouvrir l'éditeur.") + figure("gestionnaire", "L'onglet Modèles.") + """
 <ul>
 <li><strong>Importer un fichier</strong> ajoute un modèle JSON reçu d'un collègue ; <strong>Exporter</strong> le partage.</li>
-<li>Les modèles fournis ne se modifient pas : <strong>Dupliquer et modifier</strong> en fait une copie à vous.</li>
+<li>Les modèles fournis ne se modifient pas : <strong>Adapter</strong> en fait une copie à vous.</li>
 <li>L'éditeur ajoute ou retire des couches, des champs, des listes de valeurs et des champs communs, sans écrire de JSON.</li>
 </ul>
 """ + figure("editeur", "L'éditeur, ouvert sur une copie du PCRS 2.0.") + """
@@ -1265,6 +1266,12 @@ d2 = (Δ × u1) / (u1 × u2)
 <p>γ est l'angle d'intersection ; σθ vaut 1,5° par défaut (pointé et cap). σpos est la précision publiée avec la photo
 (<code>quality:horizontal_accuracy</code>), la moins bonne des photos visées ; à défaut, la valeur du panneau, 4 m. La
 ligne <strong>Position du cliché</strong> du panneau la montre, et signale un RTK fixé, qui donne quelques centimètres.</p>
+<p><strong>Visées de campagnes différentes.</strong> Les photos d'une même campagne se trompent ensemble : leur erreur
+compte une fois. Deux campagnes se trompent chacune de leur côté, et σpos devient :</p>
+<pre><code>Pi    = somme des (I − u·uᵀ) des rayons de la campagne i ;   P = somme des Pi
+σpos² = Σ σi² / 2 · ‖P⁻¹·Pi‖²</code></pre>
+<p>σi est la précision la moins bonne de la campagne i. À angle droit, rien ne change ; à 30°, l'erreur double. Le
+résultat n'est jamais meilleur que la moins bonne des précisions.</p>
 <h3 id="contradiction">Deux visées qui se contredisent</h3>
 <p>Deux rayons se croisent toujours sur la carte. Mais chacun dit aussi à quelle altitude passe le détail visé :</p>
 <pre><code>z = altitude du terrain sous la prise de vue + H + d · tan α</code></pre>
@@ -1555,7 +1562,7 @@ PAGES["limites.html"] = (
          "Préférer des photos qui la déclarent ; pour la seule position, viser deux fois"],
         ["Deux photos proches dont le GNSS se contredit (rue encaissée)", "Deux visées placent moins bien l'objet qu'une seule ; l'avertissement ne se déclenche que si leurs hauteurs divergent",
          "Ajouter une troisième visée, ou comparer avec la visée unique et la BD ORTHO"],
-        ["Visées de campagnes différentes", "La précision annoncée ne cumule pas les erreurs de position, indépendantes, des deux passages : elle est optimiste",
+        ["Visées de campagnes différentes", "Chaque passage a sa propre erreur de position : la précision annoncée en tient compte et se dégrade quand les visées se croisent sous un angle fermé",
          "Viser de préférence dans une même campagne, recaler chacune, ou contrôler avec une troisième visée"],
         ["Pas d'ajustement de faisceaux", "Positions et orientations sont prises telles que publiées",
          "Ajouter une troisième visée : le désaccord devient visible"],
@@ -1629,6 +1636,12 @@ compilé n'est fourni.</p>
 PAGES["contrat.html"] = (
     "Contrat d'échange",
     markdown((HERE.parent / "contrat" / "CONTRAT.md").read_text(encoding="utf-8")),
+)
+
+
+PAGES["api-panoramax.html"] = (
+    "API Panoramax et restitution",
+    markdown((HERE.parent / "docs" / "api_panoramax.md").read_text(encoding="utf-8")),
 )
 
 

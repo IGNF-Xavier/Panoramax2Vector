@@ -126,8 +126,7 @@ class DlgDigitizing(QWidget):
     calibrationCancelled = pyqtSignal()
     calibrationPostponed = pyqtSignal()
     fixRequested = pyqtSignal()
-    fixClosed = pyqtSignal()
-    fixRemoveRequested = pyqtSignal()
+    fixOrthoRequested = pyqtSignal()
     fixApplyRequested = pyqtSignal()
     fixReferenceChanged = pyqtSignal(str)
     tabChanged = pyqtSignal(str)  # picked by the user: see TABS
@@ -971,14 +970,10 @@ class DlgDigitizing(QWidget):
         self.fix_box.setVisible(False)
         box = QVBoxLayout(self.fix_box)
         box.setContentsMargins(0, 6, 0, 0)  # the page has its own at the sides
-        title = ui.Label(self.tr("Fix the position of this campaign"))
-        ui.heading(title)
-        box.addWidget(title)
         self.lbl_fix_step = ui.Label()
         self.lbl_fix_step.setStyleSheet(BANNER_STYLE_INFO)
         box.addWidget(self.lbl_fix_step)
         row = QHBoxLayout()
-        row.addWidget(QLabel(self.tr("Point on")))
         self.cbo_fix_reference = QComboBox()
         self.cbo_fix_reference.setToolTip(
             self.tr(
@@ -993,6 +988,12 @@ class DlgDigitizing(QWidget):
             )
         )
         row.addWidget(self.cbo_fix_reference, 1)
+        self.btn_fix_ortho = QPushButton(self.tr("IGN orthophotograph"))
+        ui.secondary(self.btn_fix_ortho, "plus")
+        self.btn_fix_ortho.clicked.connect(
+            lambda _=False: self.fixOrthoRequested.emit()
+        )
+        row.addWidget(self.btn_fix_ortho)
         box.addLayout(row)
         self.lbl_fix_result = ui.Label()
         box.addWidget(self.lbl_fix_result)
@@ -1010,18 +1011,6 @@ class DlgDigitizing(QWidget):
             lambda _=False: self.fixApplyRequested.emit()
         )
         box.addWidget(self.btn_fix_apply)
-        row = QHBoxLayout()
-        self.btn_fix_done = QPushButton(self.tr("Done"))
-        ui.secondary(self.btn_fix_done, "check")
-        self.btn_fix_done.clicked.connect(lambda _=False: self.fixClosed.emit())
-        self.btn_fix_remove = QPushButton(self.tr("Remove the fix"))
-        ui.danger(self.btn_fix_remove, "trash")
-        self.btn_fix_remove.clicked.connect(
-            lambda _=False: self.fixRemoveRequested.emit()
-        )
-        row.addWidget(self.btn_fix_done, 2)
-        row.addWidget(self.btn_fix_remove, 1)
-        box.addLayout(row)
         ui.frame_sections(box)
         self.campaign.fix_layout.addWidget(self.fix_box)
 
@@ -1476,22 +1465,22 @@ class DlgDigitizing(QWidget):
         """The step of a position fix, in its part of the campaign tab."""
         self.show_tab("campaign")
         self.campaign.set_part(FIX)
-        self.campaign.fix_idle.setVisible(False)
+        self.campaign.fix_idle_box.setVisible(False)
         self.fix_box.setVisible(True)
         self.show_buttons()
         self.lbl_fix_step.setText(localised(step))
+        self.lbl_fix_step.setVisible(bool(step))
         self.lbl_fix_result.setText(localised(result))
         self.lbl_fix_result.setVisible(bool(result))
         self.btn_fix_apply.setVisible(movable > 0)
         self.btn_fix_apply.setText(
             (
-                self.tr("Move the objects already captured ({0})")
+                self.tr("Move {0} object(s)")
                 if removable
                 # no landmark left: they go back where the pictures put them
-                else self.tr("Put the objects back where they were ({0})")
+                else self.tr("Put {0} object(s) back where they were")
             ).format(movable)
         )
-        self.btn_fix_remove.setVisible(removable)
         self.btn_fix_calibrate.setVisible(calibrate)
         self.cbo_fix_reference.clear()
         for name, key in references:
@@ -1502,7 +1491,7 @@ class DlgDigitizing(QWidget):
 
     def hide_fix(self) -> None:
         self.fix_box.setVisible(False)
-        self.campaign.fix_idle.setVisible(True)
+        self.campaign.fix_idle_box.setVisible(True)
         if self.campaign.part() == FIX:
             self.campaign.set_part(KNOWN)
         self.show_buttons()
