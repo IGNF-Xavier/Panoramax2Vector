@@ -27,7 +27,7 @@ from qgis.core import (
     QgsRectangle,
     QgsVectorLayer,
 )
-from qgis.gui import QgsVertexMarker
+from qgis.gui import QgsMapTool, QgsVertexMarker
 from qgis.PyQt.QtCore import QCoreApplication, Qt
 from qgis.PyQt.QtGui import QColor
 
@@ -318,6 +318,9 @@ class PositionFixFlow:
         self.measured = (shot, QgsPointXY(located.result.point))
         self._mark(self.measured[1])
         self.controller.map_tool.pick = self.point
+        # another tool may be in hand: the click on the map must reach ours
+        if isinstance(self.controller.map_tool, QgsMapTool):
+            self._canvas().setMapTool(self.controller.map_tool)
         self.show()
 
     def point(self, map_point) -> None:

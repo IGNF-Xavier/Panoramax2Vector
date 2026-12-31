@@ -333,6 +333,26 @@ class TestSecondShotSuggestions(unittest.TestCase):
         )
         self.assertEqual(len(found), 1)
 
+    def test_a_shot_far_up_the_street_is_not_offered(self) -> None:
+        # 54 m away, as was offered in Montreuil: the object is hardly seen
+        found = suggest_second_shots(
+            self.sighting,
+            self.trajectory_bearing,
+            [("picture-far", _project(self.camera_first, 54.0, 0.0))],
+            views={"picture-far": (0.0, 360.0)},
+        )
+        self.assertEqual(found, [])
+
+    def test_an_aim_above_the_horizon_still_finds_a_view(self) -> None:
+        # the ground says nothing: the usual 5 to 30 m are looked at, not 80
+        slight = Sighting("picture-a", self.camera_first, 68.5, 0.7)
+        found = suggest_second_shots(
+            slight,
+            90.0,
+            [("picture-ahead", _project(self.camera_first, 16.0, 0.0))],
+        )
+        self.assertEqual([item.picture_id for item in found], ["picture-ahead"])
+
     def test_excludes_the_pending_picture_itself(self) -> None:
         suggestions = suggest_second_shots(
             self.sighting,

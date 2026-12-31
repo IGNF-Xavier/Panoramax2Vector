@@ -37,9 +37,7 @@ class TestBySight(test_journey.TestJourney):
     def aim_at(self, shot, longitude: float, latitude: float) -> None:
         self.controller.map_tool.current_picture = shot
         frame = test_journey.LocalFrame(shot.get_geom())
-        east, north = frame.to_enu(
-            test_journey.QgsPointXY(longitude, latitude)
-        )
+        east, north = frame.to_enu(test_journey.QgsPointXY(longitude, latitude))
         azimuth = test_journey.math.degrees(test_journey.math.atan2(east, north))
         self.controller.handle_aim(azimuth % 360, -10.0, shot)
 
@@ -128,6 +126,79 @@ class TestBySight(test_journey.TestJourney):
         kept = self.controller.of_the_same_campaign(pending, ranked[:1])
         self.assertEqual([item.picture_id for item in kept], ["old"])
 
+    def test_a_view_of_another_campaign_says_so(self) -> None:
+        self.start(self.memory_layer("Point"))
+        self.controller.handle_aim(70.0, -16.0, test_journey.ONE)
+        mine = self.controller.suggested_title(test_journey.ONE)
+        self.assertEqual(mine.format(334), "Suggested: photo 334")
+        elsewhere = SimpleNamespace(
+            author="someone",
+            camera_model="Max",
+            get_id=lambda: "elsewhere",
+            get_geom=lambda: test_journey.QgsPointXY(2.0, 48.0005),
+        )
+        title = self.controller.suggested_title(elsewhere).format(334)
+        self.assertIn("Other campaign", title)
+        self.assertIn("Max", title)
+        self.assertNotIn("334", title)
+
+    def test_a_panorama_past_the_object_is_turned_back_to_it(self) -> None:
+        self.start(self.memory_layer("Point"))
+        # aimed just above the horizon, to the north-east: the ground says nothing
+        self.controller.handle_aim(68.0, 0.7, test_journey.ONE)
+        origin = self.controller.session.pending.origin
+        past = SimpleNamespace(
+            get_id=lambda: "past",
+            get_geom=lambda: test_journey.QgsPointXY(origin.x() + 0.0004, origin.y()),
+        )
+        turned = []
+        widget = SimpleNamespace(center_on_direction=lambda *aim: turned.append(aim))
+        self.controller.turn_to_work(widget, past)
+        # that picture is 30 m east: the object is behind it, to the west
+        self.assertGreater(turned[-1][0], 180.0)
+
+    def test_the_second_picture_offers_the_campaigns_which_see_it(self) -> None:
+        self.start(self.memory_layer("Point"))
+        self.controller.handle_aim(70.0, -16.0, test_journey.ONE)
+        pending = self.controller.session.pending
+        context = self.controller._aimed[pending.picture_id]["context"]
+        self.controller._candidates = SimpleNamespace(
+            campaigns={
+                "mine": (context.day, context.author, context.camera_model),
+                "old": ("2025-06-18", "x", "iPhone SE"),
+                "older": ("2025-06-18", "x", "iPhone SE"),
+            }
+        )
+        self.controller._seeing = [
+            SimpleNamespace(picture_id="old", baseline=6.2),
+            SimpleNamespace(picture_id="older", baseline=12.0),
+        ]
+        viewer = self.controller.viewer
+        self.controller._offer_campaigns()
+        menu = viewer.cbo_second
+        # one line for each campaign, mine said to have nothing
+        self.assertEqual(
+            [menu.itemText(i) for i in range(menu.count())],
+            [
+                "Same campaign: no good view of this object",
+                "2025-06-18, iPhone SE, 6 m away",
+            ],
+        )
+        self.assertFalse(viewer.second_box.isHidden())
+        self.assertEqual(viewer.lbl_second.text(), "Second view:")
+        asked = []
+        self.controller.map_tool.request_picture_by_id = lambda *args: asked.append(
+            args
+        )
+        viewer.secondCampaignChosen.emit("old")
+        self.assertEqual(asked[0][0], "old")
+        self.controller._offer_campaigns()
+        self.assertEqual(viewer.lbl_second.text(), "Second view: another campaign")
+        viewer.secondCampaignChosen.emit("")
+        self.assertFalse(self.controller.pinned)
+        self.controller.abort_feature()
+        self.assertTrue(viewer.second_box.isHidden())
+
     def test_the_search_only_narrows_the_list(self) -> None:
         self.locate()
         total = len(self.chooser.items())
@@ -170,9 +241,7 @@ class TestBySight(test_journey.TestJourney):
         self.locate()
         layer = QgsProject.instance().mapLayersByName("Mobilier")[0]
         self.controller.add_new_type(layer, "Entrée de conteneur")
-        self.assertEqual(
-            self.controller.form.feature()["type"], "Entrée de conteneur"
-        )
+        self.assertEqual(self.controller.form.feature()["type"], "Entrée de conteneur")
         again = test_journey.QgsVectorLayer(layer.source(), "again", "ogr")
         labels = [label for label, _ in values_of(again, type_field(again))]
         self.assertIn("Entrée de conteneur", labels)

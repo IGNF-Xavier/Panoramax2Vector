@@ -78,6 +78,10 @@ MIN_RAY_TO_TRAJECTORY_ANGLE_DEG: float = 10.0
 #: with the pending sighting rather than a genuinely different viewpoint.
 MIN_SUGGESTED_BASELINE_M: float = 3.0
 
+#: A shot further than this from the first one is no counterpart: it stands up
+#: the street, where the object is hardly seen.
+MAX_SUGGESTION_DISTANCE_M: float = 30.0
+
 #: Intersection angle above which suggestions are ranked by distance instead.
 GOOD_INTERSECTION_ANGLE_DEG: float = 45.0
 
@@ -734,11 +738,14 @@ def suggest_second_shots(
         only offered when the object falls within its frame
     :return: suggestions sorted best first, reliable ones before weak ones
     """
-    plausible = distance_range or plausible_offset_range(
-        sighting, trajectory_bearing, offset_range
-    )
+    plausible = distance_range
     if plausible is None:
-        return []
+        guessed = plausible_offset_range(sighting, trajectory_bearing, offset_range)
+        if guessed is None:
+            return []
+        # nothing is looked for beyond the reach of a second view
+        far = min(guessed[1], MAX_SUGGESTION_DISTANCE_M)
+        plausible = (min(guessed[0], far / 2.0), far)
 
     frame = LocalFrame(sighting.origin)
     direction = sighting.direction
@@ -757,6 +764,8 @@ def suggest_second_shots(
             continue
         candidate_east, candidate_north = frame.to_enu(origin)
         baseline = math.hypot(candidate_east, candidate_north)
+        if baseline > MAX_SUGGESTION_DISTANCE_M:
+            continue
         if baseline < MIN_SUGGESTED_BASELINE_M:
             # too close to the pending shot to be a genuinely different
             # viewpoint, even though it may still triangulate on paper

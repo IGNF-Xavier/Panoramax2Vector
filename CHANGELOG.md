@@ -15,10 +15,19 @@ Unreleased
 ### Removed
 
 -->
-## 1.8.0-exp - unreleased
+## 1.8.0-exp - 2026-12-31
 
 ### Added
 
+- When the next picture does not see the object well, the best view takes its place, turned towards it, ahead or behind.
+- A view is also advised when the first aim is above the horizon or barely below it: the usual 5 to 30 m are then looked at.
+- Sign in to a Panoramax instance from the settings, through the web browser (the password is never typed in QGIS, and the token is deleted once the account is known): the user's own campaigns are then drawn in blue on the map, the others faded, with an option to show only theirs.
+- Blocks of the panel are framed, and a visible line separates the pictures from the panel.
+- The Panoramax style of the map layer is read on Windows (the pictures were drawn in random colours).
+- Above the second picture, a menu says which campaign it is from and offers the others which see the object, with their distance.
+- A suggested second view is never more than 30 m from the first shot, and one of another campaign says so.
+- Aims of two campaigns whose cameras are at different heights are no longer said to contradict each other.
+- One toolbar button opens and closes the photos and the capture panel; "Photos only" puts the panel away without losing what is being captured. The menu keeps two entries, and the instance is chosen in the settings.
 - A "Campaign" tab says what is known of the campaign of the picture on screen (lens, pitch and roll, camera height, shot position) and from where, and leads to what is missing.
 - Pitch and roll of a picture measured on two vertical edges or more, or typed; they come before what the picture declares, are kept in `campagnes_photos_prises` (`attitude_mesuree`) and are used by the objects proposed from annotations.
 - The values of a lens can be typed, starting from a known model.
@@ -28,7 +37,7 @@ Unreleased
 - Camera height of a tag used after what was entered, calibrated or recorded in the GeoPackage here; when both differ, the gap is shown.
 - Position fix of the tags applied to aims and to the objects proposed from annotations; landmarks set in the plugin replace it for the whole campaign.
 - A camera tag of a flat picture which cannot be used (`camera:distortion`, `camera:warp`) says why.
-- `contrat/`: reference cases of the interface with StreetCam2Panoramax (tags, lenses, directions, camera height, position fix).
+- `contrat/`: reference cases of the interface with StreetCam2Panoramax (tags, lenses, directions, camera height, position fix, route).
 - Camera height noted with each aim (`hauteur_m` in `visees`): a second view showing another campaign uses its own.
 - Recomputing from aims gives a camera height or a turn to the aims of one campaign only; it has to be named when the objects come from several.
 - An object aimed at from several campaigns is computed with the settings of each camera (height, heading correction, lens, position fix), with a warning; they are noted in the new `calcul_campagnes` field of the objects.
@@ -42,11 +51,14 @@ Unreleased
 - Each captured feature is joined to the row of its campaign (`campagne_*` columns), and each picture listed in `photos_sources` says its campaign.
 - A GeoPackage layer of the user can be given the campaign on request.
 - "How to?" steps on each screen, and a Help button opening the page of the guide for the screen shown.
+- `contrat/CONTRAT.md`: the text of the interface with StreetCam2Panoramax, published as a page of the documentation.
 
 ### Changed
 
 - The interface follows the charter shared with StreetCam2Panoramax: the blues of Panoramax, one look for each kind of action with an icon on each button, texts never squeezed.
 - A position fix leaves the geometries retouched by hand as they are.
+- The survey page says what each model covers and lists its layers, then where to save: a new dated file, which overwrites nothing, or an earlier survey to continue. "Start surveying" stays in sight and says what it will create.
+- In the Campaign tab, "Start capturing" becomes the main button once the lens, the tilt and the camera height are known.
 
 - Objects captured by an earlier version keep their geometry but are no longer recomputed nor moved by a position fix: their aims have no pixel.
 - Landmarks are named objects in `recalage_reperes`; those of an earlier version cannot be read and are left as they are.
@@ -60,6 +72,10 @@ Unreleased
 - A picture of another campaign in the second view is read with its own heading correction, and the position fix of a campaign only moves the aims made in it.
 - Landmarks which cannot be read are said and left as they are instead of being taken for none; aims of an unknown version are not rewritten.
 - A closed controller no longer answers the layer changes of its panel (access violation seen in the tests under QGIS 4.4).
+
+### Removed
+
+- The window registering an instance with a token, replaced by signing in from the settings.
 
 ## 1.7.1-exp - 2026-12-30
 

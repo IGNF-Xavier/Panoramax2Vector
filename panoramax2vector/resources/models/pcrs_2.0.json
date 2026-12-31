@@ -1,5 +1,6 @@
 {
   "name": "PCRS 2.0",
+  "description": "Plan de corps de rue : affleurants, façades, murs, limites de voirie…",
   "version": "1.0",
   "standards": [
     {

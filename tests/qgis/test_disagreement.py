@@ -103,6 +103,18 @@ class TestDisagreement(unittest.TestCase):
         self.assertFalse(warned(pair, position_accuracy=0.03, terrain=terrain))
         self.assertTrue(warned(pair, position_accuracy=0.03))
 
+    def test_two_campaigns_carry_their_camera_differently(self):
+        """The same foot seen from a phone low down and a mast high up."""
+        east, north = self.TARGET
+        pair = []
+        for name, shot, camera in (("low", self.A, 0.86), ("high", self.B, 2.3)):
+            sighting = aim(name, shot, self.TARGET, CAMERA - camera)
+            distance = math.hypot(east - shot[0], north - shot[1])
+            sighting.elevation = math.degrees(math.atan2(-camera, distance))
+            sighting.camera_height = camera
+            pair.append(sighting)
+        self.assertFalse(warned(pair))
+
     def test_three_aims(self):
         pair = [
             aim("a", self.A, self.TARGET),

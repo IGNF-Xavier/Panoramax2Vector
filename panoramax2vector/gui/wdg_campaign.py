@@ -117,10 +117,7 @@ class CampaignPage(QWidget):
         layout.addWidget(_heading(self.tr("What is known, and from where")))
         card = QFrame()
         card.setObjectName("card")
-        card.setStyleSheet(
-            "#card {background: white; border: 1px solid %s; border-radius: 6px;}"
-            % ui.HOVER
-        )
+        card.setStyleSheet("#card {border: none;}")  # framed with its heading
         rows = QVBoxLayout(card)
         rows.setSpacing(8)
         layout.addWidget(card)
@@ -134,6 +131,7 @@ class CampaignPage(QWidget):
         self.lines: dict = {}
         #: key -> (step box, its number)
         self.step_boxes: dict = {}
+        self._levels: dict = {}  # key -> how far it is known
         for number, key in enumerate(ITEMS, start=1):
             row = QHBoxLayout()
             box = QLabel(str(number))
@@ -190,6 +188,7 @@ class CampaignPage(QWidget):
         self.btn_keep.clicked.connect(lambda _=False: self.keepRequested.emit())
         layout.addWidget(self.btn_keep)
         layout.addStretch(1)
+        ui.frame_sections(layout)
         return page
 
     def _complete(self, key: str) -> None:
@@ -220,7 +219,7 @@ class CampaignPage(QWidget):
         button = _button(self.tr("Set landmarks"), ui.main, "target")
         button.clicked.connect(lambda _=False: self.fixStartRequested.emit())
         idle.addWidget(button)
-        layout.addWidget(self.fix_idle)
+        layout.addWidget(ui.boxed(self.fix_idle))
         #: the steps of the fix, put here by the panel
         self.fix_layout = QVBoxLayout()
         layout.addLayout(self.fix_layout)
@@ -304,6 +303,7 @@ class CampaignPage(QWidget):
         self.btn_reset_tilt.clicked.connect(lambda _=False: self.tiltReset.emit())
         self.btn_reset_tilt.setVisible(False)
         tilt.addWidget(self.btn_reset_tilt)
+        ui.frame_sections(tilt)
         layout.addWidget(self.tilt_box)
 
         layout.addWidget(_heading(self.tr("Camera height")))
@@ -312,6 +312,7 @@ class CampaignPage(QWidget):
         self.height_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         layout.addLayout(self.height_form)
         layout.addStretch(1)
+        ui.frame_sections(layout)
         return page
 
     def _entry_box(self) -> QWidget:
@@ -423,6 +424,8 @@ class CampaignPage(QWidget):
         )
         text.setToolTip(tooltip)
         button.setText(badge + " →")
+        self._levels[key] = level
+        self._suggest_next()
         box, number = self.step_boxes[key]
         back, ink, edge = STEPS[level]
         box.setText("✓" if level == "ok" else str(number))
@@ -430,6 +433,15 @@ class CampaignPage(QWidget):
             f"background: {back}; color: {ink}; border: 1px solid {edge}; "
             "border-radius: 4px;"
         )
+
+    def _suggest_next(self) -> None:
+        """Fill the button of what comes next: completing the camera, or else
+        capturing. The position of the shots can wait, it is not asked for."""
+        ready = all(
+            level == "ok" for key, level in self._levels.items() if key != "position"
+        )
+        ui.retile(self.btn_complete, "camera", "secondary" if ready else "main")
+        ui.retile(self.btn_capture, "plus", "main" if ready else "secondary")
 
     def set_tilt(self, pitch: float, roll: float) -> None:
         """Show values without reporting them as typed."""

@@ -1,6 +1,5 @@
 FORMS = ../../gui/dlg_settings.ui \
-        ../../gui/dlg_image_viewer.ui \
-        ../../gui/dlg_authentication.ui
+        ../../gui/dlg_image_viewer.ui
 
 SOURCES = ../../plugin_main.py \
     ../../gui/digitizing_controller.py \
@@ -12,9 +11,7 @@ SOURCES = ../../plugin_main.py \
     ../../gui/dlg_image_viewer.py \
     ../../gui/panoramax_map_tool.py \
     ../../service/api_client.py \
-    ../../gui/gui_commons.py \
     ../../gui/panoramax_widget.py \
-    ../../gui/dlg_authentication.py \
     ../../toolbelt/log_handler.py \
     ../../toolbelt/preferences.py \
     ../../processing/create_layers.py \

@@ -4,6 +4,9 @@
 Run ``python site/build.py`` after editing the texts below.
 """
 
+import html
+import re
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -11,7 +14,7 @@ REPO = "https://github.com/IGNF-Xavier/Panoramax2Vector"
 RELEASES = REPO + "/releases"
 
 MENU = [
-    ("Découvrir", [("index.html", "Accueil"), ("installation.html", "Installation"), ("prise-en-main.html", "Prise en main"), ("parcours.html", "De la vidéo à la carte")]),
+    ("Découvrir", [("index.html", "Accueil"), ("installation.html", "Installation"), ("prise-en-main.html", "Prise en main"), ("parcours.html", "De la vidéo à la carte"), ("cas-usage.html", "Cas d'usage")]),
     (
         "Tutoriels",
         [
@@ -35,6 +38,7 @@ MENU = [
         "Références",
         [
             ("methodes.html", "Méthodes"),
+            ("contrat.html", "Contrat d'échange"),
             ("limites.html", "Limites connues"),
             ("developpement.html", "Développement"),
         ],
@@ -64,6 +68,52 @@ def table(head, rows):
     return f"<table><thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table>"
 
 
+def inline(text):
+    """Code, bold and links of one line of markdown."""
+    text = html.escape(text, quote=False)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+    return re.sub(
+        r"\[([^\]]+)\]\(([^)]+)\)",
+        lambda m: '<a href="%s">%s</a>' % (m[2].replace(SITE, "") or "index.html", m[1]),
+        text,
+    )
+
+
+def markdown(text):
+    """The few constructs contrat/CONTRAT.md is written with, its title left out."""
+    out, block, lines = [], [], text.splitlines() + [""]
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("```"):
+            end = lines.index("```", index + 1)
+            out.append("<pre><code>%s</code></pre>" % html.escape("\n".join(lines[index + 1:end]), quote=False))
+            index = end
+        elif line.startswith("#"):
+            level = len(line) - len(line.lstrip("#"))
+            title = line[level:].strip()
+            if level > 1:
+                plain = unicodedata.normalize("NFKD", title.lower()).encode("ascii", "ignore").decode()
+                slug = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+                out.append(f'<h{level} id="{slug}">{inline(title)}</h{level}>')
+        elif line.startswith("|"):
+            rows = []
+            while lines[index].startswith("|"):
+                rows.append([inline(cell.strip()) for cell in lines[index].strip("|").split("|")])
+                index += 1
+            out.append(table(rows[0], rows[2:]))
+            continue
+        elif line.strip():
+            block.append(line.strip())
+            if not lines[index + 1].strip() or lines[index + 1].startswith(("|", "#", "```")):
+                out.append("<p>%s</p>" % inline(" ".join(block)))
+                block = []
+        index += 1
+    return "\n".join(out)
+
+
+SITE = "https://ignf-xavier.github.io/Panoramax2Vector/"
 PAGES = {}
 
 # heights computed by the plugin and measured on site with a tape, Montreuil:
@@ -222,6 +272,196 @@ Lisez <a href="precision.html">Réussir ses visées</a> avant d'exploiter les r�
 """,
 )
 
+# -- use cases (user stories), written as those of StreetCam2Panoramax ---------
+
+SC_SITE = "https://ignf-xavier.github.io/StreetCam2Panoramax/"
+
+PROFILES = [
+    ("Collectivité ou association", "inventorier ce qui se voit sur la voirie et le tenir à jour"),
+    ("Réutilisateur", "tirer des objets géolocalisés des photos publiées"),
+    ("Contributeur", "exploiter ses propres prises de vue"),
+    ("Photogrammètre", "savoir ce que valent les mesures, et les améliorer"),
+    ("Géomaticien", "adapter le modèle de données, justifier et automatiser"),
+]
+
+# (part, [(who, title, wish, purpose, starting point, steps, done when, page, label)])
+CASES = [
+    ("Commencer", [
+        ("collectivité ou association", "préparer mon relevé",
+         "choisir une fois ce que je relève et où l'enregistrer", "ne voir ensuite que mes types d'objets",
+         "un projet QGIS",
+         ["Cliquer le bouton Panoramax2Vector de la barre d'outils.",
+          "Cocher un ou plusieurs modèles, ou des couches du projet.",
+          "Vérifier le fichier d'enregistrement, puis « Commencer à relever »."],
+         "les couches cochées sont dans le projet, prêtes à recevoir des objets. Aucun fichier existant n'est écrasé.",
+         "modeles.html", "Ce que je relève"),
+        ("réutilisateur", "parcourir une rue en photos",
+         "voir la rue et ses différents passages", "repérer les objets sans me déplacer",
+         "la carte",
+         ["Cliquer une rue : la photo la plus récente s'ouvre, avec la suivante à côté.",
+          "Avancer avec les flèches, « Continuer tout droit » quand la séquence s'arrête.",
+          "« Prises de vue ici » pour voir un autre passage."],
+         "l'objet cherché est à l'écran.",
+         "parcourir.html", "Rues et campagnes"),
+    ]),
+    ("Saisir", [
+        ("réutilisateur", "saisir un objet depuis deux photos",
+         "viser le même point sur deux photos", "obtenir sa position sans levé sur place",
+         "deux photos qui voient l'objet",
+         ["Viser l'objet sur la photo de gauche.",
+          "Viser le même point à droite, près du repère « attendu ici ». La photo la mieux placée vient d'elle-même.",
+          "Choisir le type, compléter la fiche, enregistrer."],
+         "l'objet est dans sa couche avec son adresse et les photos visées. Une visée trop parallèle est refusée.",
+         "deux-visees.html", "Viser, puis nommer"),
+        ("réutilisateur", "saisir un objet vu sur une seule photo",
+         "viser son pied au sol", "ne pas laisser de côté ce qu'une seule photo montre",
+         "une photo et une hauteur de caméra",
+         ["Cocher « Visée unique » dans les Réglages, ou, après une première visée, « Visible sur cette photo seulement ».",
+          "Viser le pied de l'objet, puis choisir le type."],
+         "le point est posé, avec une précision annoncée qui tient compte de la méthode.",
+         "visee-unique.html", "Visée unique"),
+        ("collectivité ou association", "dessiner une ligne ou une surface",
+         "enchaîner les sommets, même si un coin est caché", "relever murs, limites et emplacements",
+         "un objet qui n'est pas ponctuel",
+         ["Viser le premier sommet et choisir un type de ligne ou de surface.",
+          "Viser les sommets suivants, puis « Terminer et remplir le formulaire ».",
+          "Après trois coins, « Fermer en rectangle » ou « Fermer en parallélogramme » si le quatrième est masqué."],
+         "la géométrie est dans sa couche ; une surface porte sa valeur <code>surface_m2</code>.",
+         "visee-unique.html#trois-coins", "Quand le quatrième coin est caché"),
+        ("réutilisateur", "mesurer la hauteur d'un objet",
+         "viser son sommet", "renseigner sa hauteur",
+         "la fiche de l'objet",
+         ["« Mesurer la hauteur (viser le sommet) ».",
+          "Cliquer le sommet sur la photo où le pied a été visé, le long du repère d'aplomb."],
+         "la hauteur est dans son champ, avec son incertitude.",
+         "hauteur.html", "Hauteur d'un objet"),
+        ("réutilisateur", "partir des annotations des photos",
+         "passer en revue les panneaux détectés et les objets encadrés", "ne pas les chercher un à un",
+         "une zone de 1,5 km de large au plus",
+         ["« Annotations Panoramax », puis « Charger les annotations ».",
+          "Pour chaque objet, choisir le type et cliquer son pied, puis son sommet."],
+         "les objets proposés sont saisis ou passés ; ceux déjà présents dans mes couches ne reviennent pas.",
+         "annotations.html", "Annotations des photos"),
+    ]),
+    ("Adapter à mes données", [
+        ("géomaticien", "adapter le modèle de données",
+         "partir d'un modèle fourni et le modifier sans écrire de code", "suivre le vocabulaire de ma structure",
+         "le mobilier urbain ou le PCRS 2.0",
+         ["Onglet Modèles : « Dupliquer et modifier… ».",
+          "Ajouter ou retirer des couches, des champs, des listes de valeurs.",
+          "« Exporter… » pour le partager, « Importer un fichier… » chez un collègue."],
+         "le modèle apparaît dans l'onglet Relevé. Un modèle inutilisable n'est pas enregistré, et la raison est affichée.",
+         "modeles.html#gerer", "Importer ou modifier un modèle"),
+        ("collectivité ou association", "saisir dans mes propres couches",
+         "compléter les couches que j'ai déjà", "ne pas tenir deux jeux de données",
+         "un projet avec ses couches",
+         ["Onglet Relevé : cocher les couches du projet.",
+          "Au besoin, onglet Campagne : « Les enregistrer avec cette couche » pour y ajouter les attributs de campagne."],
+         "les nouveaux objets arrivent dans mes couches ; les données déjà présentes ne changent pas.",
+         "modeles.html", "Ce que je relève"),
+    ]),
+    ("Améliorer la qualité", [
+        ("photogrammètre", "savoir ce que vaut une campagne",
+         "voir objectif, inclinaison, hauteur et recalage, avec leur origine", "décider ce qu'il reste à mesurer",
+         "une photo affichée",
+         ["Onglet Campagne : lire « Ce que l'on sait, et d'où ».",
+          "« Compléter ou modifier » pour ce qui manque."],
+         "chaque valeur a une origine connue, ou vous savez laquelle manque.",
+         "camera.html#onglet-campagne", "L'onglet Campagne"),
+        ("photogrammètre", "étalonner la hauteur de caméra",
+         "la retrouver sur un passage piéton", "ne pas dépendre d'une valeur supposée",
+         "une photo montrant des bandes proches",
+         ["« Étalonner la hauteur ».",
+          "Cliquer deux points d'un bord d'une bande et un de l'autre, sur trois bandes ou plus.",
+          "« Retenir cette hauteur »."],
+         "la campagne affiche sa hauteur étalonnée. Les mesures incohérentes sont signalées.",
+         "camera.html", "Étalonner la hauteur de caméra"),
+        ("photogrammètre", "recaler la position des photos",
+         "pointer des repères au sol sur une orthophoto ou un plan", "placer les objets mieux que le GNSS seul",
+         "une référence précise",
+         ["« Recaler la position (facultatif)… ».",
+          "Viser une marque au sol, puis cliquer sa vraie place sur la carte ; recommencer aux jalons conseillés.",
+          "« Prévisualiser le recalcul », puis déplacer les objets déjà saisis."],
+         "les jalons utiles sont couverts et chaque objet dit de combien il a été recalé.",
+         "recalage.html", "Recaler la position"),
+        ("photogrammètre", "recalculer après un étalonnage",
+         "rejouer les visées avec de meilleures valeurs", "ne rien ressaisir",
+         "des objets déjà saisis",
+         ["Boîte à outils : « Recalculer des objets à partir de leurs visées ».",
+          "Indiquer la campagne concernée et ses nouvelles valeurs."],
+         "les objets sont recalculés depuis le pixel cliqué à la saisie.",
+         "methodes.html#recompute", "Le traitement"),
+    ]),
+    ("Retrouver, justifier, passer à l'échelle", [
+        ("contributeur", "retrouver mes prises de vue",
+         "me connecter à mon instance", "distinguer mes campagnes de celles des autres",
+         "mon compte Panoramax",
+         ["Réglages → Mon compte Panoramax → « Se connecter », puis valider dans le navigateur.",
+          "Au besoin, « Ne montrer que les miennes sur la carte »."],
+         "mes campagnes sont en bleu sur la carte. Aucun mot de passe ne passe par QGIS.",
+         "parcourir.html#miennes", "Reconnaître ses propres campagnes"),
+        ("contributeur", "reprendre les calibrations publiées avec mes photos",
+         "que la saisie lise ce que StreetCam2Panoramax a publié", "ne pas mesurer deux fois",
+         "une campagne publiée avec ses tags",
+         ["Ouvrir une photo de la campagne.",
+          "Onglet Campagne : vérifier les lignes remplies."],
+         "objectif, inclinaison, hauteur et recalage sont lus ; un tag illisible est écarté avec sa raison.",
+         "contrat.html", "Contrat d'échange"),
+        ("géomaticien", "justifier une donnée",
+         "retrouver les photos qui ont donné un objet", "la vérifier ou la défendre",
+         "un objet de ma couche",
+         ["Ouvrir sa fiche.",
+          "« Voir dans QGIS » ou « Sur le web » sur une des photos visées."],
+         "la photo s'ouvre tournée vers l'objet, avec sa date et sa campagne.",
+         "fiche.html#photos", "Les photos visées"),
+        ("géomaticien", "automatiser les calculs",
+         "lancer les mêmes algorithmes que la saisie", "les intégrer à mes chaînes",
+         "des visées ou un GeoPackage de saisie",
+         ["Boîte à outils de traitements, modeleur ou script : algorithmes <code>panoramax2vector:…</code>."],
+         "la chaîne tourne sans le panneau.",
+         "methodes.html#traitements", "Traitements Processing"),
+    ]),
+]
+
+
+def use_cases() -> str:
+    numbered, number = [], 0
+    for part, cases in CASES:
+        rows = []
+        for case in cases:
+            number += 1
+            rows.append((number, *case))
+        numbered.append((part, rows))
+    body = (
+        "<p>Cette page part de ce que vous voulez faire. Chaque récit dit qui a le besoin, le chemin à suivre et à "
+        f'quoi l\'on reconnaît que c\'est fait. La publication des photos est l\'affaire de <a href="{SC_SITE}">StreetCam2Panoramax</a>.</p>'
+        '<h2 id="profils">Les profils</h2>'
+        + table(["Profil", "Ce qu'il cherche"], [[f"<strong>{who}</strong>", what] for who, what in PROFILES])
+        + '<h2 id="vue">Vue d\'ensemble</h2>'
+        + table(
+            ["N°", "Je veux", "Je pars de"],
+            [
+                [f'<a href="#us{n}">{n}</a>', title, start]
+                for _, rows in numbered
+                for n, _who, title, _wish, _purpose, start, *_ in rows
+            ],
+        )
+    )
+    for index, (part, rows) in enumerate(numbered, start=1):
+        body += f'<h2 id="partie-{index}">{part}</h2>'
+        for n, who, title, wish, purpose, _start, steps, done, link, label in rows:
+            body += (
+                f'<h3 id="us{n}">US {n} : {title}</h3>'
+                f"<p><strong>En tant que</strong> {who}, <strong>je veux</strong> {wish}, "
+                f"<strong>afin de</strong> {purpose}.</p>"
+                "<ol>" + "".join(f"<li>{step}</li>" for step in steps) + "</ol>"
+                f'<p><strong>C\'est fait quand</strong> {done} <a href="{link}">{label}</a></p>'
+            )
+    return body
+
+
+PAGES["cas-usage.html"] = ("Cas d'usage (user stories)", use_cases())
+
 PAGES["installation.html"] = (
     "Installation",
     f"""
@@ -231,14 +471,14 @@ PAGES["installation.html"] = (
 <li>Dans QGIS : <strong>Extensions → Installer/Gérer les extensions → Installer depuis un ZIP</strong>.</li>
 <li>Redémarrez QGIS si une version précédente était chargée.</li>
 </ol>
-<p>Venant d'une version nommée « Panoramax » (1.7.0-exp ou avant) : désinstallez-la d'abord. Vos réglages, modèles
-et objectifs importés sont repris.</p>
+<p>Venant d'une version nommée « Panoramax » (1.7.0-exp ou avant) : désinstallez-la d'abord. Les réglages enregistrés
+sous l'ancien nom ne sont plus repris ; vos projets et vos couches de saisie restent utilisables.</p>
 <p>QGIS 3.44 ou plus récent, QGIS 4 compris. Aucune bibliothèque Python ni logiciel à ajouter : l'onglet
 <a href="prise-en-main.html">Réglages</a> vérifie le reste à la demande.</p>
 <h2 id="demarrer">Démarrer</h2>
 <ol>
-<li>Activez la visionneuse dans la barre d'outils : elle s'ancre sous la carte.</li>
-<li>Cliquez sur <strong>Saisir des objets depuis les photos</strong>, cochez <a href="modeles.html">ce que vous relevez</a>, puis <strong>Commencer</strong>.</li>
+<li>Cliquez sur le bouton <strong>Panoramax2Vector</strong> de la barre d'outils : les photos et le panneau s'ancrent sous la carte.</li>
+<li>Cochez <a href="modeles.html">ce que vous relevez</a>, puis <strong>Commencer à relever</strong>.</li>
 <li>Cliquez sur la carte : la photo la plus récente à cet endroit s'ouvre, avec la suivante à côté.</li>
 </ol>
 <h2 id="gestes">Se déplacer dans les photos</h2>
@@ -251,9 +491,9 @@ et objectifs importés sont repris.</p>
         ["<code>Retour arrière</code>", "Supprimer le dernier sommet"],
     ]) + """
 <h2 id="instances">Choisir l'instance Panoramax</h2>
-<p>La liste de la barre d'outils choisit le serveur. Par défaut, le <strong>méta-catalogue</strong> interroge
-toutes les instances publiques ; on peut ajouter une instance privée, en tapant son adresse au bas de la liste des
-instances, qui s'ouvre dans un volet à droite de QGIS. Changer d'instance abandonne la saisie en cours.</p>
+<p>L'onglet <strong>Réglages</strong> choisit le serveur. Par défaut, le <strong>méta-catalogue</strong> interroge
+toutes les instances publiques. <strong>Choisir…</strong> ouvre la liste des instances dans un volet à droite de QGIS ;
+on peut y ajouter une instance privée par son adresse. Changer d'instance abandonne la saisie en cours.</p>
 <h2 id="services">Services appelés</h2>
 <p>L'altitude du terrain et l'adresse viennent de la Géoplateforme (<code>data.geopf.fr</code>), qui reçoit alors les
 positions. Les options <strong>Altitude du terrain IGN</strong> et <strong>Adresse et commune (IGN)</strong> se décochent
@@ -264,8 +504,8 @@ dans l'onglet <strong>Réglages</strong>.</p>
 PAGES["prise-en-main.html"] = (
     "Prise en main",
     """
-<p>Le panneau sous la carte a quatre onglets : <strong>Saisie</strong>, <strong>Relevé</strong>,
-<strong>Modèles</strong> et <strong>Réglages</strong>. Aucune fenêtre ne s'ouvre par-dessus QGIS. Quand rien ne peut
+<p>Le panneau sous la carte a cinq onglets : <strong>Saisie</strong>, <strong>Campagne</strong>,
+<strong>Relevé</strong>, <strong>Modèles</strong> et <strong>Réglages</strong>. Aucune fenêtre ne s'ouvre par-dessus QGIS. Quand rien ne peut
 encore recevoir d'objet, l'onglet <strong>Relevé</strong> vient de lui-même ; sinon on passe directement à la saisie.
 Quand une nouvelle campagne demande un étalonnage ou un objectif, l'onglet <strong>Saisie</strong> revient et porte une
 pastille orange ; pendant l'édition d'un modèle ou le choix du relevé, un lien au-dessus des onglets y mène. L'onglet
@@ -278,10 +518,10 @@ l'accès à Panoramax et à la Géoplateforme et l'extension Traitement, et port
 <h2 id="cas">Selon ce que vous avez déjà</h2>
 """ + table(["Vous avez", "Ce qui se passe"], [
         ["Un projet avec des couches de saisie", "Aucune question : on vise"],
-        ["Des couches, mais il en manque", "Le panneau le signale ; l'onglet <strong>Relevé</strong> puis <strong>Commencer</strong> les ajoute à côté des autres"],
+        ["Des couches, mais il en manque", "Le panneau le signale ; l'onglet <strong>Relevé</strong> puis <strong>Commencer à relever</strong> les ajoute à côté des autres"],
         ["Des GeoPackages, mais aucun projet", "<strong>Ouvrir des couches existantes…</strong>, puis cochez au besoin d'autres modèles"],
-        ["Rien", "Le mobilier urbain est proposé coché : <strong>Commencer</strong> suffit (<a href='modeles.html'>autres modèles</a>)"],
-        ["Rien, et une carte encore vide", "<strong>Commencer</strong>, puis un clic sur une rue : les couches sont créées à la première photo, dans le système de coordonnées du lieu"],
+        ["Rien", "Le mobilier urbain est proposé coché : <strong>Commencer à relever</strong> suffit (<a href='modeles.html'>autres modèles</a>)"],
+        ["Rien, et une carte encore vide", "<strong>Commencer à relever</strong>, puis un clic sur une rue : les couches sont créées à la première photo, dans le système de coordonnées du lieu"],
     ]) + figure("commencer-sans-lieu", "Projet vide : le panneau attend la première photo.") + figure("premiere-photo", "À la première photo, les couches sont créées en Lambert-93.") + """
 <h2 id="systeme">Système de coordonnées</h2>
 <p>La carte reste dans le système du projet, souvent le Web Mercator avec les fonds en ligne. Les couches de saisie, elles,
@@ -324,6 +564,11 @@ pu changer d'une sortie à l'autre. Quand les photos d'une nouvelle campagne s'a
 l'extension le demande, sur l'onglet <strong>Saisie</strong>, qui porte alors une pastille orange. Depuis un autre
 onglet, un lien y ramène.</p>
 """ + figure("campagne", "Nouvelle campagne : étalonner maintenant, ou plus tard.") + figure("question-en-attente", "La question attend : un lien au-dessus des onglets y ramène.") + """
+<h2 id="onglet-campagne">L'onglet Campagne</h2>
+<p>Il dit ce que l'on sait de la campagne de la photo affichée, et d'où vient chaque valeur : objectif, tangage et
+roulis, hauteur de caméra, recalage. Ce qui manque se complète de là : saisir les valeurs d'un objectif, mesurer
+tangage et roulis sur deux arêtes verticales (cliquez le bas puis le haut de chacune), étalonner la hauteur, poser des
+repères. Les photos publiées avec leur calibration par StreetCam2Panoramax arrivent avec ces lignes remplies.</p>
 <h2 id="origine">D'où vient la valeur</h2>
 <p>La première source disponible l'emporte ; le panneau dit toujours laquelle.</p>
 """ + table(["Source", "Signalée"], [
@@ -403,6 +648,9 @@ l'intersection des deux directions.</p>
 <p>Le repère est calculé avec le terrain et la hauteur de caméra. Il peut tomber sur un véhicule qui masque
 l'objet : c'est une aide, pas une reconnaissance d'image.</p>
 <h2 id="conseillee">Si la photo suivante ne convient pas</h2>
+<p>Quand la photo suivante voit mal l'objet, la mieux placée prend sa place d'elle-même. Elle est prise à 30 m au
+plus de l'endroit attendu ; la vue d'un panorama 360° se tourne aussi vers l'arrière. Un menu, sur la photo de droite,
+dit de quelle campagne elle vient et propose les autres qui voient l'objet, ou annonce qu'aucune ne le voit bien.</p>
 <p><strong>Voir une vue conseillée</strong> affiche une prise de vue mieux placée ; des carrés verts les situent
 aussi sur la carte. Celles de la même campagne que la première visée sont proposées d'abord. Pour une photo plane, seules celles qui cadrent l'emplacement attendu le sont ; un obstacle peut tout de même masquer l'objet.</p>
 """ + figure("vue-conseillee", "Une vue conseillée.") + """
@@ -596,6 +844,14 @@ ou qu'un véhicule le masquait.</p>
 <p>Les flèches suivent la séquence. Quand elle s'arrête, ou qu'elle tourne, le bouton <strong>Continuer tout
 droit</strong> passe dans une autre séquence qui poursuit la rue ; en fin de séquence, la flèche fait de même. La date
 de la nouvelle campagne est annoncée.</p>
+<h2 id="miennes">Reconnaître ses propres campagnes</h2>
+<p>Dans <strong>Réglages → Mon compte Panoramax</strong>, <strong>Se connecter</strong> ouvre la page de votre instance
+(IGN ou OpenStreetMap France) dans le navigateur. Vos campagnes sont alors en bleu sur la carte, les autres en orange
+estompé, et <strong>Ne montrer que les miennes sur la carte</strong> les isole.</p>
+<p>Seuls le nom et l'identifiant du compte sont gardés : le jeton créé pour les lire est supprimé aussitôt, et aucun
+mot de passe ne passe par QGIS. Si le navigateur est déjà connecté, le rattachement se fait sans demander de
+confirmation : sur un poste partagé, c'est le compte ouvert dans le navigateur qui est pris.</p>
+""" + figure("mes-campagnes", "Sur la carte : ma campagne en bleu, celles des autres en orange.") + """
 <h2 id="campagne">Ce qui change avec la campagne</h2>
 <p>Le panneau montre la campagne de la photo affichée, sa <a href="camera.html">hauteur de caméra</a> et son objectif.
 Une campagne sans hauteur vérifiée est signalée.</p>
@@ -610,11 +866,13 @@ PAGES["modeles.html"] = (
     video("dossier", "Cocher ce que l'on relève, puis commencer.") + """
 <h2 id="releve">L'onglet « Relevé »</h2>
 <p>Il vient de lui-même quand rien ne peut encore recevoir d'objet ; ensuite, on y va quand on veut. On y coche des <strong>modèles</strong> et, s'il y en a, des <strong>couches du
-projet</strong>. Rien ne change avant <strong>Commencer</strong> ; <strong>Annuler</strong> laisse tout en l'état.</p>
+projet</strong>. Rien ne change avant <strong>Commencer à relever</strong> ; <strong>Annuler</strong> laisse tout en l'état.
+Chaque modèle dit ce qu'il couvre, et <strong>Voir les couches</strong> les liste.</p>
 """ + figure("dossier", "L'onglet Relevé : les modèles cochés, leur couleur, et le fichier des nouvelles couches.") + """
 <ul>
-<li>Le <strong>fichier</strong> des nouvelles couches est proposé (<code>releve.gpkg</code>) : <strong>Changer le
-fichier…</strong> en choisit un autre.</li>
+<li><strong>Un nouveau relevé</strong> va dans un fichier daté (<code>releve_AAAA-MM-JJ.gpkg</code>), qui n'écrase
+rien ; <strong>Choisir un autre nom ou dossier</strong> le change.</li>
+<li><strong>Continuer un relevé existant</strong> reprend le dernier, ou un fichier à désigner.</li>
 <li><strong>Ouvrir des couches existantes…</strong> charge vos GeoPackages et les coche.</li>
 <li><strong>Décocher</strong> un modèle ne supprime rien : ses couches restent dans le projet et ne reçoivent plus
 d'objets.</li>
@@ -723,6 +981,13 @@ ou annulez-la. Chaque objet dit ensuite ce qui lui a été fait, dans les champs
 <strong>Supprimer le recalage</strong>, puis <strong>Remettre les objets à leur place d'avant</strong>, revient en arrière.
 Les objets saisis ensuite sont recalés d'emblée.</p>
 """ + figure("recalage-apres", "Après : les deux potelets sont au bord du trottoir.") + """
+<h2 id="parcours">Suivre le parcours</h2>
+<p>Dans la partie <strong>Recalage</strong> de l'onglet <strong>Campagne</strong>, le parcours de la séquence est dessiné
+sur la carte, coloré selon ce qui le couvre : entre deux repères, d'un seul côté, ou non recalé. Des
+<strong>jalons</strong> disent où poser les repères, aux deux bouts, tous les 175 m environ et après un virage. La liste
+des repères permet de les <strong>repointer</strong>, de les <strong>désactiver</strong> ou de les supprimer ; un repère
+en désaccord avec les autres est signalé à vérifier. <strong>Prévisualiser le recalcul</strong> montre l'effet avant de
+l'appliquer.</p>
 <h2 id="conseils">Conseils</h2>
 <ul>
 <li><a href="camera.html">Étalonnez la hauteur de caméra</a> d'abord, ou croisez deux visées sur le repère.</li>
@@ -912,6 +1177,17 @@ d'<a href="#sol">une direction avec le terrain</a>.</li>
 <p>La visée unique dépend de la <a href="#etalonnage">hauteur de la caméra</a>, qui s'étalonne sur une dimension connue.</p>
 <p>Il s'agit d'intersection de directions à partir de centres de prise de vue et d'orientations <em>publiés</em> : pas
 d'aérotriangulation, pas d'ajustement de faisceaux, pas d'auto-calibration.</p>
+<h2 id="restitution">Préparer la restitution</h2>
+<p>Extraire des objets de ces photos est une <strong>restitution photogrammétrique par intersection</strong> de
+directions : il n'y a pas de vision stéréoscopique. On prépare les mêmes choses qu'en photogrammétrie.</p>
+""" + table(["Étape", "Ce que c'est ici", "Voir"], [
+        ["Orientation interne", "Le modèle de l'objectif pour une photo plane ; rien à faire en 360°", "<a href='#objectif'>Objectif</a>, <a href='#etirees'>images étirées</a>"],
+        ["Orientation externe", "Position et cap publiés, inclinaison, hauteur de la caméra", "<a href='#inclinaison'>Inclinaison</a>, <a href='#etalonnage'>étalonnage</a>"],
+        ["Stéréopréparation", "Les points d'appui : des repères au sol pointés sur une orthophoto ou un plan", "<a href='#recalage'>Recalage</a>"],
+        ["Contrôle", "Troisième visée, contrôle croisé des repères", "<a href='#controle'>Contrôles</a>"],
+    ]) + """
+<p>Les valeurs publiées avec les photos par StreetCam2Panoramax arrivent prêtes : voir le
+<a href="contrat.html">contrat d'échange</a>.</p>
 <h2 id="image">Du pixel à la direction</h2>
 <p>Métadonnées utilisées : <code>view:azimuth</code> (cap <i>h</i>), <code>pers:interior_orientation.field_of_view</code>
 (<i>fov</i>), <code>pers:pitch</code>, <code>pers:roll</code>.</p>
@@ -1104,7 +1380,7 @@ rien.</li>
 <li>Deux types sont des <strong>doublons</strong> quand ils ont le même libellé (accents et casse ignorés) et la même
 géométrie dans deux modèles différents : le modèle le plus haut l'emporte. Les couches d'aucun modèle ne sont jamais
 masquées.</li>
-<li>Les couches à créer vont dans le GeoPackage de celles déjà relevées ; à défaut dans <code>releve.gpkg</code>, à côté
+<li>Les couches à créer vont dans le GeoPackage de celles déjà relevées ; à défaut dans <code>releve_AAAA-MM-JJ.gpkg</code>, à côté
 du projet, ou dans <code>Documents/Panoramax</code> si le projet n'est pas enregistré.</li>
 </ul>
 <h2 id="champs">Champs des couches créées</h2>
@@ -1118,6 +1394,8 @@ du projet, ou dans <code>Documents/Panoramax</code> si le projet n'est pas enreg
         ["<code>campagne</code>, <code>hauteur_camera_m</code>", "<a href='camera.html#conserve'>Campagne</a> de la photo et hauteur de caméra utilisée"],
         ["<code>objectif</code>", "Photos planes : <a href='#objectif'>modèle d'objectif</a> appliqué, ou son absence"],
         ["<code>recalage</code>, <code>recalage_m</code>", "Ce que le <a href='#recalage'>recalage</a> a fait à l'objet, et de combien"],
+        ["<code>campagne_*</code>", "Attributs de la campagne joints à l'objet"],
+        ["<code>calcul_campagnes</code>", "Réglages de chaque campagne, quand les visées viennent de plusieurs"],
         ["<code>visees</code>", "<a href='#visees'>Les visées</a> qui ont donné l'objet, en JSON"],
         ["PCRS : <code>precisionPlanimetrique</code>", "Classe 002, 005, 010, 040, 150 ou 999 (au-delà de 150 cm)"],
         ["PCRS : <code>thematique</code>, <code>qualiteCategorisation</code>, <code>dateLeve</code>, <code>idObjet</code>", "Valeurs par défaut de la couche, date de la photo, UUID"],
@@ -1128,9 +1406,8 @@ créé avec une version précédente reçoit les champs <code>objectif</code>, <
 <h2 id="visees">Les visées conservées</h2>
 <p>Le champ <code>visees</code> garde, pour chaque sommet de la géométrie, les visées et le sommet mesuré : photo, position
 de prise de vue, azimut, site, précision ; et pour l'objet la hauteur de caméra, la correction de cap et l'objectif.</p>
-<pre><code>{"version":1, "hauteur_camera_m":1.7, "correction_cap_deg":0.0,
- "points":[{"visees":[{"photo":"…","lon":2.4245,"lat":48.8458,
-                       "azimut":71.35,"site":-16.2,"inclinaison_connue":true}]}]}</code></pre>
+<p>Il garde aussi le pixel cliqué, ce qui permet de tout recalculer avec de meilleures valeurs. Le format (version 2)
+est décrit dans le <a href="contrat.html#champ-visees-version-2">contrat d'échange</a>.</p>
 <p>Le champ n'a pas de longueur limitée dans un GeoPackage. Un shapefile le tronquerait à 254 caractères.</p>
 <h2 id="services">Services</h2>
 """ + table(["Service", "Usage"], [
@@ -1278,6 +1555,8 @@ PAGES["limites.html"] = (
          "Préférer des photos qui la déclarent ; pour la seule position, viser deux fois"],
         ["Deux photos proches dont le GNSS se contredit (rue encaissée)", "Deux visées placent moins bien l'objet qu'une seule ; l'avertissement ne se déclenche que si leurs hauteurs divergent",
          "Ajouter une troisième visée, ou comparer avec la visée unique et la BD ORTHO"],
+        ["Visées de campagnes différentes", "La précision annoncée ne cumule pas les erreurs de position, indépendantes, des deux passages : elle est optimiste",
+         "Viser de préférence dans une même campagne, recaler chacune, ou contrôler avec une troisième visée"],
         ["Pas d'ajustement de faisceaux", "Positions et orientations sont prises telles que publiées",
          "Ajouter une troisième visée : le désaccord devient visible"],
     ]) + """
@@ -1341,9 +1620,15 @@ PAGES["developpement.html"] = (
 <p>Les messages sont en anglais dans le code ; <code>panoramax2vector_fr.ts</code> est lu au démarrage quand aucun fichier
 compilé n'est fourni.</p>
 <h2 id="paquet">Paquet</h2>
-<pre><code>qgis-plugin-ci package 1.7.1-exp</code></pre>
+<pre><code>qgis-plugin-ci package 1.8.0-exp</code></pre>
 <p>Retours et corrections : <a href="{REPO}/issues">tickets</a>. Code : <a href="{REPO}">dépôt</a>.</p>
 """.replace("{REPO}", REPO),
+)
+
+
+PAGES["contrat.html"] = (
+    "Contrat d'échange",
+    markdown((HERE.parent / "contrat" / "CONTRAT.md").read_text(encoding="utf-8")),
 )
 
 

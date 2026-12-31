@@ -13,7 +13,7 @@ from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.gui import QgisInterface
 from qgis.PyQt.QtCore import QCoreApplication, QLocale, Qt, QTranslator, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
-from qgis.PyQt.QtWidgets import QAction, QComboBox
+from qgis.PyQt.QtWidgets import QAction
 
 # project
 from panoramax2vector.__about__ import (
@@ -22,10 +22,10 @@ from panoramax2vector.__about__ import (
     __title__,
     __uri_homepage__,
 )
+from panoramax2vector.gui import ui
 from panoramax2vector.gui.dck_instances import InstancesDock
 from panoramax2vector.gui.picture_links import PictureLinks
 from panoramax2vector.gui.digitizing_controller import DigitizingController
-from panoramax2vector.gui.dlg_authentication import AuthenticationDialog
 from panoramax2vector.gui.dlg_digitizing import DlgDigitizing
 from panoramax2vector.gui.dlg_second_view import DlgSecondView
 from panoramax2vector.gui.dlg_settings import PlgOptionsFactory
@@ -75,17 +75,17 @@ class Panoramax2VectorPlugin:
             QCoreApplication.installTranslator(self.translator)
 
         # dialogs placeholders
-        self.dlg_register_instance = None
         self.dlg_digitizing = None
         self.dlg_second_view = None
         self.digitizing_controller = None
-        self.action_digitize = None
+        #: the one button: the photos and the capture panel
+        self.action_panel = None
+        #: the pictures are looked at, the capture panel put away
+        self.photos_only = False
+        self._previous_tool = None
 
         # instances
         self.instance_registry = InstanceRegistry()
-        self.cbx_instance = None
-        self.action_instances = None
-        self.action_instance_widget = None
         self.instances_dock = None
 
     def initGui(self):
@@ -98,28 +98,8 @@ class Panoramax2VectorPlugin:
         self.iface.registerOptionsWidgetFactory(self.options_factory)
 
         # -- Actions
-        # Instance registration (authentication)
-        self.dlg_register_instance = AuthenticationDialog(self.iface.mainWindow())
-        self.action_instance_new = QAction(
-            QgsApplication.getThemeIcon("mActionAdd.svg"),
-            self.tr("Register a new Panoramax instance"),
-            self.iface.mainWindow(),
-        )
-        self.action_instance_new.triggered.connect(
-            self.display_dlg_instance_registration
-        )
-
-        # Display geolocated picture (viewer)
-        self.action_viewer = QAction(
-            QIcon(str(__icon_path__)),
-            self.tr("Geolocated picture viewer"),
-            self.iface.mainWindow(),
-        )
-        self.action_viewer.setCheckable(True)
-        self.action_viewer.triggered.connect(self.activate_map_tool)
-
         self.action_help = QAction(
-            QgsApplication.getThemeIcon("console/iconSettingsConsole.svg"),
+            QgsApplication.getThemeIcon("mActionHelpContents.svg"),
             self.tr("Help"),
             self.iface.mainWindow(),
         )
@@ -154,57 +134,21 @@ class Panoramax2VectorPlugin:
             self.digitizing_controller.on_picture_displayed
         )
 
-        # -- Instance selector
-        self.action_instances = QAction(
-            QgsApplication.getThemeIcon("mActionSharingExport.svg"),
-            self.tr("Choose a Panoramax instance..."),
-            self.iface.mainWindow(),
-        )
-        self.action_instances.setToolTip(
-            self.tr(
-                "Browse the Panoramax federation and choose which server the "
-                "plugin talks to."
-            )
-        )
-        self.action_instances.triggered.connect(self.display_dlg_instances)
+        viewer = self.map_tool.dlg_image_viewer
+        viewer.photosOnlyToggled.connect(self.set_photos_only)
+        viewer.closed.connect(self.close_panel)
 
-        self.cbx_instance = QComboBox()
-        self.cbx_instance.setMinimumWidth(180)
-        self.cbx_instance.setToolTip(self.tr("Panoramax instance in use"))
-        self.populate_instance_combo()
-        self.cbx_instance.activated.connect(self.on_instance_combo_activated)
-        self.action_instance_widget = self.iface.addToolBarWidget(self.cbx_instance)
+        # -- One button, which opens and closes everything
+        self.action_panel = QAction(ui.mark_icon(), __title__, self.iface.mainWindow())
+        self.action_panel.setCheckable(True)
+        self.action_panel.setToolTip(
+            self.tr("Show or close the photos and the capture panel")
+        )
+        self.action_panel.triggered.connect(self.toggle_panel)
 
-        self.action_digitize = QAction(
-            QgsApplication.getThemeIcon("mActionCapturePoint.svg"),
-            self.tr("Digitize objects from pictures"),
-            self.iface.mainWindow(),
-        )
-        self.action_digitize.setCheckable(True)
-        self.action_digitize.setToolTip(
-            self.tr(
-                "Locate an object by aiming at it in two different pictures, "
-                "then fill the attribute form of the target layer."
-            )
-        )
-        self.action_digitize.triggered.connect(self.toggle_digitizing)
-
-        # -- Menu
-        self.iface.addPluginToMenu(__title__, self.action_viewer)
-        self.iface.addPluginToMenu(__title__, self.action_digitize)
-        self.action_welcome = QAction(
-            self.tr("Getting started..."), self.iface.mainWindow()
-        )
-        self.action_welcome.triggered.connect(self.show_getting_started)
-        self.iface.addPluginToMenu(__title__, self.action_welcome)
-        self.iface.addPluginToMenu(__title__, self.action_instances)
+        self.iface.addPluginToMenu(__title__, self.action_panel)
         self.iface.addPluginToMenu(__title__, self.action_help)
-        # If authentication needed in future :
-        # self.iface.addPluginToMenu(__title__, self.action_instance_new)
-
-        # -- Toolbar
-        self.iface.addToolBarIcon(self.action_viewer)
-        self.iface.addToolBarIcon(self.action_digitize)
+        self.iface.addToolBarIcon(self.action_panel)
 
         # -- Processing
         self.initProcessing()
@@ -240,50 +184,99 @@ class Panoramax2VectorPlugin:
         return QCoreApplication.translate(self.__class__.__name__, message)
 
     def onMapToolChanged(self, newTool, oldTool):
-        if newTool and (newTool.toolName() != "Panoramax2Vector"):
-            self.log(
-                message="Uncheck Panoramax map tool",
-                log_level=Qgis.MessageLevel.Info,
-            )
-            self.action_viewer.setChecked(False)
-            # digitizing only makes sense while the viewer tool is active
-            if self.action_digitize and self.action_digitize.isChecked():
-                self.action_digitize.setChecked(False)
-                self.toggle_digitizing(False)
+        """Remember the tool to give back. Another tool closes nothing: the
+        button brings the click on the streets back."""
+        if newTool is self.map_tool and oldTool is not self.map_tool:
+            self._previous_tool = oldTool
 
     def show_linked_picture(self, picture_id, azimuth, elevation) -> None:
         """A picture asked for by the form or an action of an object."""
-        if not self.action_viewer.isChecked():
-            self.action_viewer.setChecked(True)
-            self.activate_map_tool(True)
+        if not self.action_panel.isChecked():
+            self.open_panel(photos_only=True)
         self.map_tool.open_picture(picture_id, azimuth, elevation)
 
-    def toggle_digitizing(self, checked: bool) -> None:
-        """Show or hide the digitizing workflow.
+    def toggle_panel(self, checked: bool) -> None:
+        """The toolbar button: open, or close. With another map tool in hand it
+        first takes the click on the streets back, so nothing closes unasked.
 
-        :param checked: whether the digitizing mode is requested
+        :param checked: the state Qt has just given the button
         :type checked: bool
         """
         if self.digitizing_controller is None:
             return
-        viewer = self.map_tool.dlg_image_viewer
         if checked:
-            # the workflow needs the picture viewer to be running
-            if not self.action_viewer.isChecked():
-                self.action_viewer.setChecked(True)
-                self.activate_map_tool(True)
-            viewer.show()
-            viewer.raise_()
-            viewer.set_digitizing_panel_visible(True)
+            self.open_panel()
+        elif self.iface.mapCanvas().mapTool() is not self.map_tool:
+            self.action_panel.setChecked(True)
+            self.iface.mapCanvas().setMapTool(self.map_tool)
         else:
+            self.close_panel()
+
+    def open_panel(self, photos_only: bool = False) -> None:
+        """Show the photos, with the capture panel unless only looking.
+
+        :param photos_only: keep the capture panel put away
+        :type photos_only: bool
+        """
+        self.action_panel.setChecked(True)
+        canvas = self.iface.mapCanvas()
+        if canvas.mapTool() is self.map_tool:
+            self.map_tool.activate()  # the viewer may have been closed
+        else:
+            canvas.setMapTool(self.map_tool)
+        viewer = self.map_tool.dlg_image_viewer
+        viewer.show()
+        viewer.raise_()
+        self.set_photos_only(photos_only)
+
+    def set_photos_only(self, photos_only: bool) -> None:
+        """Put the capture panel away, or bring it back. What is being captured
+        is kept: aiming only waits.
+
+        :param photos_only: True to look at the pictures only
+        :type photos_only: bool
+        """
+        self.photos_only = photos_only
+        controller = self.digitizing_controller
+        viewer = self.map_tool.dlg_image_viewer
+        viewer.set_photos_only(photos_only)
+        if photos_only:
             viewer.set_digitizing_panel_visible(False)
-            viewer.set_second_view_visible(False)
-        self.digitizing_controller.set_enabled(checked)
+            for view in (viewer, controller.second_view):
+                view.pano_widget.set_aiming_enabled(False)
+            return
+        viewer.set_digitizing_panel_visible(True)
+        if not controller.enabled:
+            controller.set_enabled(True)
+        for view in (viewer, controller.second_view):
+            view.pano_widget.set_aiming_enabled(True)
         # refresh with whatever picture is already on screen
-        self.digitizing_controller.on_picture_displayed()
+        controller.on_picture_displayed()
+
+    def close_panel(self) -> None:
+        """Close the photos and the panel, and give the previous map tool back."""
+        self.action_panel.setChecked(False)
+        viewer = self.map_tool.dlg_image_viewer
+        viewer.set_digitizing_panel_visible(False)
+        viewer.set_second_view_visible(False)
+        self.digitizing_controller.set_enabled(False)
+        self.photos_only = False
+        viewer.hide()
+        canvas = self.iface.mapCanvas()
+        if canvas.mapTool() is self.map_tool:
+            canvas.unsetMapTool(self.map_tool)
+            if self._previous_tool is not None:
+                canvas.setMapTool(self._previous_tool)
+            else:
+                self.iface.actionPan().trigger()
 
     def unload(self):
         """Cleans up when plugin is disabled/uninstalled."""
+        # the map gives the tool of the plugin back before it goes
+        canvas = self.iface.mapCanvas()
+        canvas.mapToolSet.disconnect(self.onMapToolChanged)
+        if canvas.mapTool() is self.map_tool:
+            canvas.unsetMapTool(self.map_tool)
         if self.instances_dock is not None:
             self.iface.removeDockWidget(self.instances_dock)
             self.instances_dock.deleteLater()
@@ -292,19 +285,11 @@ class Panoramax2VectorPlugin:
         if self.translator:
             QCoreApplication.removeTranslator(self.translator)
         # -- Clean up menu
-        self.iface.removePluginMenu(__title__, self.action_viewer)
-        self.iface.removePluginMenu(__title__, self.action_digitize)
-        self.iface.removePluginMenu(__title__, self.action_welcome)
-        self.iface.removePluginMenu(__title__, self.action_instances)
+        self.iface.removePluginMenu(__title__, self.action_panel)
         self.iface.removePluginMenu(__title__, self.action_help)
-        # If authentication needed in future :
-        self.iface.removePluginMenu(__title__, self.action_instance_new)
 
         # -- Clean up toolbar
-        self.iface.removeToolBarIcon(self.action_viewer)
-        self.iface.removeToolBarIcon(self.action_digitize)
-        if self.action_instance_widget is not None:
-            self.iface.removeToolBarIcon(self.action_instance_widget)
+        self.iface.removeToolBarIcon(self.action_panel)
 
         # -- Clean up digitizing
         if self.digitizing_controller is not None:
@@ -331,46 +316,6 @@ class Panoramax2VectorPlugin:
     # Panoramax instances
     # ------------------------------------------------------------------
 
-    def populate_instance_combo(self) -> None:
-        """Fill the toolbar selector with the known instances.
-
-        The list is read from the local cache only: QGIS must never wait for
-        the network while it starts up.
-        """
-        if self.cbx_instance is None:
-            return
-        current_url = (
-            PlgOptionsManager().get_plg_settings().instance_url or ""
-        ).rstrip("/")
-
-        self.cbx_instance.blockSignals(True)
-        self.cbx_instance.clear()
-        instances = self.instance_registry.instances(allow_download=False)
-        selected = 0
-        for index, instance in enumerate(instances):
-            self.cbx_instance.addItem(instance.display_name, instance.url)
-            tooltip = instance.description or instance.summary
-            self.cbx_instance.setItemData(
-                index, f"{instance.url}\n{tooltip}".strip(), Qt.ItemDataRole.ToolTipRole
-            )
-            if instance.url.rstrip("/") == current_url:
-                selected = index
-        self.cbx_instance.insertSeparator(self.cbx_instance.count())
-        self.cbx_instance.addItem(self.tr("All instances..."), "__browse__")
-        self.cbx_instance.setCurrentIndex(selected)
-        self.cbx_instance.blockSignals(False)
-
-    def on_instance_combo_activated(self, index: int) -> None:
-        """Apply the instance picked in the toolbar selector."""
-        url = self.cbx_instance.itemData(index)
-        if url == "__browse__":
-            self.populate_instance_combo()
-            self.display_dlg_instances()
-            return
-        if not url:
-            return
-        self.apply_instance(url, self.cbx_instance.itemText(index))
-
     def display_dlg_instances(self) -> None:
         """Show the instance browser, docked in QGIS."""
         url = PlgOptionsManager().get_plg_settings().instance_url
@@ -381,10 +326,6 @@ class Panoramax2VectorPlugin:
                 parent=self.iface.mainWindow(),
             )
             self.instances_dock.pane.chosen.connect(self.on_instance_chosen)
-            # an instance added or forgotten there shows in the toolbar
-            self.instances_dock.visibilityChanged.connect(
-                lambda _: self.populate_instance_combo()
-            )
             self.iface.addDockWidget(
                 Qt.DockWidgetArea.RightDockWidgetArea, self.instances_dock
             )
@@ -396,12 +337,6 @@ class Panoramax2VectorPlugin:
     def on_instance_chosen(self, instance) -> None:
         self.instances_dock.hide()
         self.apply_instance(instance.url, instance.display_name)
-
-    def show_getting_started(self) -> None:
-        """Open the capture panel on its settings tab."""
-        self.action_digitize.setChecked(True)
-        self.toggle_digitizing(True)
-        self.digitizing_controller.show_settings()
 
     def apply_instance(self, url: str, name: str) -> None:
         """Persist the selected instance and reload everything that depends on it.
@@ -419,7 +354,6 @@ class Panoramax2VectorPlugin:
 
         settings_manager.set_value_from_key("instance_url", url)
         settings_manager.set_value_from_key("instance_name", name)
-        self.populate_instance_combo()
         if self.dlg_digitizing is not None:
             self.dlg_digitizing.settings.refresh()
 
@@ -430,18 +364,3 @@ class Panoramax2VectorPlugin:
                 self.digitizing_controller.current_picture = None
                 self.digitizing_controller.abort_feature()
             self.map_tool.reload_instance()
-
-    def display_dlg_instance_registration(self) -> None:
-        """Display instance registration dialog."""
-        if self.dlg_register_instance is not None:
-            self.dlg_register_instance.show()
-
-    def activate_map_tool(self, checked):
-        canvas = self.iface.mapCanvas()
-        self.log(
-            message="Activate Panoramax map tool",
-            log_level=Qgis.MessageLevel.Info,
-        )
-        if not checked:
-            self.action_viewer.setChecked(True)
-        canvas.setMapTool(self.map_tool)

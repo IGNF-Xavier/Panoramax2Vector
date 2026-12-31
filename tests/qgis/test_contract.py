@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from qgis.core import QgsPointXY
 from qgis.testing import start_app
 
-from panoramax2vector.logic import calibration_tags, position_fix
+from panoramax2vector.logic import calibration_tags, position_fix, route, shift_math
 from panoramax2vector.logic.height_calibration import (
     CalibrationError,
     camera_height,
@@ -47,6 +47,21 @@ class TestContract(unittest.TestCase):
             and "__pycache__" not in p.parts
         }
         self.assertEqual(found, listed, "run contrat/generer.py")
+
+    def test_the_text_names_what_the_code_reads(self) -> None:
+        text = (CONTRACT / "CONTRAT.md").read_text(encoding="utf-8")
+        for word in (
+            *calibration_tags.KEYS,
+            *calibration_tags.CHECKED_STATUSES,
+            "camera:distortion",
+            "camera:warp",
+            "pers:pitch",
+            "pers:roll",
+            str(calibration_tags.MAX_CHARS),
+            *(key.rsplit(".", 1)[0] for key in calibration_tags.EXIF_PITCH),
+        ):
+            with self.subTest(word):
+                self.assertIn(word, text)
 
     def test_tags(self) -> None:
         for name in ("attitude", "hauteur", "recalage"):
@@ -140,6 +155,78 @@ class TestContract(unittest.TestCase):
         self.assertIsNotNone(found)
         for value, wanted in zip(found, expected):
             self.assertAlmostEqual(value, wanted, delta=tolerance)
+
+    def test_route(self) -> None:
+        reference = content("route/cas.json")
+        limit = reference["tolerance_m"]
+        self.assertEqual(
+            (route.MILESTONE_M, route.FRAME_M, route.CUT_M, route.CUT_S),
+            tuple(
+                reference[key]
+                for key in ("jalons_m", "encadrement_m", "coupure_m", "coupure_s")
+            ),
+        )
+
+        def walked(case: dict) -> list:
+            rtk, tags = case.get("rtk", []), case.get("tags", {})
+            return route.walk(
+                [
+                    route.Shot(
+                        f"p{index}",
+                        lon,
+                        lat,
+                        time=time,
+                        rtk=index in rtk,
+                        tagged=str(index) in tags,
+                        tag_marks=tags.get(str(index), 0),
+                    )
+                    for index, (lon, lat, time) in enumerate(case["photos"])
+                ]
+            )
+
+        def marks(case: dict) -> list:
+            return [
+                shift_math.Landmark(
+                    case["photos"][mark["photo"]][0],
+                    case["photos"][mark["photo"]][1],
+                    mark["e"],
+                    mark["n"],
+                    f"p{mark['photo']}",
+                    case["photos"][mark["photo"]][2],
+                    id=f"r{number}",
+                )
+                for number, mark in enumerate(case["reperes"])
+            ]
+
+        for case in reference["parcours"]:
+            with self.subTest(case["nom"]):
+                steps = walked(case)
+                self.assertEqual(
+                    [len(part) for part in route.sections(steps)], case["portions"]
+                )
+                states = route.coverage(steps, [])
+                found = route.milestones(steps, states, [])
+                self.assertEqual(
+                    [(m.step.section, m.after_turn) for m in found],
+                    [(m["portion"], m["apres_virage"]) for m in case["jalons"]],
+                )
+                for stone, wanted in zip(found, case["jalons"]):
+                    self.assertAlmostEqual(
+                        stone.along, wanted["distance_m"], delta=limit
+                    )
+        for case in reference["couverture"]:
+            with self.subTest(case["nom"]):
+                states = route.coverage(walked(case), marks(case))
+                self.assertEqual(
+                    {index: states[int(index)] for index in case["etats"]},
+                    case["etats"],
+                )
+        for case in reference["reperes_douteux"]:
+            with self.subTest(case["nom"]):
+                self.assertEqual(
+                    [i for i, (_, bad) in enumerate(route.review(marks(case))) if bad],
+                    case["a_verifier"],
+                )
 
     def test_position_fix(self) -> None:
         reference = content("recalage/cas.json")

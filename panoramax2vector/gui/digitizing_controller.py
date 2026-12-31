@@ -15,6 +15,7 @@ import math
 import tempfile
 import typing
 from dataclasses import replace
+from datetime import date
 from functools import partial
 from pathlib import Path
 
@@ -52,8 +53,9 @@ from qgis.PyQt.QtCore import (
     QObject,
     QStandardPaths,
     Qt,
+    QUrl,
 )
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtGui import QColor, QDesktopServices
 from qgis.PyQt.QtWidgets import QFileDialog
 
 from panoramax2vector.gui.model_dots import dot_html
@@ -112,6 +114,7 @@ from panoramax2vector.logic.digitizing import (
     SessionState,
 )
 from panoramax2vector.logic.photogrammetry import (
+    MAX_SUGGESTION_DISTANCE_M,
     LocalFrame,
     Sighting,
     TriangulationResult,
@@ -164,6 +167,7 @@ from panoramax2vector.logic.model_layers import (
 )
 from panoramax2vector.logic.terrain import elevations
 from panoramax2vector.service.altimetry import AltimetryClient
+from panoramax2vector.service.sign_in import SignIn
 from panoramax2vector.processing.runner import run_algorithm, start_algorithm
 from panoramax2vector.toolbelt import PlgLogger, PlgOptionsManager
 
@@ -252,6 +256,10 @@ class DigitizingController(QObject):
         self._suggested_index = -1
         self._suggested_for = None
         self._suggestion_shown = None
+        #: every reliable view of the pending aim, whatever its campaign
+        self._seeing: list = []
+        #: the first aim whose best view was brought up: once is enough
+        self._advised_for = None
         #: (pending aim, ground point) and ((picture, aim), altitude)
         self._expected = (None, None)
         self._viewpoint = (None, None)
@@ -341,9 +349,12 @@ class DigitizingController(QObject):
         self.viewer.pano_widget.aimed.connect(self.on_aimed_main)
         self.second_view.pano_widget.aimed.connect(self.on_aimed_pinned)
         self.second_view.stepped.connect(self.step_object_picture)
+        self.viewer.secondCampaignChosen.connect(self.show_campaign_view)
         for view in (self.viewer.pano_widget, self.second_view.pano_widget):
             view.command.connect(self.on_command)
         self.panel.pinRequested.connect(self.pin_current_picture)
+        self.panel.onlyMineToggled.connect(self.show_only_mine)
+        self._wire_account()
         self.panel.unpinRequested.connect(self.unpin)
         self.panel.refineRequested.connect(self.session.start_refinement)
         self.panel.useHeightRequested.connect(self.use_vertex_height)
@@ -3384,16 +3395,28 @@ class DigitizingController(QObject):
         paths = [table_of(x)[0] for x in self.capture_layers() if table_of(x)]
         if paths:  # that of most of the layers surveyed
             return Path(max(paths, key=paths.count))
-        stored = PlgOptionsManager.get_plg_settings().survey_file
-        if stored and Path(stored).parent.is_dir():
-            return Path(stored)
+        return self.new_survey_file()
+
+    def new_survey_file(self) -> Path:
+        """A file of the day which holds no survey yet."""
         folder = QgsProject.instance().absolutePath()
         if not folder:
             documents = QStandardPaths.writableLocation(
                 QStandardPaths.StandardLocation.DocumentsLocation
             )
             folder = str(Path(documents or QDir.homePath()) / "Panoramax")
-        return Path(folder) / "releve.gpkg"
+        stem = f"releve_{date.today():%Y-%m-%d}"
+        path, number = Path(folder) / f"{stem}.gpkg", 2
+        while path.exists():
+            path, number = Path(folder) / f"{stem}_{number}.gpkg", number + 1
+        return path
+
+    def previous_survey(self) -> str:
+        """The survey of last time, when the project does not show one."""
+        stored = PlgOptionsManager.get_plg_settings().survey_file
+        if self.capture_layers() or not stored or not Path(stored).is_file():
+            return ""
+        return stored
 
     def group_of(self, name: str):
         """The group of this name in the layer tree, made when missing."""
@@ -3465,8 +3488,18 @@ class DigitizingController(QObject):
             elif present:
                 state = self.tr("{0} layer(s) to add").format(missing)
             else:
-                state = self.tr("{0} layers").format(missing)
-            rows.append(ModelRow(model.key, model.name, model.colour, state))
+                state = ""
+            rows.append(
+                ModelRow(
+                    model.key,
+                    model.name,
+                    model.colour,
+                    state,
+                    model.model.description,
+                    tuple(item.title for item in model.model.layers),
+                    missing,
+                )
+            )
         return rows
 
     def show_survey(self, ticked=None) -> None:
@@ -3497,6 +3530,7 @@ class DigitizingController(QObject):
             can_cancel=True,
             first_time=first_time,
             offer_ortho=not has_ortho(QgsProject.instance()),
+            previous=self.previous_survey(),
         )
         self._surveying = True
         self.panel.open_survey(True)
@@ -3534,6 +3568,9 @@ class DigitizingController(QObject):
         self._survey_auto = False  # the page stays while layers come
         self._pending_survey = None
         project = QgsProject.instance()
+        if self.panel.survey_open() and self.panel.survey.continued():
+            self._picked_file = Path(self.panel.survey.continued())
+            self.load_tables(self._picked_file)
         models = available_models()
         chosen = [item for item in ordered(models, keys) if item.key in keys]
         file = self.survey_file()
@@ -3734,6 +3771,18 @@ class DigitizingController(QObject):
 
     def summary_text(self) -> str:
         """What is surveyed, in one line with the colour of each model."""
+        if self._pending_survey:  # chosen, the layers come with the first picture
+            keys = self._pending_survey[0]
+            chosen = [m for m in ordered(available_models(), keys) if m.key in keys]
+            parts = [f"{dot_html(m.colour)} {html.escape(m.name)}" for m in chosen]
+            if parts:
+                return (
+                    f"{self.tr('I survey:')} "
+                    + " &nbsp; ".join(parts)
+                    + '<br><span style="color:#757575">'
+                    + self.tr("layers created at the first click on a street")
+                    + "</span>"
+                )
         layers = self.capture_layers()
         if not layers:
             return ""
@@ -3971,6 +4020,72 @@ class DigitizingController(QObject):
             )
         )
         self.campaign_flow.refresh()
+        self.show_account()
+
+    # -- the campaigns of the user -----------------------------------------
+
+    def _wire_account(self) -> None:
+        self._sign_in_page = ""
+        self.sign_in = SignIn(self.panel)
+        box = self.panel.settings.account
+        box.signInRequested.connect(self.start_sign_in)
+        box.cancelRequested.connect(self.stop_sign_in)
+        box.signOutRequested.connect(self.forget_account)
+        box.pageRequested.connect(self.open_sign_in_page)
+        self.sign_in.waiting.connect(self._on_sign_in_page)
+        self.sign_in.signed_in.connect(self._keep_account)
+        self.sign_in.failed.connect(self._on_sign_in_failed)
+        self.show_account()
+
+    def start_sign_in(self, instance: str) -> None:
+        if instance.strip():
+            self.panel.settings.account.show_waiting()
+            self._sign_in_page = ""
+            self.sign_in.start(instance)
+
+    def stop_sign_in(self) -> None:
+        self.sign_in.cancel()
+        self.panel.settings.account.show_signed_out()
+
+    def _on_sign_in_page(self, url: str) -> None:
+        self._sign_in_page = url
+        self.open_sign_in_page()
+
+    def open_sign_in_page(self) -> None:
+        if self._sign_in_page:
+            QDesktopServices.openUrl(QUrl(self._sign_in_page))
+
+    def _on_sign_in_failed(self, why: str) -> None:
+        self.panel.settings.account.show_signed_out(
+            self.tr("No sign-in was made in five minutes. Try again.")
+            if why == "too_long"
+            else self.tr("This instance could not be reached: check its address.")
+        )
+
+    def show_account(self) -> None:
+        settings = PlgOptionsManager().get_plg_settings()
+        mine = settings.my_account_name if settings.my_account_id else ""
+        self.panel.show_account(mine, settings.only_mine)
+        box = self.panel.settings.account
+        if settings.my_account_id:
+            box.show_signed_in(mine, settings.my_account_instance)
+        elif box.state == "in":
+            box.show_signed_out()
+
+    def forget_account(self) -> None:
+        PlgOptionsManager.set_value_from_key("only_mine", False)
+        self._keep_account("", "", "")
+
+    def show_only_mine(self, only: bool) -> None:
+        PlgOptionsManager.set_value_from_key("only_mine", only)
+        self.map_tool.mark_own_campaigns()
+
+    def _keep_account(self, account_id: str, name: str, instance: str) -> None:
+        PlgOptionsManager.set_value_from_key("my_account_id", account_id)
+        PlgOptionsManager.set_value_from_key("my_account_name", name)
+        PlgOptionsManager.set_value_from_key("my_account_instance", instance)
+        self.map_tool.mark_own_campaigns()
+        self.show_account()
 
     def refresh_overlay(self) -> None:
         """Draw the aims and the epipolar guide on both views."""
@@ -4299,7 +4414,19 @@ class DigitizingController(QObject):
         if not self.suggested:
             return
         self._suggested_index = (self._suggested_index + 1) % len(self.suggested)
-        wanted = self.suggested[self._suggested_index].picture_id
+        self._show_view(self.suggested[self._suggested_index].picture_id)
+
+    def show_campaign_view(self, picture_id: str) -> None:
+        """The view picked in the menu of the second picture."""
+        if not picture_id:  # back to the campaign aimed in
+            self.drop_suggested_view()
+            self._offer_campaigns()
+            return
+        ids = [item.picture_id for item in self.suggested]
+        self._suggested_index = ids.index(picture_id) if picture_id in ids else -1
+        self._show_view(picture_id)
+
+    def _show_view(self, wanted: str) -> None:
         self._suggestion_shown = wanted
         self.pinned = True  # the pair must not take the view back
         self.second_view.clear()
@@ -4323,12 +4450,73 @@ class DigitizingController(QObject):
             pixmap,
             picture.get_field_of_view(),
             float(self.map_tool.heading_of(picture)),
-            title=self.tr("Suggested: photo {}"),
+            title=self.suggested_title(picture),
         )
         self.second_view.pano_widget.set_aiming_enabled(self.enabled)
         self.apply_tilt()
         self.refresh_overlay()
         self.turn_to_work(self.second_view.pano_widget, picture)
+        self._offer_campaigns()
+
+    def _offer_campaigns(self) -> None:
+        """Fill the menu of the second picture with the campaigns which see it."""
+        pending = self.session.pending
+        aimed = self._aimed.get(pending.picture_id) if pending else None
+        campaigns = getattr(self._candidates, "campaigns", {})
+        mine, others = None, {}
+        if aimed and self.session.state is SessionState.AWAIT_SECOND:
+            context = aimed["context"]
+            wanted = (context.day, context.author, context.camera_model)
+            for item in self._seeing:  # best first
+                campaign = campaigns.get(item.picture_id)
+                if campaign == wanted:
+                    mine = mine or item
+                elif campaign:
+                    others.setdefault(campaign, item)
+        if not aimed or self.session.state is not SessionState.AWAIT_SECOND:
+            self.viewer.set_second_campaigns([])
+            return
+        if mine is None and not others:
+            entries = [(self.tr("No picture here sees this object well"), "")]
+        elif mine is None:
+            entries = [(self.tr("Same campaign: no good view of this object"), "")]
+        else:
+            label = self.tr("Same campaign, {0} m away").format(round(mine.baseline))
+            entries = [(label, mine.picture_id)]
+        for (day, author, camera), item in others.items():
+            label = self.tr("{0}, {1}, {2} m away").format(
+                day, camera or author, round(item.baseline)
+            )
+            entries.append((label, item.picture_id))
+        shown = self._suggestion_shown or ""
+        away = [item.picture_id for item in others.values()]
+        self.viewer.set_second_campaigns(entries, shown, shown in away)
+
+    def suggested_title(self, picture) -> str:
+        """Its number means nothing out of the campaign aimed in: say which one."""
+        plain = self.tr("Suggested: photo {}")
+        pending = self.session.pending
+        aimed = self._aimed.get(pending.picture_id) if pending else None
+        if not aimed:
+            return plain
+        mine, other = aimed["context"], context_from_picture(picture)
+        if (mine.day, mine.author, mine.camera_model) == (
+            other.day,
+            other.author,
+            other.camera_model,
+        ):
+            return plain
+        # the distance the menu says, so that they do not differ by a metre
+        away = next(
+            (s.baseline for s in self._seeing if s.picture_id == picture.get_id()),
+            None,
+        )
+        if away is None:
+            where = self.fix.position_of(picture)[0]
+            away = LocalFrame(pending.origin).distance(pending.origin, where)
+        return self.tr("Other campaign ({0}, {1}), {2} m away").format(
+            other.day, other.camera_model or other.author, round(away)
+        )
 
     def drop_suggested_view(self) -> None:
         """Give the second view back to the sequence."""
@@ -4355,6 +4543,11 @@ class DigitizingController(QObject):
         """(azimuth, elevation) at which ``picture`` should see the object."""
         found = self.expected_position()
         if found is None or picture is None:
+            return None
+        origin = self.session.pending.origin
+        if LocalFrame(origin).distance(origin, found[0]) > MAX_SUGGESTION_DISTANCE_M:
+            # near the horizon the ground is met anywhere: a view which has
+            # passed the object would be turned ahead, away from it
             return None
         return self.direction_to(picture, *found)
 
@@ -4393,7 +4586,9 @@ class DigitizingController(QObject):
         if pending is None or pending is not self._suggested_for:
             self.suggested, self._suggested_index = [], -1
             self._suggested_for = pending
+            self._seeing = []
             self.panel.set_suggestions(0)
+            self.viewer.set_second_campaigns([])
         if pending is None:
             self._pending_trajectory_bearing = None
             self._cancel_search()
@@ -4450,35 +4645,49 @@ class DigitizingController(QObject):
 
     def _draw_suggestions(self, pending: Sighting) -> None:
         """Mark the best reliable shots on the map."""
-        options = {}
+        brackets: list = [{}]  # how far the object may be, the surest first
         found = self.expected_position()
         if found is not None:
             # the ground says how far the object is: look for shots that see it
             distance = max(
                 LocalFrame(pending.origin).distance(pending.origin, found[0]), 1.0
             )
-            options = {
-                "distance_range": (0.8 * distance, 1.25 * distance),
-                "reach": max(SUGGESTION_REACH_M, 2.5 * distance),
-            }
+            brackets.insert(
+                0,
+                {
+                    "distance_range": (0.8 * distance, 1.25 * distance),
+                    "reach": min(
+                        max(SUGGESTION_REACH_M, 2.5 * distance),
+                        MAX_SUGGESTION_DISTANCE_M,
+                    ),
+                },
+            )
         candidates = self._candidates
         if any(pending.shift):  # the other shots are off by as much
             candidates = [
                 (picture_id, position_fix.moved(where, pending.shift))
                 for picture_id, where in candidates
             ]
-        options["views"] = getattr(self._candidates, "views", None)
-        suggestions = suggest_second_shots(
-            pending, self._pending_trajectory_bearing, candidates, **options
-        )
+        views = getattr(self._candidates, "views", None)
+        # an aim near the horizon meets the ground anywhere: if no shot sees
+        # the object that far, the usual distances are tried
+        for bracket in brackets:
+            suggestions = suggest_second_shots(
+                pending,
+                self._pending_trajectory_bearing,
+                candidates,
+                views=views,
+                **bracket,
+            )
+            if any(item.is_reliable for item in suggestions):
+                break
         transform = QgsCoordinateTransform(
             QgsCoordinateReferenceSystem(WGS84),
             self.iface.mapCanvas().mapSettings().destinationCrs(),
             QgsProject.instance(),
         )
-        reliable = self.of_the_same_campaign(
-            pending, [item for item in suggestions if item.is_reliable]
-        )
+        self._seeing = [item for item in suggestions if item.is_reliable]
+        reliable = self.of_the_same_campaign(pending, self._seeing)
         spread = spread_suggestions(reliable, MAX_SUGGESTIONS_SHOWN)
         for suggestion in spread:
             self.band_suggestions.addPoint(transform.transform(suggestion.origin))
@@ -4487,6 +4696,28 @@ class DigitizingController(QObject):
             item for item in spread if item.picture_id != self._neighbour_id
         ]
         self.panel.set_suggestions(len(self.suggested), self._suggested_index)
+        self._offer_campaigns()
+        self._bring_best_view(pending, spread)
+
+    def _bring_best_view(self, pending: Sighting, spread: list) -> None:
+        """The next picture helps when it sees the object from elsewhere. If it
+        does not, the best view takes its place."""
+        if (
+            not spread
+            or pending is self._advised_for
+            or self.pinned  # the user chose what is beside
+            or self.session.state is not SessionState.AWAIT_SECOND
+            or self.panel.mode == "found"
+            or not self.panel.pair_view()
+        ):
+            return
+        self._advised_for = pending
+        if any(item.picture_id == self._neighbour_id for item in self._seeing):
+            return
+        ids = [item.picture_id for item in self.suggested]
+        wanted = spread[0].picture_id
+        self._suggested_index = ids.index(wanted) if wanted in ids else -1
+        self._show_view(wanted)
 
     def of_the_same_campaign(self, pending: Sighting, suggestions: list) -> list:
         """Those shot with the first aim: two campaigns disagree by metres.
@@ -4582,6 +4813,7 @@ class DigitizingController(QObject):
     def cleanup(self) -> None:
         """Release the canvas decorations."""
         self._closed = True
+        self.sign_in.cancel()
         self.fix.stop()
         self._cancel_search()
         # a closed controller must not answer the layers removed after it

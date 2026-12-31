@@ -10,19 +10,6 @@
     </message>
 </context>
 <context>
-    <name>AuthenticationDialog</name>
-    <message>
-        <location filename="../../gui/dlg_authentication.py" line="117"/>
-        <source>{} required fields are empty: {}</source>
-        <translation>{} champs obligatoires sont vides : {}</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.py" line="145"/>
-        <source>Check connection</source>
-        <translation>Vérification de la connexion</translation>
-    </message>
-</context>
-<context>
     <name>DlgImageViewer</name>
     <message>
       <source>Loading the picture...</source>
@@ -95,16 +82,29 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>Opens the page of the guide for the screen shown</source>
       <translation>Ouvre la page du guide qui correspond à l’écran affiché</translation>
     </message>
-  </context>
-<context>
-    <name>GuiCommonUtils</name>
     <message>
-      <source>Double-click me to copy my content into the clipboard.</source>
-      <translation>Double-cliquez pour copier le contenu dans le presse-papiers.</translation>
+      <source>Looks at the pictures without capturing: what is being captured is kept.</source>
+      <translation>Regarder les photos sans saisir : la saisie en cours est gardée.</translation>
     </message>
     <message>
-      <source> content has been copied into the clipboard.</source>
-      <translation> : contenu copié dans le presse-papiers.</translation>
+      <source>Capture objects</source>
+      <translation>Saisir des objets</translation>
+    </message>
+    <message>
+      <source>Photos only</source>
+      <translation>Photos seules</translation>
+    </message>
+    <message>
+      <source>The campaign the second aim is taken in.</source>
+      <translation>La campagne dans laquelle prendre la deuxième visée.</translation>
+    </message>
+    <message>
+      <source>Second view: another campaign</source>
+      <translation>Deuxième vue : autre campagne</translation>
+    </message>
+    <message>
+      <source>Second view:</source>
+      <translation>Deuxième vue :</translation>
     </message>
   </context>
 <context>
@@ -214,112 +214,15 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <translation>Aide</translation>
     </message>
     <message>
-        <location filename="../../plugin_main.py" line="80"/>
-        <source>Register a new Panoramax instance</source>
-        <translation>Ajouter une nouvelle instance Panoramax</translation>
-    </message>
-    <message>
         <location filename="../../plugin_main.py" line="90"/>
         <source>Geolocated picture viewer</source>
         <translation>Visionneuse d'images géolocalisées</translation>
     </message>
     <message>
-      <source>Choose a Panoramax instance...</source>
-      <translation>Choisir une instance Panoramax…</translation>
-    </message>
-    <message>
-      <source>Browse the Panoramax federation and choose which server the plugin talks to.</source>
-      <translation>Parcourir la fédération Panoramax et choisir le serveur interrogé par l'extension.</translation>
-    </message>
-    <message>
-      <source>Panoramax instance in use</source>
-      <translation>Instance Panoramax utilisée</translation>
-    </message>
-    <message>
-      <source>Digitize objects from pictures</source>
-      <translation>Saisir des objets depuis les photos</translation>
-    </message>
-    <message>
-      <source>Locate an object by aiming at it in two different pictures, then fill the attribute form of the target layer.</source>
-      <translation>Positionner un objet en le visant sur deux photos, puis remplir le formulaire de la couche cible.</translation>
-    </message>
-    <message>
-      <source>All instances...</source>
-      <translation>Toutes les instances…</translation>
-    </message>
-    <message>
-      <source>Getting started...</source>
-      <translation>Prise en main…</translation>
+      <source>Show or close the photos and the capture panel</source>
+      <translation>Affiche ou ferme les photos et le volet de saisie</translation>
     </message>
   </context>
-<context>
-    <name>dlg_authentication</name>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="14"/>
-        <source>Panoramax2Vector - Add a new instance</source>
-        <translation>Panoramax2Vector - Ajouter une nouvelle instance</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="50"/>
-        <source>Register a new Panoramax instance</source>
-        <translation>Enregistrer une nouvelle instance Panoramax</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="78"/>
-        <source>URL:</source>
-        <translation>URL :</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="97"/>
-        <source>Name:</source>
-        <translation>Nom :</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="122"/>
-        <source>IGN</source>
-        <translation>IGN</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="172"/>
-        <source>Autogenerated for plugin&apos;s internal logic.</source>
-        <translation>Généré automatiquement pour la logique interne du plugin.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="147"/>
-        <source>Alias:</source>
-        <translation>Alias :</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="212"/>
-        <source>Generate a token</source>
-        <translation>Générer un jeton</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="234"/>
-        <source>https://panoramax.ign.fr/</source>
-        <translation>https://panoramax.ign.fr/</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="291"/>
-        <source>Once you&apos;ve created a new token, you need to associate it to your account by authenticating to the instance in your web browser.</source>
-        <translation>Une fois que vous avez créé un nouveau jeton, vous devez l'associer à votre compte en vous authentifiant à l'instance dans votre navigateur web.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="319"/>
-        <source>Associate the token to your account in your web browser</source>
-        <translation>Associer le jeton à votre compte dans votre navigateur web</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="338"/>
-        <source>Or copy, paste and open manually the association URL:</source>
-        <translation>Ou copiez, collez et ouvrez manuellement l'URL d'association :</translation>
-    </message>
-    <message>
-        <location filename="../../gui/dlg_authentication.ui" line="423"/>
-        <source>Check and save the instance configuration</source>
-        <translation>Vérifier et enregistrer la configuration de l'instance</translation>
-    </message>
-</context>
 <context>
     <name>dlg_image_viewer</name>
     <message>
@@ -1127,7 +1030,39 @@ ou cherchez les objets que les photos montrent déjà.</translation>
       <source>The layer does not accept new fields.</source>
       <translation>La couche n’accepte pas de nouveaux attributs.</translation>
     </message>
-  </context>
+    <message>
+      <source>Other campaign ({0}, {1}), {2} m away</source>
+      <translation>Autre campagne ({0}, {1}), à {2} m</translation>
+    </message>
+    <message>
+      <source>Same campaign: no good view of this object</source>
+      <translation>Même campagne : aucune bonne vue de cet objet</translation>
+    </message>
+    <message>
+      <source>Same campaign, {0} m away</source>
+      <translation>Même campagne, à {0} m</translation>
+    </message>
+    <message>
+      <source>{0}, {1}, {2} m away</source>
+      <translation>{0}, {1}, à {2} m</translation>
+    </message>
+    <message>
+      <source>No picture here sees this object well</source>
+      <translation>Aucune photo d&apos;ici ne voit bien cet objet</translation>
+    </message>
+    <message>
+      <source>No sign-in was made in five minutes. Try again.</source>
+      <translation>Aucune connexion en cinq minutes. Recommencez.</translation>
+    </message>
+    <message>
+      <source>This instance could not be reached: check its address.</source>
+      <translation>Cette instance ne répond pas : vérifiez son adresse.</translation>
+    </message>
+        <message>
+            <source>layers created at the first click on a street</source>
+            <translation>couches créées au premier clic sur une rue</translation>
+        </message>
+    </context>
   <context>
     <name>DlgDigitizing</name>
     <message>
@@ -1781,6 +1716,38 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>What is known of it: {0} to complete ›</source>
       <translation>Ce que l’on sait d’elle : {0} à compléter ›</translation>
+    </message>
+    <message>
+      <source>Your campaigns are then drawn in blue on the map. Nothing is sent: the account is read from this picture.</source>
+      <translation>Vos campagnes sont alors tracées en bleu sur la carte. Rien n&apos;est envoyé : le compte est lu dans cette photo.</translation>
+    </message>
+    <message>
+      <source>Show only mine on the map</source>
+      <translation>Ne montrer que les miennes sur la carte</translation>
+    </message>
+    <message>
+      <source>This is not my account</source>
+      <translation>Ce n&apos;est pas mon compte</translation>
+    </message>
+    <message>
+      <source>This is my account ({0})</source>
+      <translation>C&apos;est mon compte ({0})</translation>
+    </message>
+    <message>
+      <source>On the map: {0}, {1}.</source>
+      <translation>Sur la carte : {0}, {1}.</translation>
+    </message>
+    <message>
+      <source>the others</source>
+      <translation>les autres</translation>
+    </message>
+    <message>
+      <source>your campaigns ({0})</source>
+      <translation>vos campagnes ({0})</translation>
+    </message>
+    <message>
+      <source>Sign in to see your campaigns in blue ›</source>
+      <translation>Se connecter pour voir vos campagnes en bleu ›</translation>
     </message>
 </context>
   <context>
@@ -3016,13 +2983,6 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     </message>
   </context>
   <context>
-    <name>AuthenticationTools</name>
-    <message>
-      <source>Token is not a valid JWT</source>
-      <translation>Le jeton n'est pas un JWT valide</translation>
-    </message>
-  </context>
-  <context>
     <name>SurveyPage</name>
     <message>
       <source>What I survey</source>
@@ -3084,7 +3044,55 @@ ou cherchez les objets que les photos montrent déjà.</translation>
         <source>Added under the captured objects: it is what a position is checked and fixed on.</source>
         <translation>Ajoutée sous les objets saisis : c'est sur elle qu'on contrôle et recale une position.</translation>
     </message>
-</context>
+        <message>
+            <source>1 · What will you survey?</source>
+            <translation>1 · Qu&apos;allez-vous relever ?</translation>
+        </message>
+        <message>
+            <source>2 · Where to save it?</source>
+            <translation>2 · Où l&apos;enregistrer ?</translation>
+        </message>
+        <message>
+            <source>A new survey</source>
+            <translation>Un nouveau relevé</translation>
+        </message>
+        <message>
+            <source>Another name or folder...</source>
+            <translation>Choisir un autre nom ou dossier</translation>
+        </message>
+        <message>
+            <source>Continue an existing survey</source>
+            <translation>Continuer un relevé existant…</translation>
+        </message>
+        <message>
+            <source>The last one: &lt;b&gt;{0}&lt;/b&gt;</source>
+            <translation>Le dernier : &lt;b&gt;{0}&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <source>(completed, nothing in it is overwritten)</source>
+            <translation>(complété, rien n&apos;y est écrasé)</translation>
+        </message>
+        <message>
+            <source>Start surveying</source>
+            <translation>Commencer à relever</translation>
+        </message>
+        <message>
+            <source>Hide the layers</source>
+            <translation>Masquer les couches</translation>
+        </message>
+        <message>
+            <source>See the {0} layers</source>
+            <translation>Voir les {0} couches</translation>
+        </message>
+        <message>
+            <source>Then click a street on the map.</source>
+            <translation>Puis cliquez une rue sur la carte.</translation>
+        </message>
+        <message>
+            <source>{0} layers in {1}.</source>
+            <translation>{0} couches dans {1}.</translation>
+        </message>
+    </context>
   <context>
     <name>InstancesDock</name>
     <message>
@@ -4232,7 +4240,7 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     </message>
     <message>
       <source>tag</source>
-      <translation>tag</translation>
+      <translation>publié</translation>
     </message>
     <message>
       <source>no landmark</source>
@@ -4786,6 +4794,41 @@ ou cherchez les objets que les photos montrent déjà.</translation>
     <message>
       <source>not fixed</source>
       <translation>non recalé</translation>
+    </message>
+  </context>
+  <context>
+    <name>AccountBox</name>
+    <message>
+      <source>My Panoramax account</source>
+      <translation>Mon compte Panoramax</translation>
+    </message>
+    <message>
+      <source>Sign in</source>
+      <translation>Se connecter</translation>
+    </message>
+    <message>
+      <source>Open the sign-in page again</source>
+      <translation>Rouvrir la page de connexion</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Annuler</translation>
+    </message>
+    <message>
+      <source>Sign out</source>
+      <translation>Se déconnecter</translation>
+    </message>
+    <message>
+      <source>Sign in on the page opened in your web browser, then come back: it is noticed by itself.</source>
+      <translation>Connectez-vous sur la page ouverte dans votre navigateur, puis revenez : c&apos;est détecté tout seul.</translation>
+    </message>
+    <message>
+      <source>Sign in to see your own campaigns in blue on the map. Your password is typed in your web browser, never in QGIS.</source>
+      <translation>Connectez-vous pour voir vos campagnes en bleu sur la carte. Votre mot de passe se saisit dans votre navigateur, jamais dans QGIS.</translation>
+    </message>
+    <message>
+      <source>Signed in: {0} ({1})</source>
+      <translation>Connecté : {0} ({1})</translation>
     </message>
   </context>
 </TS>

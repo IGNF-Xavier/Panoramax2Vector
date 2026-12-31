@@ -4,7 +4,7 @@ Consultez les vues immersives [Panoramax](https://panoramax.fr) dans QGIS et sai
 
 Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panoramax/clients/qgis-plugin), à laquelle elle ajoute la saisie d'objets. Elle s'appelait « Panoramax » jusqu'à la version 1.7.0-exp.
 
-**[Documentation, tutoriels et vidéos](https://ignf-xavier.github.io/Panoramax2Vector/)** · **[Méthodes et calculs](https://ignf-xavier.github.io/Panoramax2Vector/methodes.html)**
+**[Documentation, tutoriels et vidéos](https://ignf-xavier.github.io/Panoramax2Vector/)** · **[Cas d'usage](https://ignf-xavier.github.io/Panoramax2Vector/cas-usage.html)** · **[Méthodes et calculs](https://ignf-xavier.github.io/Panoramax2Vector/methodes.html)** · **[Contrat d'échange avec StreetCam2Panoramax](https://ignf-xavier.github.io/Panoramax2Vector/contrat.html)**
 
 ![Un panneau saisi depuis deux photos de rue : visée dans la photo, point calculé sur la carte, fiche préremplie avec les photos datées et cliquables](docs/img/apercu.jpg)
 
@@ -18,13 +18,13 @@ Version dérivée de [l'extension Panoramax officielle](https://gitlab.com/panor
 2. Dans QGIS : **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**.
 3. Redémarrez QGIS si une version précédente était chargée.
 
-Venant d'une version nommée « Panoramax » (1.7.0-exp ou avant) : désinstallez-la d'abord. Vos réglages, modèles et objectifs importés sont repris.
+Venant d'une version nommée « Panoramax » (1.7.0-exp ou avant) : désinstallez-la d'abord. Les réglages enregistrés sous l'ancien nom ne sont plus repris ; vos projets et vos couches de saisie restent utilisables.
 
-Fonctionne avec QGIS 3.44 ou plus récent, QGIS 4 compris. Rien d'autre à installer. Le panneau sous la carte a quatre onglets, **Saisie**, **Relevé**, **Modèles** et **Réglages** : aucune fenêtre ne s'ouvre par-dessus QGIS. **Réglages** dit ce qui est prêt (fond BD ORTHO, services, Traitement) et le complète. Des liens mènent d'un onglet à l'autre : depuis la saisie vers les réglages ou le relevé, et vers la saisie dès qu'une question sur les photos attend.
+Fonctionne avec QGIS 3.44 ou plus récent, QGIS 4 compris. Rien d'autre à installer. Le panneau sous la carte a cinq onglets, **Saisie**, **Campagne**, **Relevé**, **Modèles** et **Réglages** : aucune fenêtre ne s'ouvre par-dessus QGIS. **Réglages** dit ce qui est prêt (fond BD ORTHO, services, Traitement) et le complète. Des liens mènent d'un onglet à l'autre : depuis la saisie vers les réglages ou le relevé, et vers la saisie dès qu'une question sur les photos attend.
 
 ## Consulter les images
 
-Activez la visionneuse dans la barre d'outils, puis cliquez sur la carte : l'image la plus récente à cet endroit s'ouvre **sous la carte**, avec la suivante à côté. Les flèches décalent les deux d'un cran.
+Cliquez sur le bouton **Panoramax2Vector** de la barre d'outils, puis sur la carte : l'image la plus récente à cet endroit s'ouvre **sous la carte**, avec la suivante à côté. Les flèches décalent les deux d'un cran.
 
 **Prises de vue ici** propose les autres passages au même endroit. Quand une séquence s'arrête ou tourne, **Continuer tout droit** passe dans une autre qui poursuit la rue.
 
@@ -35,13 +35,13 @@ Activez la visionneuse dans la barre d'outils, puis cliquez sur la carte : l'ima
 | `←` `→` | Image précédente ou suivante |
 | `Échap` / `Entrée` / `Retour arrière` | Annuler la visée / terminer l'objet / supprimer le dernier sommet |
 
-La liste déroulante de la barre d'outils choisit l'instance Panoramax. Par défaut, le **méta-catalogue** interroge toutes les instances publiques. **Choisir une instance Panoramax…** détaille chaque serveur et permet d'ajouter une instance privée. Changer d'instance abandonne la saisie en cours.
+**Réglages › Instance Panoramax** choisit le serveur. Par défaut, le **méta-catalogue** interroge toutes les instances publiques. **Choisir…** détaille chaque serveur et permet d'ajouter une instance privée. Changer d'instance abandonne la saisie en cours.
 
 ## Saisir des objets
 
 Une seule image ne donne pas la distance d'un objet. Deux façons de l'obtenir : **deux visées** depuis deux endroits, ou **une visée au pied** de l'objet, croisée avec le terrain.
 
-1. Cliquez sur **Saisir des objets depuis les photos** et cochez **ce que vous relevez** : des [modèles](#couches-prêtes-à-lemploi), un ou plusieurs, et au besoin des couches de votre projet. Puis **Commencer** : seules les couches cochées reçoivent des objets. Un projet qui a déjà ses couches de saisie ne pose aucune question.
+1. Cliquez sur le bouton **Panoramax2Vector** de la barre d'outils (il ouvre et ferme les photos et le volet de saisie ; **Photos seules** range le volet), puis cochez **ce que vous relevez** : des [modèles](#couches-prêtes-à-lemploi), un ou plusieurs, et au besoin des couches de votre projet. Puis **Commencer à relever** : seules les couches cochées reçoivent des objets. Un projet qui a déjà ses couches de saisie ne pose aucune question.
 2. Affichez une image et **visez un objet**. Sur l'autre image, un repère jaune « attendu ici » et une bande orange graduée indiquent où chercher le même point.
 3. **Dites ce que c'est** : la liste donne tous les types des couches cochées, rangés par modèle (chacun sa couleur), les derniers choisis en tête. S'il en manque un, **Nouveau type…** ou **Nouvelle couche…**, saisis sur place.
 4. **Point** : la fiche s'ouvre à côté des photos. **Ligne ou surface** : visez les sommets suivants, puis **Terminer et remplir le formulaire**.
@@ -51,13 +51,17 @@ Sur un projet vide, la carte ne situe rien : les couches sont créées à la pre
 
 L'extension n'enregistre pas la couche : sauvegardez vos modifications vous-même.
 
+### Reconnaître ses propres campagnes
+
+Dans **Réglages**, **Mon compte Panoramax** : choisissez votre instance puis **Se connecter**. La page de connexion s'ouvre dans votre navigateur, où vous saisissez votre mot de passe ; QGIS ne le voit jamais. Vos campagnes sont alors tracées en bleu sur la carte, les autres en orange estompé, et une case du volet de saisie n'affiche que les vôtres. L'extension ne garde que le nom et le numéro du compte : le jeton d'accès est supprimé aussitôt. **Se déconnecter** les oublie.
+
 ### Retrouver les photos d'un objet
 
 La fiche se termine par un tableau des photos visées, avec leur **date et leur heure de prise de vue**. Un lien rouvre la photo dans QGIS, tournée vers l'objet ; l'autre l'ouvre sur Panoramax. Les mêmes liens sont des actions de la couche, utilisables depuis la table d'attributs.
 
 ### Choisir la deuxième prise de vue
 
-L'image suivante convient souvent. Sinon, après la première visée, des **carrés verts** signalent sur la carte jusqu'à 8 prises de vue bien placées, pour un objet situé entre 5 et 30 m de la trajectoire. Le bouton **Voir une vue conseillée** les affiche l'une après l'autre dans la seconde vue. Le choix est purement géométrique : pour une photo plane, seules les prises de vue qui cadrent l'emplacement attendu sont proposées, mais un mur, un véhicule ou un arbre peut masquer l'objet.
+L'image suivante convient souvent. Sinon, la meilleure photo prend d'office sa place dans la seconde vue, tournée vers l'objet, et un menu au-dessus propose les autres campagnes qui le voient. Après la première visée, des **carrés verts** signalent sur la carte jusqu'à 8 prises de vue bien placées, pour un objet situé entre 5 et 30 m de la trajectoire. Le bouton **Voir une vue conseillée** les affiche l'une après l'autre dans la seconde vue. Ces vues sont à 30 m au plus. Le choix est purement géométrique : pour une photo plane, seules les prises de vue qui cadrent l'emplacement attendu sont proposées, mais un mur, un véhicule ou un arbre peut masquer l'objet.
 
 ### Visée unique
 
@@ -121,7 +125,7 @@ Le recalage déplace les prises de vue sans les faire tourner : [calez le cap](#
 
 ## Couches prêtes à l'emploi
 
-L'onglet **Relevé** vient de lui-même quand rien ne peut recevoir d'objet. Cocher un modèle écrit ses couches dans un GeoPackage (`releve.gpkg` par défaut), avec leurs listes de choix, symboles et formulaires :
+L'onglet **Relevé** vient de lui-même quand rien ne peut recevoir d'objet. Cocher un modèle écrit ses couches dans un GeoPackage (un fichier daté `releve_AAAA-MM-JJ.gpkg` pour un nouveau relevé, ou un relevé existant que l'on continue), avec leurs listes de choix, symboles et formulaires :
 
 | Modèle | Contenu |
 | :-- | :-- |
@@ -203,6 +207,7 @@ Pour un bon résultat, visez depuis un point situé avant l'objet puis un autre 
 - **Étalonnage** : une bande suppose la chaussée plate ; un montage modifié en cours de journée n'est pas détecté.
 - **GNSS d'une photo à l'autre** : en rue étroite, deux photos voisines peuvent se contredire de 2 à 3 m ; deux visées placent alors moins bien l'objet qu'une seule. Contrôlez avec une troisième et l'orthophoto.
 - **Images planes** : le modèle d'objectif vient de la photo (tag `camera:distortion`) ou d'un `cameras.json` importé ; quelques GoPro sont fournies. Les couches créées prennent le CRS du projet, sauf s'il est en degrés ou en Web Mercator : Lambert-93, système officiel outre-mer, sinon zone UTM. Les photos étirées (SuperView, HyperView) sont lues avec leur tag `camera:warp`. Le modèle reconnu d'après la photo est à confirmer une fois par campagne ; sans modèle, rien n'est bloqué, visez près du centre.
+- **Visées de campagnes différentes** : la précision annoncée ne cumule pas les erreurs de position des deux passages ; elle est optimiste.
 - **Pas d'ajustement de faisceaux** : positions et orientations sont prises telles que publiées.
 
 ## Feuille de route
@@ -230,7 +235,7 @@ Lancer les tests avec le Python de QGIS :
 Construire le zip d'installation, avec [qgis-plugin-ci](https://github.com/opengisch/qgis-plugin-ci) :
 
 ```powershell
-qgis-plugin-ci package 1.7.1-exp
+qgis-plugin-ci package 1.8.0-exp
 ```
 
 ## Ressources utilisées

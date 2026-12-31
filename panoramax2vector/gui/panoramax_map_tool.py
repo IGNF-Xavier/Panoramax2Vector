@@ -34,6 +34,7 @@ from panoramax2vector.logic.nearby import (
     day_of,
     per_campaign,
 )
+from panoramax2vector.gui import own_campaigns
 from panoramax2vector.gui.dlg_image_viewer import DlgImageViewer
 from panoramax2vector.service.api_client import ApiClient
 from panoramax2vector.toolbelt import PlgLogger, PlgOptionsManager
@@ -55,13 +56,15 @@ def tiled_layer_uri(instance_url: str) -> str:
     :rtype: str
     """
     base = (instance_url or API_URL).rstrip("/")
+    # "file://" before a Windows path is not an address: the style was not read
+    style = QUrl.fromLocalFile(os.path.normpath(TILED_LAYER_STYLE_PATH)).toString()
     return "&".join(
         [
             f"{key}={value}"
             for key, value in {
                 "type": "xyz",
                 "url": base + "/api/map/{z}/{x}/{y}.mvt",
-                "styleUrl": f"file://{TILED_LAYER_STYLE_PATH}",
+                "styleUrl": style,
                 "zmin": 0,
                 "zmax": 15,
             }.items()
@@ -189,6 +192,7 @@ class PanoramaxMapTool(QgsMapToolPan):
         instance_url = self.instance_url
         for layer in self.existing_tile_layers():
             if layer.customProperty(LAYER_PROPERTY_INSTANCE) == instance_url:
+                self.mark_own_campaigns()
                 return
 
         # legacy layers created before instances were selectable
@@ -217,6 +221,18 @@ class PanoramaxMapTool(QgsMapToolPan):
                 message=f"Warnings loading style : {warnings}",
                 log_level=Qgis.MessageLevel.Info,
             )
+        self.mark_own_campaigns()
+
+    def mark_own_campaigns(self) -> None:
+        """The campaigns of the user in their own colour, on the layer of their
+        instance or of the meta-catalogue, which keeps the same numbers."""
+        settings = PlgOptionsManager().get_plg_settings()
+        account = settings.my_account_id
+        if self.instance_url not in (settings.my_account_instance, API_URL):
+            account = ""
+        for layer in self.existing_tile_layers():
+            if layer.customProperty(LAYER_PROPERTY_INSTANCE) == self.instance_url:
+                own_campaigns.mark(layer, account, settings.only_mine)
 
     def reload_instance(self) -> None:
         """Apply an instance change: reset the client, the layer and the viewer.

@@ -71,6 +71,10 @@ class PlgSettingsStructure:
     geocoding: bool = True
     third_aim: bool = False
     welcome_seen: bool = False
+    my_account_id: str = ""  # whose campaigns are drawn in blue
+    my_account_name: str = ""
+    my_account_instance: str = ""
+    only_mine: bool = False
 
 
 class PlgOptionsManager:

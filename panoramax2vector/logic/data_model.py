@@ -124,6 +124,8 @@ class DataModel:
     version: str
     layers: tuple
     standards: tuple = ()
+    #: what it covers, in a few words
+    description: str = ""
 
 
 def load_model(path: str | Path) -> DataModel:
@@ -153,6 +155,7 @@ def _read_model(path: str, _changed: int, _size: int) -> DataModel:
             version=str(content.get("version", "")),
             layers=layers,
             standards=tuple(content.get("standards", [])),
+            description=str(content.get("description", "")),
         )
     except KeyError as error:
         raise ModelError(f"{path}: missing key {error}") from error

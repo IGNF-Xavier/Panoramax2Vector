@@ -82,19 +82,23 @@ def vertical_disagreement(
     """How far the rays pass above one another, and how far they may.
 
     Two rays always cross on the map, but each also says how high the aimed
-    detail stands. The height of the camera cancels between two shots of the
-    same camera, so a difference shows an aim which is not on the same detail,
-    or a shooting position which is wrong.
+    detail stands, counted from the camera: each aim adds its own height, as
+    two campaigns may carry their camera differently. A difference then shows
+    an aim which is not on the same detail, or a shooting position which is
+    wrong.
 
     :param ground: terrain altitude under each shot, ``None`` where unknown
     :return: (gap, tolerance) in meters, of the pair farthest beyond it
     """
     flat = any(altitude is None for altitude in ground)
+    # left out when one is unknown: it cancels between shots of one camera
+    mounted = all(sighting.camera_height is not None for sighting in sightings)
     heights, errors = [], []
     for sighting, distance, altitude in zip(sightings, distances, ground):
         slope = math.tan(math.radians(sighting.elevation))
         angle = angular_accuracy + (0.0 if sighting.tilt_known else UNKNOWN_TILT_DEG)
-        heights.append((0.0 if flat else altitude) + distance * slope)
+        height = sighting.camera_height if mounted else 0.0
+        heights.append((0.0 if flat else altitude) + height + distance * slope)
         errors.append((slope, distance * math.radians(angle) * (1 + slope * slope)))
 
     shared = max(0.05, RELATIVE_POSITION_ERROR * position_accuracy)

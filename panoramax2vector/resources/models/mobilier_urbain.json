@@ -1,5 +1,6 @@
 {
   "name": "Mobilier urbain",
+  "description": "Bancs, potelets, éclairage, arbres, passages piétons, stationnement…",
   "version": "1.2",
   "standards": [
     {

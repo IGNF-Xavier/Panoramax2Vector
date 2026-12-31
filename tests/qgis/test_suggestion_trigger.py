@@ -44,6 +44,9 @@ class TestSuggestionTrigger(unittest.TestCase):
                 set_aiming_enabled=lambda enabled: None,
             ),
             set_digitizing_hint=lambda text: None,
+            secondCampaignChosen=_Signal(),
+            set_second_campaigns=lambda *args: None,
+            set_second_view_visible=lambda visible: None,
         )
         controller = DigitizingController(
             iface=SimpleNamespace(mapCanvas=lambda: canvas),

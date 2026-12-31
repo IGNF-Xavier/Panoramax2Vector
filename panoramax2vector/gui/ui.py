@@ -20,11 +20,13 @@ from qgis.PyQt.QtSvg import QSvgRenderer
 from qgis.PyQt.QtWidgets import (
     QAbstractButton,
     QApplication,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
     QTabWidget,
     QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -147,20 +149,102 @@ def tile(text: str, name: str, kind: str = "main") -> QToolButton:
     side by side."""
     button = QToolButton()
     button.setText(text)
-    button.setIcon(icon(name, _INK[kind]))
     button.setIconSize(QSize(28, 28))
     button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
     button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    retile(button, name, kind)
+    return button
+
+
+def retile(button: QToolButton, name: str, kind: str) -> None:
+    """Give a tile its kind, which changes with what is next to be done."""
+    button.setIcon(icon(name, _INK[kind]))
     # narrow sides: two or three of them share a narrow panel
     button.setStyleSheet(CSS[kind].replace("padding: 5px 8px", "padding: 6px 2px"))
     button.setFont(font(bold=kind == "main", extra=0.0))
-    return button
 
 
 def heading(label: QLabel) -> None:
     """The title of a part: one size, one weight, one blue everywhere."""
     label.setFont(font(bold=True))
     label.setStyleSheet("color: %s; margin-top: 6px;" % NIGHT)
+    label.setProperty("heading", True)  # see frame_sections
+
+
+#: the edge of a framed block, and of the two sides of the panel
+EDGE = "#aab6ea"
+
+
+class Card(QFrame):
+    """A framed block, so that one sees where it starts and where it ends."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("section")
+        self.setStyleSheet(
+            "QFrame#section {background: white; border: 1px solid %s; "
+            "border-radius: 6px;}" % EDGE
+        )
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(8, 2, 8, 8)
+
+    def hold(self, layout, index: int) -> None:
+        """Take what a layout holds at ``index``: a widget, or a layout.
+
+        Never by takeAt: Python would own the item, and destroy it some day.
+        """
+        item = layout.itemAt(index)
+        widget = item.widget()
+        if widget is None:
+            child = item.layout()
+            layout.removeItem(child)
+            child.setParent(None)
+            self.box.addLayout(child)
+            return
+        layout.removeWidget(widget)
+        if widget.property("heading"):  # underlined: the head of the block
+            widget.setStyleSheet(
+                "color: %s; border: none; border-bottom: 1px solid %s; "
+                "padding: 4px 0;" % (NIGHT, HOVER)
+            )
+        hidden = widget.isHidden()
+        self.box.addWidget(widget)
+        widget.setVisible(not hidden)  # moving it must not show or hide it
+
+
+def boxed(*layouts_or_widgets) -> Card:
+    """A frame around blocks which have no heading."""
+    card = Card()
+    for found in layouts_or_widgets:
+        if isinstance(found, QWidget):
+            card.box.addWidget(found)
+        else:
+            card.box.addLayout(found)
+    return card
+
+
+def frame_sections(layout) -> None:
+    """Frame each heading of a page with what follows it, up to the next one."""
+    index = 0
+    while index < layout.count():
+        widget = layout.itemAt(index).widget()
+        if widget is None or not widget.property("heading"):
+            index += 1
+            continue
+        card = Card()
+        empty = True
+        while index < layout.count():
+            item = layout.itemAt(index)
+            found = item.widget()
+            if item.spacerItem() is not None:
+                break
+            if found is not None and not empty:
+                if found.property("heading") or found.findChild(Card) is not None:
+                    break
+            card.hold(layout, index)
+            empty = False
+        layout.insertWidget(index, card)
+        index += 1
 
 
 class Label(QLabel):
@@ -210,6 +294,11 @@ _MARK = (
     '<circle cx="37" cy="17" r="3.5"/><circle cx="33" cy="31" r="3.5"/>'
     '<circle cx="16" cy="30" r="3.5"/></g></svg>'
 ) % (NIGHT, BLUE, BLUE)
+
+
+def mark_icon() -> QIcon:
+    """The square mark of the plugin, for the button of the toolbar."""
+    return QIcon(_pixmap(_MARK, 64, 64))
 
 
 def brand(name: str) -> QWidget:

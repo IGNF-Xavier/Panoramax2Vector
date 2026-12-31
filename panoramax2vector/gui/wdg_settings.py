@@ -19,6 +19,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from panoramax2vector.gui.wdg_account import AccountBox
 from panoramax2vector.gui import ui
 from panoramax2vector.gui.help import HelpBox
 from panoramax2vector.__about__ import __uri_homepage__
@@ -152,11 +153,14 @@ class SettingsPage(QWidget):
         row("services", self.tr("Pictures, terrain and address services"),
             self.btn_check)
         row("processing", self.tr("QGIS Processing"))
-        outer.addLayout(grid)
+        outer.addWidget(ui.boxed(grid))
+
+        self.account = AccountBox()
+        outer.addWidget(ui.boxed(self.account))
 
         #: the options of the capture, given by the panel
         self.options_layout = QVBoxLayout()
-        outer.addLayout(self.options_layout)
+        outer.addWidget(ui.boxed(self.options_layout))
 
         height = ui.Label(
             self.tr(

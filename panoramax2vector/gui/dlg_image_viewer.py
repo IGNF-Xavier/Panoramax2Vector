@@ -4,7 +4,7 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import Qt, QUrl
+from qgis.PyQt.QtCore import QUrl, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import QHBoxLayout
 from qgis.PyQt.QtWidgets import QComboBox
@@ -29,7 +29,6 @@ from panoramax2vector.model.picture import Picture
 from panoramax2vector.toolbelt import PlgLogger
 
 
-
 def _holder(button: QWidget) -> QWidget:
     """A place for a button the capture shows and hides by itself."""
     holder = QWidget()
@@ -46,6 +45,13 @@ class DlgImageViewer(QDockWidget):
 
         PREVIOUS = auto()
         NEXT = auto()
+
+    #: the capture panel is asked to be put away (True) or back (False)
+    photosOnlyToggled = pyqtSignal(bool)
+    #: picture id chosen in the menu of the second view, empty for the next one
+    secondCampaignChosen = pyqtSignal(str)
+    #: the window was closed by its cross
+    closed = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__("Panoramax2Vector Viewer", parent)
@@ -83,9 +89,13 @@ class DlgImageViewer(QDockWidget):
         self.digitizing_hint.setVisible(False)
         self.verticalLayout.insertWidget(0, self.digitizing_hint)
 
-        # other campaigns at this place, and the way on when a sequence stops
+        # other campaigns at this place, and the way on when a sequence stops;
+        # over the second picture, the campaign it may be taken from
         self.around_row = QWidget()
-        around = QHBoxLayout(self.around_row)
+        halves = QHBoxLayout(self.around_row)
+        halves.setContentsMargins(0, 0, 0, 0)
+        self.here_box = QWidget()
+        around = QHBoxLayout(self.here_box)
         around.setContentsMargins(0, 0, 0, 0)
         around.addWidget(QLabel(self.tr("Pictures taken here:")))
         self.cbo_dates = QComboBox()
@@ -101,6 +111,24 @@ class DlgImageViewer(QDockWidget):
         )
         around.addWidget(self.btn_straight)
         around.addStretch(1)
+        halves.addWidget(self.here_box, 1)
+        self.second_box = QWidget()
+        self.second_box.setObjectName("secondCampaign")
+        second = QHBoxLayout(self.second_box)
+        second.setContentsMargins(4, 0, 4, 0)
+        self.lbl_second = QLabel()
+        second.addWidget(self.lbl_second)
+        self.cbo_second = QComboBox()
+        self.cbo_second.setToolTip(self.tr("The campaign the second aim is taken in."))
+        self.cbo_second.activated.connect(
+            lambda index: self.secondCampaignChosen.emit(
+                self.cbo_second.itemData(index)
+            )
+        )
+        second.addWidget(self.cbo_second, 1)
+        halves.addWidget(self.second_box, 1)
+        self.here_box.setVisible(False)
+        self.second_box.setVisible(False)
         self.around_row.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
         )
@@ -152,6 +180,18 @@ class DlgImageViewer(QDockWidget):
         self.pin_holder = _holder(panel.btn_pin)
         row.addWidget(self.pin_holder)
         lines.addLayout(row, 0, 1)
+        self.btn_photos_only = QPushButton()
+        self.btn_photos_only.setToolTip(
+            self.tr(
+                "Looks at the pictures without capturing: what is being "
+                "captured is kept."
+            )
+        )
+        self.btn_photos_only.clicked.connect(
+            lambda _=False: self.photosOnlyToggled.emit(not self.photos_only)
+        )
+        lines.addWidget(self.btn_photos_only, 0, 0, Qt.AlignmentFlag.AlignLeft)
+        self.set_photos_only(False)
         lines.addWidget(second_view.under, 0, 2, Qt.AlignmentFlag.AlignVCenter)
         second_view.under.setVisible(False)
         self.verticalLayout.removeItem(self.gridLayout)
@@ -209,6 +249,18 @@ class DlgImageViewer(QDockWidget):
         column_layout.setSpacing(2)
         column_layout.addWidget(self.digitizing_scroll)
         self.main_splitter.addWidget(self.panel_column)
+        # a line one sees between the pictures and the panel, and a handle
+        for splitter in (self.main_splitter, self.view_splitter):
+            splitter.setHandleWidth(7)
+            splitter.setStyleSheet(
+                "QSplitter::handle {background: %s; border-radius: 3px;}" % ui.HOVER
+            )
+        self.panel_column.setObjectName("panelColumn")
+        self.panel_column.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.panel_column.setStyleSheet(
+            "#panelColumn {border: 1px solid %s; border-radius: 6px;}" % ui.EDGE
+        )
+        column_layout.setContentsMargins(3, 3, 3, 3)
         self.main_splitter.setStretchFactor(0, 3)
         self.main_splitter.setStretchFactor(1, 2)
         self.digitizing_scroll.setVisible(False)
@@ -242,6 +294,20 @@ class DlgImageViewer(QDockWidget):
         ui.fit_tabs(self.tab_bar, self.panel_column)
         self.tab_bar.setVisible(False)
         self._mirror_tabs()
+
+    def set_photos_only(self, photos_only: bool) -> None:
+        """Say on the button what it would do next."""
+        self.photos_only = photos_only
+        if photos_only:
+            self.btn_photos_only.setText(self.tr("Capture objects"))
+            ui.main(self.btn_photos_only, "pin")
+        else:
+            self.btn_photos_only.setText(self.tr("Photos only"))
+            ui.secondary(self.btn_photos_only, "eye")
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt name
+        super().closeEvent(event)
+        self.closed.emit()
 
     def apply_dock_area(self, area) -> None:
         """Lay the panel out to suit where it is docked."""
@@ -301,6 +367,7 @@ class DlgImageViewer(QDockWidget):
         for index in range(panel.tabs.count()):
             self.tab_bar.setTabIcon(index, panel.tabs.tabIcon(index))
         self.tab_bar.blockSignals(False)
+        ui.fit_tabs(self.tab_bar, self.panel_column)  # a dot widens its tab
         self._show_band(not self.panel_column.isHidden())
 
     def _show_band(self, digitizing: bool) -> None:
@@ -415,7 +482,41 @@ class DlgImageViewer(QDockWidget):
         self.cbo_dates.setEnabled(len(dates) > 1)
         self.btn_straight.setText(straight)
         self.btn_straight.setVisible(bool(straight))
-        self.around_row.setVisible(len(dates) > 1 or bool(straight))
+        self.here_box.setVisible(len(dates) > 1 or bool(straight))
+        self._show_around_row()
+
+    def set_second_campaigns(
+        self, entries: list, current: str = "", other: bool = False
+    ) -> None:
+        """Say which campaign the second picture is from, and offer the others.
+
+        :param entries: (label, picture id), an empty id for the next picture
+            of the campaign aimed in; none to take the menu away
+        :param current: id of the suggested picture on screen
+        :param other: the one on screen belongs to another campaign
+        """
+        self.cbo_second.clear()
+        for label, picture_id in entries:
+            self.cbo_second.addItem(label, picture_id)
+        self.cbo_second.setCurrentIndex(max(0, self.cbo_second.findData(current)))
+        self.lbl_second.setText(
+            self.tr("Second view: another campaign")
+            if other
+            else self.tr("Second view:")
+        )
+        self.second_box.setStyleSheet(
+            "QWidget#secondCampaign {background-color: #fff3e0; border: 1px solid "
+            "#e65100; border-radius: 3px;} QLabel {color: #a14a00; font-weight: bold;}"
+            if other
+            else ""
+        )
+        self.second_box.setVisible(bool(entries))
+        self._show_around_row()
+
+    def _show_around_row(self) -> None:
+        self.around_row.setVisible(
+            not self.here_box.isHidden() or not self.second_box.isHidden()
+        )
 
     def set_content_infos(self, picture_infos: Picture, pictures_count: int = 0):
         """
@@ -430,17 +531,13 @@ class DlgImageViewer(QDockWidget):
 
         self._infos = (picture_infos, pictures_count)
         item_rank = picture_infos.get_rank_in_sequence()
-        rank = (
-            f"{item_rank} / {pictures_count}" if pictures_count else str(item_rank)
-        )
+        rank = f"{item_rank} / {pictures_count}" if pictures_count else str(item_rank)
         self.pano_widget.set_title(
             self.tr("Photo {}").format(rank) if item_rank else ""
         )
         rank_str = f"({rank})" if item_rank else ""
         if self.embedded:
-            self.lbl_rank.setText(
-                self.tr("Photo {}").format(rank) if item_rank else ""
-            )
+            self.lbl_rank.setText(self.tr("Photo {}").format(rank) if item_rank else "")
             self.lbl_rank.setVisible(bool(item_rank))
         if self.wide or self.embedded:
             # one line: every pixel of height goes to the pictures

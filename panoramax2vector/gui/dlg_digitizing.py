@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import html
 
 from qgis.core import (
     Qgis,
@@ -112,6 +113,7 @@ class DlgDigitizing(QWidget):
     tabShown = pyqtSignal()  # the tab, or the mark on it, changed
     finishRequested = pyqtSignal()
     pinRequested = pyqtSignal()
+    onlyMineToggled = pyqtSignal(bool)
     unpinRequested = pyqtSignal()
     refineRequested = pyqtSignal()
     cancelRequested = pyqtSignal()
@@ -179,6 +181,9 @@ class DlgDigitizing(QWidget):
              self.tr("Models"), self.tr("Settings")),
         ):  # fmt: skip
             # each tab scrolls by itself, so that the tabs stay in sight
+            if page is self.survey:  # it does, above its own buttons
+                self.tabs.addTab(page, title)
+                continue
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -384,6 +389,27 @@ class DlgDigitizing(QWidget):
         self.btn_known.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_known.clicked.connect(lambda _=False: self.go_to("campaign"))
         context.addWidget(self.btn_known)
+        self.btn_mine = QPushButton(
+            self.tr("Sign in to see your campaigns in blue \u203a")
+        )
+        self.btn_mine.setFlat(True)
+        self.btn_mine.setStyleSheet("QPushButton {color: #1f4e8c; text-align: left;}")
+        self.btn_mine.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_mine.clicked.connect(lambda _=False: self.go_to("settings"))
+        context.addWidget(self.btn_mine)
+        #: what the colours of the map mean, once the account is known
+        self.mine_box = QWidget()
+        mine = QVBoxLayout(self.mine_box)
+        mine.setContentsMargins(0, 0, 0, 0)
+        self.lbl_mine = ui.Label()
+        self.lbl_mine.setTextFormat(Qt.TextFormat.RichText)
+        mine.addWidget(self.lbl_mine)
+        self.chk_only_mine = QCheckBox(self.tr("Show only mine on the map"))
+        self.chk_only_mine.toggled.connect(self.onlyMineToggled)
+        mine.addWidget(self.chk_only_mine)
+        context.addWidget(self.mine_box)
+        self.show_account("", False)
+        ui.frame_sections(context)
         self.show_missing(0)
 
         # -- the campaign itself: its height and lens, in its tab
@@ -996,6 +1022,7 @@ class DlgDigitizing(QWidget):
         row.addWidget(self.btn_fix_done, 2)
         row.addWidget(self.btn_fix_remove, 1)
         box.addLayout(row)
+        ui.frame_sections(box)
         self.campaign.fix_layout.addWidget(self.fix_box)
 
         # -- wiring
@@ -1135,6 +1162,24 @@ class DlgDigitizing(QWidget):
         """Name the campaign on screen, empty hides what depends on it."""
         self.lbl_context.setText(text)
         self.context_box.setVisible(bool(text) and self.chooser.isHidden())
+
+    def show_account(self, mine: str, only_mine: bool) -> None:
+        """Offer to sign in, or say what the colours of the map mean.
+
+        :param mine: name of the account signed in, empty if none
+        """
+        self.btn_mine.setVisible(not mine)
+        self.mine_box.setVisible(bool(mine))
+        self.lbl_mine.setText(
+            self.tr("On the map: {0}, {1}.").format(
+                "<b style='color:%s'>\u25cf %s</b>"
+                % (ui.BLUE, self.tr("your campaigns ({0})").format(html.escape(mine))),
+                "<span style='color:#c25400'>\u25cf %s</span>" % self.tr("the others"),
+            )
+        )
+        self.chk_only_mine.blockSignals(True)
+        self.chk_only_mine.setChecked(only_mine)
+        self.chk_only_mine.blockSignals(False)
 
     def show_storage(self, warning: str) -> None:
         """Say that the campaign is not kept with the data, empty to say nothing."""
