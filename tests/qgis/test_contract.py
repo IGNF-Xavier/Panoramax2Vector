@@ -411,6 +411,17 @@ class TestContract(unittest.TestCase):
                     case["a_verifier"],
                 )
 
+    def test_accuracy_after_a_fix(self) -> None:
+        reference = content("recalage/precision.json")
+        limit = reference["tolerance_m"]
+        for case in reference["cas"]:
+            with self.subTest(case["nom"]):
+                found = shift_math.fixed_accuracy(self._marks(case["reperes"]))
+                expected = case["attendu"]
+                self._same(
+                    found, expected and (expected["h_m"], expected["residu_m"]), limit
+                )
+
     def test_position_fix(self) -> None:
         reference = content("recalage/cas.json")
         limit = reference["tolerance_m"]

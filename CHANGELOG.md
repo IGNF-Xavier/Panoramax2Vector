@@ -19,7 +19,7 @@ Unreleased
 
 ### Added
 - **Jalon accepté sans repère** : lecture du tag `position:skipped`, ajouté au contrat. Un tel jalon n'est plus réclamé.
-- **Contrat** : tags `camera:video`, `position:accuracy`, `capture:frame`, `camera:motion` et `camera:heading` ; identifiant `picture` dans `position:landmark` et `position:skipped` ; annotations de mesure `photogrammetry:role` ; règles de publication des corrections. Panoramax2Vector lit ces tags.
+- **Contrat** : tags `camera:video`, `position:accuracy`, `capture:frame`, `camera:motion` et `camera:heading` ; précision écrite après un recalage (`fixed_accuracy`) et forme des annotations de mesure ; identifiant `picture` dans `position:landmark` et `position:skipped` ; annotations de mesure `photogrammetry:role` ; règles de publication des corrections. Panoramax2Vector lit ces tags.
 - **Contrat élargi** : traitements communs (point du sol visé, croisement, hauteur) et écrans communs (objectif, hauteur, recalage), avec leurs cas de référence. Champ facultatif `pixel` du tag `position:landmark`.
 
 ### Changed
