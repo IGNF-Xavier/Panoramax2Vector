@@ -13,6 +13,7 @@ from qgis.testing import start_app
 from panoramax2vector.logic import (
     calibration_tags,
     ground_math,
+    kept_tags,
     position_fix,
     route,
     shift_math,
@@ -188,6 +189,25 @@ class TestContract(unittest.TestCase):
                 self.assertEqual(
                     calibration_tags.tag_changes(case["actuels"], case["voulus"]),
                     case["envoi"],
+                )
+
+    def test_what_is_kept_of_the_tags(self) -> None:
+        for case in content("gardes/cas.json")["cas"]:
+            with self.subTest(case["nom"]):
+                properties = {"semantics": case["portes"]}
+                stored = {"one": case["gardes"]}
+                found = kept_tags.restored(properties, case["gardes"])
+                taken = found["semantics"][len(case["portes"]) :] if found else []
+                self.assertEqual(
+                    [[one["key"], one["value"]] for one in taken],
+                    case["attendu"]["reprises"],
+                )
+                after = kept_tags.merged(
+                    json.dumps(stored), {"one": kept_tags.pairs(properties)}
+                )
+                self.assertEqual(
+                    kept_tags.loads(after).get("one", []),
+                    case["attendu"]["gardes_apres_lecture"],
                 )
 
     def test_the_picture_a_landmark_was_pointed_in(self) -> None:
